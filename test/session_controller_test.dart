@@ -65,4 +65,22 @@ void main() {
     expect(s.status, SessionStatus.signedOut);
     expect(await store.read(), isNull);
   });
+
+  test('hesap silince oturum kapanır ve token silinir', () async {
+    final store = MemoryTokenStore();
+    await store.write('arc_del');
+    var deleted = false;
+    final s = _session(MockClient((req) async {
+      if (req.method == 'DELETE' && req.url.path.endsWith('/profile')) {
+        deleted = true;
+        return _json({'ok': true, 'message': 'Hesabın silindi.'});
+      }
+      return _json({'ok': true});
+    }), store);
+    s.api.token = 'arc_del';
+    await s.deleteAccount();
+    expect(deleted, isTrue);
+    expect(s.status, SessionStatus.signedOut);
+    expect(await store.read(), isNull);
+  });
 }

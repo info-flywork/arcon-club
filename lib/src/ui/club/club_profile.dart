@@ -142,6 +142,26 @@ class ClubProfileState extends State<ClubProfile> {
     if (yes == true) await _s.logout();
   }
 
+  Future<void> _deleteAccount() async {
+    final yes = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: const Text('Hesap silinsin mi?'),
+        content: const Text('Hesabın ve ilişkili verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
+        actions: [
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await _s.deleteAccount();
+    } on ArconApiException catch (e) {
+      if (mounted) clubToast(context, e.message, error: true);
+    }
+  }
+
   void _openPath(AccountMenuItem item) => clubOpen(context, session: _s, config: widget.config, path: item.path, title: item.title);
 
   @override
@@ -205,7 +225,10 @@ class ClubProfileState extends State<ClubProfile> {
             ]),
           ],
           const SizedBox(height: 24),
-          _group(c, [_row(c, Icons.logout_rounded, 'Çıkış yap', danger: true, onTap: _logout)]),
+          _group(c, [
+            _row(c, Icons.logout_rounded, 'Çıkış yap', danger: true, onTap: _logout),
+            _row(c, Icons.delete_outline_rounded, 'Hesabı sil', danger: true, onTap: _deleteAccount),
+          ]),
           const SizedBox(height: 18),
           Center(
             child: Text(widget.config.title, style: c.text(11.5, color: c.faint)),

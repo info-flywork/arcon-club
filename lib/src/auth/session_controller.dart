@@ -120,6 +120,16 @@ class SessionController extends ChangeNotifier {
     await _forget();
   }
 
+  /// Hesabı sunucudan siler; başarılıysa (veya zaten yetkisizse) giriş ekranına düşer.
+  Future<void> deleteAccount() async {
+    try {
+      await api.deleteAccount();
+    } on ArconApiException catch (e) {
+      if (!e.isUnauthorized) rethrow;
+    }
+    await _forget();
+  }
+
   Future<void> _forget() async {
     api.token = null;
     _user = null;

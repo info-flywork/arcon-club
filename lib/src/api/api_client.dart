@@ -172,6 +172,10 @@ class ArconApi {
 
   Future<void> logout() => _post('logout');
 
+  /// Oturumdaki hesabı kalıcı olarak siler (`DELETE /api/v1/profile`).
+  Future<void> deleteAccount() =>
+      _send(() => _http.delete(_uri('profile'), headers: _headers));
+
   static ArconUser _user(Map<String, dynamic> j) => ArconUser.fromJson(j['user'] as Map<String, dynamic>);
   static List<ArconModule> _modules(Map<String, dynamic> j) =>
       (j['modules'] as List).cast<Map<String, dynamic>>().map(ArconModule.fromJson).toList(growable: false);
