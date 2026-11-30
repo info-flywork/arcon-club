@@ -201,8 +201,8 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
         builder: (ctx) => AlertDialog(
           title: Text(tx('Anket yayınlansın mı?')),
           content: Text(
-            '“${_title.trim().isEmpty ? 'Adsız anket' : _title.trim()}” $_targetCount kişiye Arconnect mesajı ve mail olarak gidecek. '
-            'Yayınlanan anketin soruları değiştirilemez.',
+            tx('“{0}” {1} kişiye Arconnect mesajı ve mail olarak gidecek. Yayınlanan anketin soruları değiştirilemez.',
+                [_title.trim().isEmpty ? tx('Adsız anket') : _title.trim(), _targetCount]),
           ),
           actions: [
             TextButton(

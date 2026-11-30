@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'theme.dart' show arconFontFamily;
 import '../i18n/i18n.dart';
 
-/// Türkçe büyük harf: i → İ, ı → I (Dart'ın toUpperCase'i dil bilmez).
-String trUpper(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+/// Büyük harf: Türkçede i→İ, ı→I; İngilizcede düz ("Activities" → "ACTIVITIES", "ACTİVİTİES" değil).
+String trUpper(String s) => AppLang.isEn ? s.toUpperCase() : s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
 
 /// Siyah-beyaz palet (koyu temada tersine döner) ve Poppins yazı.
 class ArconMono {

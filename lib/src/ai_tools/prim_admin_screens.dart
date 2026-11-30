@@ -1062,8 +1062,10 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                         ]),
                         const SizedBox(height: 4),
                         Text(
-                          'Prime esas ${_tl(s['prime_esas_toplam'])} · %${_oran(s['toplam_oran'])}\n'
-                          'Satış ${_tl(s['satis_prim'])} · Hedef ${_tl(s['hedef_prim'])} · Sıralama ${_tl(s['siralama_prim'])} · Bonus ${_tl(s['bonus_prim'])} · Ek ${_tl(s['ek_prim'])}',
+                          tx('Prime esas {0} · %{1}\nSatış {2} · Hedef {3} · Sıralama {4} · Bonus {5} · Ek {6}', [
+                            _tl(s['prime_esas_toplam']), _oran(s['toplam_oran']), _tl(s['satis_prim']), _tl(s['hedef_prim']),
+                            _tl(s['siralama_prim']), _tl(s['bonus_prim']), _tl(s['ek_prim']),
+                          ]),
                           style: c.text(11.5, color: c.muted, height: 1.4),
                         ),
                       ]),

@@ -129,43 +129,44 @@ class _ArconAppState extends State<ArconApp> {
     return ArconLocaleScope(
       controller: _locale,
       child: ArconThemeScope(
-      controller: _theme,
-      child: ValueListenableBuilder<ThemeMode>(
-        valueListenable: _theme,
-        builder: (context, mode, _) => MaterialApp(
-          navigatorKey: _nav,
-          title: widget.config.title,
-          debugShowCheckedModeBanner: false,
-          theme: _lightTheme,
-          darkTheme: _darkTheme,
-          themeMode: mode,
-          // Tema geçişi anında olsun: varsayılan 200 ms'lik ara renk animasyonu her karede
-          // tüm uygulamayı yeniden kurar, koyu temaya geçerken takılmaya yol açıyordu.
-          themeAnimationDuration: Duration.zero,
-          // Tarih seçici vb. sistem metinleri de uygulama dilinde
-          locale: Locale(lang),
-          supportedLocales: const [Locale('tr'), Locale('en')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: KeyedSubtree(
-            key: ValueKey(lang),
-            child: ListenableBuilder(
-            listenable: _session,
-            builder: (context, _) => switch (_session.status) {
-              _ when !_splashMinDone => const _Splash(),
-              SessionStatus.loading => const _Splash(),
-              SessionStatus.signedOut => LoginScreen(
-                config: widget.config,
-                session: _session,
+        controller: _theme,
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: _theme,
+          builder: (context, mode, _) => MaterialApp(
+            navigatorKey: _nav,
+            title: widget.config.title,
+            debugShowCheckedModeBanner: false,
+            theme: _lightTheme,
+            darkTheme: _darkTheme,
+            themeMode: mode,
+            // Tema geçişi anında olsun: varsayılan 200 ms'lik ara renk animasyonu her karede
+            // tüm uygulamayı yeniden kurar, koyu temaya geçerken takılmaya yol açıyordu.
+            themeAnimationDuration: Duration.zero,
+            // Tarih seçici vb. sistem metinleri de uygulama dilinde
+            locale: Locale(lang),
+            supportedLocales: const [Locale('tr'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            // Dil değişince ekranlar baştan kurulur (önceden hesaplanmış metinler eski dilde kalmasın)
+            home: KeyedSubtree(
+              key: ValueKey(lang),
+              child: ListenableBuilder(
+                listenable: _session,
+                builder: (context, _) => switch (_session.status) {
+                  _ when !_splashMinDone => const _Splash(),
+                  SessionStatus.loading => const _Splash(),
+                  SessionStatus.signedOut => LoginScreen(
+                    config: widget.config,
+                    session: _session,
+                  ),
+                  SessionStatus.signedIn => HomeScreen(
+                    config: widget.config,
+                    session: _session,
+                  ),
+                },
               ),
-              SessionStatus.signedIn => HomeScreen(
-                config: widget.config,
-                session: _session,
-              ),
-            },
-          ),
+            ),
           ),
         ),
-      ),
       ),
     );
   }

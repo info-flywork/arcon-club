@@ -805,8 +805,7 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                                 child: Text(
-                                  'Henüz anket yok. Aşağıdan boş bir anket ya da hazır şablon seçerek başla. Yayınladığın anket, '
-                                  'seçtiğin kişilere mail ve “ARCON SCORE”dan Arconnect mesajı olarak gider.',
+                                  tx('Henüz anket yok. Aşağıdan boş bir anket ya da hazır şablon seçerek başla. Yayınladığın anket, seçtiğin kişilere mail ve “ARCON SCORE”dan Arconnect mesajı olarak gider.'),
                                   style: c.text(13.5, color: c.muted, height: 1.45),
                                 ),
                               ),
