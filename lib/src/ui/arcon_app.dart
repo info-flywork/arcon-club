@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +15,10 @@ import '../push/incoming_callkit.dart';
 import '../push/local_notifier.dart';
 import '../push/push_prefs.dart';
 import '../push/push_service.dart';
+import 'club/club_common.dart';
+import 'club_deep_link.dart';
 import 'external_app.dart';
+import 'force_update_screen.dart';
 import '../i18n/i18n.dart';
 import 'home_screen.dart';
 import 'locale_scope.dart';
@@ -33,11 +39,16 @@ class ArconApp extends StatefulWidget {
   State<ArconApp> createState() => _ArconAppState();
 }
 
-class _ArconAppState extends State<ArconApp> {
+class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
   final _theme = ArconThemeController();
   final _locale = ArconLocaleController();
   final _nav = GlobalKey<NavigatorState>();
+  final _pendingDeepLink = ClubPendingDeepLink();
+  final _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSub;
   SessionStatus? _lastStatus;
+  AppVersionPolicy? _forceUpdate;
+  var _versionChecked = false;
 
   late final SessionController _session =
       widget.session ??
@@ -56,6 +67,7 @@ class _ArconAppState extends State<ArconApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ArconCallkit.enabled = widget.config.calls;
     // Dil: telefonda kayıtlı seçim splash sırasında yüklenir; seçim hesaba yazılır
     _locale.load();
@@ -64,13 +76,88 @@ class _ArconAppState extends State<ArconApp> {
     };
     AppLang.notifier.addListener(_onLang);
     Future.delayed(_minSplash, () {
-      if (mounted) setState(() => _splashMinDone = true);
+      if (mounted) {
+        setState(() => _splashMinDone = true);
+        _flushDeepLink();
+      }
     });
     if (widget.session == null) {
       _session.restore();
     }
     _session.addListener(_onSession);
     PushService.onOpenTalk = _openTalkFromPush;
+    _listenDeepLinks();
+    unawaited(_checkForceUpdate());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_checkForceUpdate());
+  }
+
+  Future<void> _checkForceUpdate() async {
+    final policy = await fetchForceUpdateIfNeeded(_session.api);
+    if (!mounted) return;
+    setState(() {
+      _forceUpdate = policy;
+      _versionChecked = true;
+    });
+  }
+
+  Future<void> _listenDeepLinks() async {
+    try {
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null) _onDeepLink(initial);
+    } catch (_) {}
+    _linkSub = _appLinks.uriLinkStream.listen(_onDeepLink, onError: (_) {});
+  }
+
+  void _onDeepLink(Uri uri) {
+    final key = ClubDeepLink.moduleKeyFromUri(uri);
+    if (key == null) return;
+    _pendingDeepLink.setModule(key);
+    _flushDeepLink();
+  }
+
+  void _flushDeepLink() {
+    if (_session.status != SessionStatus.signedIn) return;
+    if (!_splashMinDone) return;
+    final key = _pendingDeepLink.take();
+    if (key == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final ctx = _nav.currentContext;
+      if (ctx == null) {
+        _pendingDeepLink.setModule(key);
+        return;
+      }
+      _nav.currentState?.popUntil((r) => r.isFirst);
+      // Modül listede yoksa bile bilinen anahtarlarla yerli ekranı aç.
+      final existing = _session.modules.where((m) => m.key == key).firstOrNull;
+      if (existing != null) {
+        await clubOpen(ctx, session: _session, config: widget.config, key: key);
+        return;
+      }
+      await clubOpen(
+        ctx,
+        session: _session,
+        config: widget.config,
+        key: key,
+        path: switch (key) {
+          'people' => 'arcon-people',
+          'todo' => 'arcon-todo',
+          'mag' => 'arcon-mag',
+          'akademi' => 'ai-akademi',
+          'idea' => 'arcon-idea',
+          'feedback' => 'arcon-feedback',
+          'skor' => 'arcon-skor',
+          'search' => 'arcon-search-demo',
+          'ai_hub' => 'arcon-ai',
+          _ => key,
+        },
+        title: key.toUpperCase(),
+      );
+    });
   }
 
   /// Dil değişti: açık ekranlar kapanır, uygulama yeni dille baştan kurulur
@@ -105,6 +192,7 @@ class _ArconAppState extends State<ArconApp> {
       if (kDebugMode && testCh > 0) {
         Future.delayed(const Duration(seconds: 2), () => PushService.requestOpenTalk(testCh));
       }
+      _flushDeepLink();
     }
     _lastStatus = s;
   }
@@ -118,6 +206,8 @@ class _ArconAppState extends State<ArconApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _linkSub?.cancel();
     AppLang.notifier.removeListener(_onLang);
     _session.removeListener(_onSession);
     super.dispose();
@@ -151,17 +241,24 @@ class _ArconAppState extends State<ArconApp> {
               key: ValueKey(lang),
               child: ListenableBuilder(
                 listenable: _session,
-                builder: (context, _) => switch (_session.status) {
-                  _ when !_splashMinDone => const _Splash(),
-                  SessionStatus.loading => const _Splash(),
-                  SessionStatus.signedOut => LoginScreen(
-                    config: widget.config,
-                    session: _session,
-                  ),
-                  SessionStatus.signedIn => HomeScreen(
-                    config: widget.config,
-                    session: _session,
-                  ),
+                builder: (context, _) {
+                  if (!_splashMinDone || _session.status == SessionStatus.loading || !_versionChecked) {
+                    return const _Splash();
+                  }
+                  if (_forceUpdate != null) {
+                    return ForceUpdateScreen(config: widget.config, policy: _forceUpdate!);
+                  }
+                  return switch (_session.status) {
+                    SessionStatus.signedOut => LoginScreen(
+                      config: widget.config,
+                      session: _session,
+                    ),
+                    SessionStatus.signedIn => HomeScreen(
+                      config: widget.config,
+                      session: _session,
+                    ),
+                    _ => const _Splash(),
+                  };
                 },
               ),
             ),

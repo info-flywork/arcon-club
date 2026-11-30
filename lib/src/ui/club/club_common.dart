@@ -97,16 +97,37 @@ Future<void> clubOpen(
   // Özel yol (ör. okunmamış haberin detayı) modülün kendi sayfasından farklıysa doğrudan o sayfa
   if (path != null && path.isNotEmpty && (m == null || m.path != path)) {
     m = ArconModule(
-      key: 'path:$path',
+      // Derin bağlantıdan gelen key korunur (people → PeopleScreen); yoksa path anahtarı
+      key: key ?? m?.key ?? 'path:$path',
       title: title ?? m?.title ?? '',
       group: 'main',
-      icon: '',
+      icon: key ?? '',
       render: 'webview',
       path: path,
       url: Uri.parse(config.apiBase).resolve(path).toString(),
     );
   }
   if (m == null) return;
+  // AI hub: tek sohbet değil, Modüller listesine git (dashboard ile aynı)
+  if (m.key == 'ai_hub') {
+    // Kabuk sekmesi HomeScreen/ClubShell içinde; deep link üst navigatörde açılır —
+    // mümkünse arcon-ai yerli AI sohbetine düş.
+    await ModuleScreen.open(
+      context,
+      ArconModule(
+        key: 'arcon_ai',
+        title: title ?? m.title,
+        group: 'ai_modules',
+        icon: 'ai',
+        render: 'webview',
+        path: 'arcon-ai',
+        url: Uri.parse(config.apiBase).resolve('arcon-ai').toString(),
+      ),
+      session,
+      config,
+    );
+    return;
+  }
   await ModuleScreen.open(context, m, session, config);
 }
 

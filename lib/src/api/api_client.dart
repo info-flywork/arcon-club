@@ -831,6 +831,9 @@ class ArconApi {
   Future<void> registerDevice({required String platform, required String pushToken, String appVersion = ''}) =>
       _post('devices', {'platform': platform, 'push_token': pushToken, 'app_version': appVersion});
 
+  /// Zorunlu güncelleme eşiği (giriş gerektirmez).
+  Future<Map<String, dynamic>> appVersionPolicy() => _get('app_version', {'app': appKey});
+
   /// Bildirim teşhisi: sunucu bu hesabın cihazlarına deneme bildirimi gönderir, sonuçları döner.
   Future<Map<String, dynamic>> pushTest() => _post('push_test');
 }
