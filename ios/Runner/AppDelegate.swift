@@ -1,3 +1,5 @@
+import FirebaseAuth
+import FirebaseCore
 import Flutter
 import UIKit
 import UserNotifications
@@ -12,6 +14,35 @@ import UserNotifications
     UNUserNotificationCenter.current().delegate = self
     WebViewInputAccessory.hide()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // MARK: Firebase telefonla giriş
+  // AppDelegate bildirimleri kendisi aldığı için Firebase'in sessiz doğrulama bildirimi ona iletilmeli
+  // (yoksa "notification-not-forwarded" hatası). Firebase henüz başlatılmadıysa dokunulmaz.
+
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    if FirebaseApp.app() != nil {
+      // Geliştirme / yayın ortamını Firebase imza profilinden kendisi anlar
+      Auth.auth().setAPNSToken(deviceToken, type: .unknown)
+    }
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(
+    _ application: UIApplication,
+    didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+    fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+  ) {
+    if FirebaseApp.app() != nil, Auth.auth().canHandleNotification(userInfo) {
+      completionHandler(.noData)
+      return
+    }
+    super.application(application, didReceiveRemoteNotification: userInfo, fetchCompletionHandler: completionHandler)
+  }
+
+  override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+    if FirebaseApp.app() != nil, Auth.auth().canHandle(url) { return true }
+    return super.application(app, open: url, options: options)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

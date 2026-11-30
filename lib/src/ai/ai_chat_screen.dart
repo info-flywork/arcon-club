@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -6,15 +8,14 @@ import '../ui/theme.dart';
 import 'ai_widgets.dart';
 import 'chat_controller.dart';
 import 'engine_client.dart';
-import '../ui/skeleton.dart';
 
 /// ARCON AI sohbet ekranı: akışlı cevap, model seçimi, dosya/fotoğraf ekleme, durdurma.
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key, required this.engine, this.conversationId, this.projectId, this.onChanged});
 
   final EngineClient engine;
-  final int? conversationId;
-  final int? projectId;
+  final String? conversationId;
+  final String? projectId;
 
   /// Sohbet oluştu / başlığı değişti → listeyi tazele.
   final VoidCallback? onChanged;
@@ -114,7 +115,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         ]),
       ),
     );
-    if (id != null) _c.selectProvider(id);
+    if (id != null) unawaited(_c.selectProvider(id));
   }
 
   Future<void> _rename() async {
@@ -177,7 +178,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   }
 
   Widget _body() {
-    if (_c.loading) return const SkeletonChat();
+    if (_c.loading) return const Center(child: CircularProgressIndicator());
     if (_c.messages.isEmpty) {
       return ListView(padding: const EdgeInsets.fromLTRB(20, 40, 20, 20), children: [
         const Icon(Icons.auto_awesome, size: 36, color: ArconColors.green),
@@ -202,7 +203,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 18),
-      itemBuilder: (_, i) => MessageBubble(message: items[i], engine: widget.engine, conversationId: _c.conversationId ?? 0),
+      itemBuilder: (_, i) => MessageBubble(message: items[i], engine: widget.engine, conversationId: _c.conversationId ?? ''),
     );
   }
 

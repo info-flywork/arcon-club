@@ -16,7 +16,8 @@ class AiImageGeneratingCard extends StatefulWidget {
 
 class _AiImageGeneratingCardState extends State<AiImageGeneratingCard> with TickerProviderStateMixin {
   late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
-  late final AnimationController _pct = AnimationController(vsync: this, duration: const Duration(seconds: 28))..forward();
+  // Gerçek üretim 1–4 dk; sahte yüzde erken %92'ye çıkmasın
+  late final AnimationController _pct = AnimationController(vsync: this, duration: const Duration(seconds: 150))..forward();
 
   @override
   void dispose() {
@@ -27,8 +28,8 @@ class _AiImageGeneratingCardState extends State<AiImageGeneratingCard> with Tick
 
   double get _shownProgress {
     final server = widget.progress;
-    // 0.04 → ~0.92 arası yumuşak eğri; sunucu değeri varsa daha yükseğini al
-    final fake = Curves.easeOutCubic.transform(_pct.value.clamp(0.0, 1.0)) * 0.88 + 0.04;
+    // 0.04 → ~0.85 arası yavaş eğri; sunucu değeri varsa daha yükseğini al
+    final fake = Curves.easeOutCubic.transform(_pct.value.clamp(0.0, 1.0)) * 0.81 + 0.04;
     if (server == null) return fake;
     return math.max(fake, server.clamp(0.0, 0.99));
   }

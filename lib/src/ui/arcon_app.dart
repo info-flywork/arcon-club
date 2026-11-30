@@ -10,8 +10,8 @@ import '../auth/token_store.dart';
 import '../config.dart';
 import '../push/incoming_callkit.dart';
 import '../push/local_notifier.dart';
+import '../push/push_prefs.dart';
 import '../push/push_service.dart';
-import '../talk/talk_home_screen.dart';
 import 'external_app.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
@@ -74,7 +74,12 @@ class _ArconAppState extends State<ArconApp> {
       LocalNotifier.stop();
     }
     if (s == SessionStatus.signedIn && _lastStatus != SessionStatus.signedIn) {
-      PushService.start(_session, enabled: widget.config.push, apiBase: widget.config.apiBase);
+      // Bildirimler: profildeki anahtar (varsayılan açık); kapatıldıysa bu cihaz bildirim almaz
+      PushPrefs.enabled().then((on) {
+        if (on && _session.status == SessionStatus.signedIn) {
+          PushService.start(_session, enabled: true, apiBase: widget.config.apiBase);
+        }
+      });
       LocalNotifier.start(_session, baseUrl: widget.config.apiBase);
       // Debug: bildirim dokunmasını taklit et (--dart-define=ARCON_TEST_OPEN_TALK=<kanal id>)
       const testCh = int.fromEnvironment('ARCON_TEST_OPEN_TALK');
@@ -87,18 +92,10 @@ class _ArconAppState extends State<ArconApp> {
 
   /// Bildirime dokunuldu, ARCONNECT ekranı açık değil (Club) → ARCONNECT'i aç; sohbeti o açar.
   void _openTalkFromPush(int channelId) {
-    // Club: sohbet/arama ayrı ARCONNECT uygulamasında
-    if (!widget.config.calls) {
-      openExternalApp(ExternalApp.arconnect);
-      return;
-    }
-    if (TalkHomeScreen.mounted > 0) return; // açık ekran kendisi açar
-    final nav = _nav.currentState;
-    if (nav == null || _session.status != SessionStatus.signedIn) return;
-    nav.push(MaterialPageRoute(
-      builder: (_) => TalkHomeScreen(session: _session, config: widget.config, appMode: false),
-    ));
+    // Club: sohbet ve arama ayrı ARCONNECT uygulamasında
+    openExternalApp(ExternalApp.arconnect);
   }
+
 
   @override
   void dispose() {

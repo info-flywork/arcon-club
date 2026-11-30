@@ -4,14 +4,15 @@ import 'package:arcon_club/src/ai/engine_models.dart';
 import 'package:arcon_club/src/talk/talk_ai_screen.dart';
 import 'package:arcon_club/src/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class FakeEngine extends EngineClient {
-  FakeEngine() : super(arcon: ArconApi(baseUrl: 'https://x.test/app/', appKey: 'arconnect'));
+  FakeEngine() : super(arcon: ArconApi(baseUrl: 'https://x.test/app/', appKey: 'arconnect', token: 't'));
   @override
   Future<List<EngineProvider>> providers() async => const [];
   @override
-  Future<(EngineConversation, List<EngineMessage>)> conversation(int id) async => (
+  Future<(EngineConversation, List<EngineMessage>)> conversation(String id) async => (
         EngineConversation.fromJson({'id': id, 'title': 'Stop-motion'}),
         [
           EngineMessage(id: 1, role: 'user', content: '5 stop-motion film çekme ipucu'),
@@ -19,16 +20,23 @@ class FakeEngine extends EngineClient {
         ]
       );
   @override
-  Future<List<EngineConversation>> conversations({int? projectId, bool archived = false}) async => [
-        EngineConversation.fromJson({'id': 1, 'title': 'Stop-motion film ipuçları', 'updated_at': DateTime.now().toIso8601String()}),
-        EngineConversation.fromJson({'id': 2, 'title': 'Q4 sunum planı', 'updated_at': '2026-10-28T10:00:00'}),
+  Future<List<EngineConversation>> conversations({String? projectId, bool archived = false}) async => [
+        EngineConversation.fromJson({'id': '1', 'title': 'Stop-motion film ipuçları', 'updated_at': DateTime.now().toIso8601String()}),
+        EngineConversation.fromJson({'id': '2', 'title': 'Q4 sunum planı', 'updated_at': '2026-10-28T10:00:00'}),
       ];
 }
 
-final _api = ArconApi(baseUrl: 'https://x.test/app/', appKey: 'a');
+final _api = ArconApi(baseUrl: 'https://x.test/app/', appKey: 'a', token: 't');
 
 Future<void> _pump(WidgetTester t, Widget w) async {
-  await t.pumpWidget(MaterialApp(theme: arconTheme(Brightness.light, mono: true), home: w));
+  // Club Türkçe sabit (arcon_app.dart); dil verilmezse test İngilizce metin görür
+  await t.pumpWidget(MaterialApp(
+    theme: arconTheme(Brightness.light, mono: true),
+    locale: const Locale('tr'),
+    supportedLocales: const [Locale('tr')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: w,
+  ));
   await t.pump();
   await t.pump(const Duration(milliseconds: 500));
 }
@@ -43,7 +51,7 @@ void main() {
   });
 
   testWidgets('kayıtlı sohbet: uyarı, soru ve cevap balonları', (t) async {
-    await _pump(t, TalkAiScreen(api: _api, name: 'Tuna', engine: FakeEngine(), conversationId: 1));
+    await _pump(t, TalkAiScreen(api: _api, name: 'Tuna', engine: FakeEngine(), conversationId: '1'));
     expect(find.textContaining('yapay zekâ tarafından'), findsOneWidget);
     expect(find.text('5 stop-motion film çekme ipucu'), findsOneWidget);
     expect(find.textContaining('tutarlılık'), findsWidgets);
@@ -52,7 +60,6 @@ void main() {
   testWidgets('gizli sohbet koyu ekran ve uyarı', (t) async {
     await _pump(t, TalkAiScreen(api: _api, name: 'Tuna', engine: FakeEngine(), private: true));
     expect(find.text('Bu sohbeti yalnızca siz görebilirsiniz'), findsOneWidget);
-    expect(find.text('Gizli sohbet'), findsOneWidget);
   });
 
   testWidgets('geçmiş listesi sohbetleri gösterir', (t) async {

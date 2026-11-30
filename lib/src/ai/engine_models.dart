@@ -10,16 +10,16 @@ class EngineConversation {
   const EngineConversation({required this.id, required this.title, this.projectId, this.updatedAt, this.archived = false});
 
   factory EngineConversation.fromJson(Map<String, dynamic> j) => EngineConversation(
-        id: _int(j['id']),
+        id: _str(j['id']),
         title: _str(j['title']).isEmpty ? 'Yeni sohbet' : _str(j['title']),
-        projectId: j['project_id'] == null ? null : _int(j['project_id']),
+        projectId: j['project_id'] == null || '${j['project_id']}' == '' ? null : _str(j['project_id']),
         updatedAt: DateTime.tryParse(_str(j['updated_at']).replaceFirst(' ', 'T')),
         archived: j['archived'] == true,
       );
 
-  final int id;
+  final String id;
   final String title;
-  final int? projectId;
+  final String? projectId;
   final DateTime? updatedAt;
   final bool archived;
 }
@@ -27,8 +27,8 @@ class EngineConversation {
 class EngineProject {
   const EngineProject({required this.id, required this.name, this.description = ''});
   factory EngineProject.fromJson(Map<String, dynamic> j) =>
-      EngineProject(id: _int(j['id']), name: _str(j['name']), description: _str(j['description']));
-  final int id;
+      EngineProject(id: _str(j['id']), name: _str(j['name']), description: _str(j['description']));
+  final String id;
   final String name;
   final String description;
 }
@@ -51,12 +51,14 @@ class EngineProvider {
 class EngineFile {
   const EngineFile({required this.id, required this.name, required this.mimeType, required this.size});
   factory EngineFile.fromJson(Map<String, dynamic> j) => EngineFile(
-        id: _int(j['id']),
-        name: _str(j['original_name']).isNotEmpty ? _str(j['original_name']) : _str(j['filename']),
-        mimeType: _str(j['mime_type']),
-        size: _int(j['size']),
+        id: _str(j['id']),
+        name: _str(j['original_name']).isNotEmpty
+            ? _str(j['original_name'])
+            : (_str(j['filename']).isNotEmpty ? _str(j['filename']) : _str(j['name'])),
+        mimeType: _str(j['mime_type']).isNotEmpty ? _str(j['mime_type']) : _str(j['mime']),
+        size: _int(j['size_bytes'] ?? j['size']),
       );
-  final int id;
+  final String id;
   final String name;
   final String mimeType;
   final int size;
@@ -64,21 +66,34 @@ class EngineFile {
 }
 
 /// Asistanın ürettiği dosya: görsel, Excel, Word, PowerPoint, PDF, grafik…
+/// new_chatbot kimlikleri string (`f_…` / sayısal); dosya URL'si için string şart.
 class EngineArtifact {
   const EngineArtifact({required this.id, required this.filename, required this.mimeType, required this.type, required this.size});
-  factory EngineArtifact.fromJson(Map<String, dynamic> j) => EngineArtifact(
-        id: _int(j['artifact_id'] ?? j['id']),
-        filename: _str(j['filename']),
-        mimeType: _str(j['mime_type']),
-        type: _str(j['type']),
-        size: _int(j['size']),
-      );
-  final int id;
+  factory EngineArtifact.fromJson(Map<String, dynamic> j) {
+    final id = _str(j['artifact_id'] ?? j['id'] ?? j['file_id']);
+    final mime = _str(j['mime_type']).isNotEmpty ? _str(j['mime_type']) : _str(j['mime']);
+    final name = _str(j['filename']).isNotEmpty
+        ? _str(j['filename'])
+        : (_str(j['name']).isNotEmpty ? _str(j['name']) : 'dosya');
+    final type = _str(j['type']).isNotEmpty
+        ? _str(j['type'])
+        : (mime.startsWith('image/') || name.toLowerCase().endsWith('.png') || name.toLowerCase().endsWith('.jpg')
+            ? 'image'
+            : 'file');
+    return EngineArtifact(
+      id: id,
+      filename: name,
+      mimeType: mime.isNotEmpty ? mime : (type == 'image' ? 'image/png' : ''),
+      type: type,
+      size: _int(j['size'] ?? j['size_bytes']),
+    );
+  }
+  final String id;
   final String filename;
   final String mimeType;
   final String type;
   final int size;
-  bool get isImage => mimeType.startsWith('image/');
+  bool get isImage => mimeType.startsWith('image/') || type == 'image';
 }
 
 class EngineSource {
@@ -142,13 +157,41 @@ class EngineMessage {
   bool streaming = false;
   String? error;
 
+  /// Görsel üretilirken ChatGPT tarzı nokta animasyonu göster.
+  bool generatingImage = false;
+
+  /// Sunucudan gelen görsel ilerleme (0–1); yoksa UI kendi sayacını kullanır.
+  double? imageProgress;
+
   bool get isUser => role == 'user';
+
+  bool get hasImageArtifact => artifacts.any((a) => a.isImage);
 
   void applyMeta(Map<String, dynamic> meta) {
     attachments = _maps(meta['attachments']).map(EngineFile.fromJson).toList();
     sources = _maps(meta['sources']).map(EngineSource.fromJson).where((s) => s.url.isNotEmpty).toList();
-    webImages = _maps(meta['images']).map(EngineWebImage.fromJson).where((i) => i.imageUrl.isNotEmpty).toList();
-    artifacts = _maps(meta['artifacts']).map(EngineArtifact.fromJson).where((a) => a.id > 0).toList();
+    // display.images = üretilen görseller (id: f_…) VEYA web arama sonuçları (image_url)
+    final rawImages = _maps(meta['images']);
+    final generatedFromImages = <EngineArtifact>[];
+    final webOnly = <EngineWebImage>[];
+    for (final j in rawImages) {
+      final id = _str(j['id'] ?? j['file_id']);
+      final url = _str(j['image_url'] ?? j['thumbnail_url'] ?? j['url']);
+      if (id.isNotEmpty && (id.startsWith('f_') || id.startsWith('u_') || _str(j['mime']).startsWith('image/') || _str(j['mime_type']).startsWith('image/'))) {
+        generatedFromImages.add(EngineArtifact.fromJson({...j, 'type': 'image'}));
+      } else if (url.isNotEmpty) {
+        webOnly.add(EngineWebImage.fromJson(j));
+      }
+    }
+    webImages = webOnly;
+    final fromArtifacts = _maps(meta['artifacts']).map(EngineArtifact.fromJson).where((a) => a.id.isNotEmpty).toList();
+    final fromFiles = _maps(meta['files']).map(EngineArtifact.fromJson).where((a) => a.id.isNotEmpty).toList();
+    // Aynı id tekrarlanmasın
+    final byId = <String, EngineArtifact>{};
+    for (final a in [...fromArtifacts, ...fromFiles, ...generatedFromImages]) {
+      byId[a.id] = a;
+    }
+    artifacts = byId.values.toList();
   }
 }
 

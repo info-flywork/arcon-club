@@ -6,7 +6,6 @@ import '../api/api_client.dart';
 import '../api/models.dart';
 import '../auth/session_controller.dart';
 import '../config.dart';
-import '../talk/talk_home_screen.dart';
 import 'account_menu.dart';
 import 'club/club_shell.dart';
 import 'module_webview.dart';
@@ -61,10 +60,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final start = _startModule;
-    // Başlangıç modülü yerli ekransa (ARCONNECT) uygulamanın kendisi o ekrandır — webin uygulama modu gibi.
-    if (start != null && start.key == 'arconnect' && start.render == 'native') {
-      return TalkHomeScreen(session: widget.session, config: widget.config, appMode: true);
-    }
     final menu = _ModuleMenu(config: widget.config, session: widget.session, hideKey: start?.key);
     if (start == null) {
       // ARCON Club: yerli kabuk (Ana sayfa · Modüller · Profil). Modül içleri yerli karşılığı yoksa WebView.

@@ -219,7 +219,7 @@ const _trDays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumar
 const _trMonthsLong = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 
 /// Gün ayracı: "Bugün", "Dün", son bir haftada gün adı, daha eskide "2 Kasım 2026"
-String talkDayLabel(DateTime d) {
+String talkDayLabel(DateTime d, [Object? context]) { // ARCONNECT ile uyumlu imza (dil parametresi; Club Türkçe)
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);
@@ -239,6 +239,16 @@ String talkListTime(String? iso) {
   final y = now.subtract(const Duration(days: 1));
   if (d.year == y.year && d.month == y.month && d.day == y.day) return 'Dün';
   return '${d.day} ${_trMonths[d.month - 1]}';
+}
+
+/// Üst güvenli alan (Dynamic Island / status bar) — ARCONNECT'teki aynısı.
+/// iOS 26 / edge-to-edge'de padding/viewPadding 0 gelebiliyor — o zaman sabit minimum.
+double talkSafeTop(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  var top = mq.viewPadding.top;
+  if (mq.padding.top > top) top = mq.padding.top;
+  if (top < 50) top = 59;
+  return top;
 }
 
 /// JS `firstName`

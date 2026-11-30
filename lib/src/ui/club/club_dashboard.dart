@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 
 import '../../api/api_client.dart';
 import '../../api/models.dart';
@@ -10,6 +11,7 @@ import '../home_screen.dart' show WebModuleIcon;
 import '../mono.dart';
 import '../skeleton.dart';
 import 'club_common.dart';
+import 'club_notifications.dart';
 
 /// Yerli ana sayfa — webdeki Dashboard'un (dashboard.php) karşılığı:
 /// selamlama, durum kartları, ürün kartları, yönetici özeti ve AI modülleri.
@@ -33,6 +35,25 @@ class ClubDashboardState extends State<ClubDashboard> {
   int _noticePage = 0;
   Timer? _autoSlide;
   bool _holding = false;
+
+  /// Zildeki okunmamış bildirim sayısı (webdeki bildirim merkeziyle aynı)
+  int _unreadNotifs = 0;
+
+  Future<void> _loadUnread() async {
+    try {
+      final n = await widget.session.api.unreadNotifications();
+      if (mounted) setState(() => _unreadNotifs = n);
+    } catch (_) {
+      // zil sayısı alınamazsa ana sayfa yine açılır
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ClubNotificationsScreen(session: widget.session, config: widget.config),
+    ));
+    if (mounted) _loadUnread();
+  }
 
   /// Duyuru kartları 5 saniyede bir sıradakine geçer; sondan sonra başa döner.
   void _restartAutoSlide() {
@@ -65,7 +86,7 @@ class ClubDashboardState extends State<ClubDashboard> {
         _loading = false;
       });
     }
-    await load();
+    await Future.wait([load(), _loadUnread()]);
   }
 
   @override
@@ -87,7 +108,7 @@ class ClubDashboardState extends State<ClubDashboard> {
   }
 
   Future<void> _refresh() async {
-    await Future.wait([load(force: true), widget.session.refreshModules(force: true).catchError((_) {})]);
+    await Future.wait([load(force: true), _loadUnread(), widget.session.refreshModules(force: true).catchError((_) {})]);
   }
 
   void _open({String? key, String? path, String? title}) {
@@ -148,6 +169,41 @@ class ClubDashboardState extends State<ClubDashboard> {
                         ),
                         const SizedBox(width: 10),
                       ],
+                      // Bildirimler (okunmamış sayısıyla) — arama ile profil arasında
+                      Semantics(
+                        button: true,
+                        label: _unreadNotifs > 0 ? 'Bildirimler, $_unreadNotifs okunmamış' : 'Bildirimler',
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Material(
+                              color: c.field,
+                              shape: CircleBorder(side: BorderSide(color: c.line)),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: _openNotifications,
+                                child: SizedBox(width: 38, height: 38, child: Icon(Iconsax.notification_copy, size: 20, color: c.ink)),
+                              ),
+                            ),
+                            if (_unreadNotifs > 0)
+                              Positioned(
+                                right: -3,
+                                top: -3,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    constraints: const BoxConstraints(minWidth: 18),
+                                    height: 18,
+                                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(color: const Color(0xFFE5332A), borderRadius: BorderRadius.circular(9), border: Border.all(color: c.bg, width: 2)),
+                                    child: Text(_unreadNotifs > 9 ? '9+' : '$_unreadNotifs', style: c.text(10, weight: FontWeight.w800, color: Colors.white, height: 1)),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       GestureDetector(
                         onTap: widget.onOpenProfile,
                         child: ClubAvatar(user: user, size: 38),

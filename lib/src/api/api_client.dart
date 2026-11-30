@@ -43,6 +43,9 @@ class ArconApi {
   final http.Client _http;
   final String appKey;
 
+  /// Örn. `https://arconai.net/app/` — ARCON AI (api/v1/ai.php) ve dosya adresleri için.
+  String get baseUrl => _base.toString();
+
   /// Proje geneli GET önbelleği (ARCONNECT, To-Do ve AI istemcileri de bunu kullanır).
   final ApiCache cache;
 
@@ -75,10 +78,10 @@ class ArconApi {
         if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
       };
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call) async {
+  Future<Map<String, dynamic>> _send(Future<http.Response> Function() call, {Duration? timeout}) async {
     http.Response res;
     try {
-      res = await call().timeout(_timeout);
+      res = await call().timeout(timeout ?? _timeout);
     } on Exception {
       throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
     }
@@ -131,6 +134,67 @@ class ArconApi {
     final j = await _post('login', {
       'login': login,
       'password': password,
+      'app': appKey,
+      'device_name': deviceName,
+    });
+    return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
+  }
+
+  /// Microsoft girişi: tarayıcıdan dönen tek kullanımlık kod (auth_microsoft.php?app=club → arconclub://auth?code=…)
+  Future<LoginResult> loginWithCode(String code, {String deviceName = ''}) async {
+    final j = await _post('login_code', {
+      'code': code,
+      'app': appKey,
+      'device_name': deviceName,
+    });
+    return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
+  }
+
+  /// Kayıtlı telefona SMS OTP gönderir (numara bilinmese de aynı mesaj döner).
+  Future<String> requestPhoneCode(String phone) async {
+    final j = await _post('phone_code', {'phone': phone});
+    return j['message'] as String? ?? 'SMS kodu gönderildi.';
+  }
+
+  Future<LoginResult> loginWithPhone(String phone, String code, {String deviceName = ''}) async {
+    final j = await _post('phone_login', {
+      'phone': phone,
+      'code': code,
+      'app': appKey,
+      'device_name': deviceName,
+    });
+    return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
+  }
+
+  /// Bildirimler (webdeki bildirim merkeziyle aynı liste; okundu durumu ortak)
+  Future<NotificationsData> notifications() async {
+    final j = await _get('notifications');
+    return NotificationsData(
+      unread: (j['unread'] as num?)?.toInt() ?? 0,
+      items: [for (final x in (j['items'] as List? ?? const [])) ArconNotification.fromJson((x as Map).cast<String, dynamic>())],
+    );
+  }
+
+  /// Okunmamış bildirim sayısı (ana sayfadaki zil)
+  Future<int> unreadNotifications() async => (await notifications()).unread;
+
+  /// action: read | unread | dismiss | readall → kalan okunmamış sayısı
+  Future<int> notificationAction(String action, {String? key}) async {
+    final j = await _post('notifications', {'action': action, 'key': ?key});
+    return (j['unread'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Firebase SMS'inden önce: numara giriş için onaylı bir kullanıcıya mı ait? Onaylıysa +90… biçimini döner.
+  /// (Kayıtsız numaraya Firebase SMS'i gönderilmez; webdeki auth_phone.php action=check ile aynı.)
+  Future<String> phoneCheck(String phone) async {
+    final j = await _post('phone_check', {'phone': phone});
+    return j['e164'] as String;
+  }
+
+  /// Firebase'in doğruladığı numarayla giriş: FirebaseAuth kullanıcısının kimlik belgesi (ID token) gönderilir.
+  Future<LoginResult> loginWithFirebase(String idToken, {String deviceName = ''}) async {
+    final j = await _post('phone_firebase', {
+      'id_token': idToken,
       'app': appKey,
       'device_name': deviceName,
     });
@@ -247,6 +311,24 @@ class ArconApi {
     return j == null ? null : magPostsFromJson(j['posts']);
   }
 
+  /// Marka Haberleri: `brand` boşsa tümü. Dönen: brand, brands [{name,count}], items.
+  Future<Map<String, dynamic>> magBrandNews({String? brand, bool force = false}) =>
+      _get('mag', {'view': 'brand_news', if (brand != null && brand.isNotEmpty) 'brand': brand}, ttlMagFeed, force);
+
+  /// Tek marka haberi: item + more (aynı markadan 3 haber).
+  Future<Map<String, dynamic>> magBrandItem(int id) => _get('mag', {'view': 'brand_item', 'id': '$id'}, ttlMagPost, false);
+
+  /// "İçeriden" paylaşımlarının tamamı.
+  Future<List<MagLoopItem>> magLoop({bool force = false}) async =>
+      magLoopFromJson((await _get('mag', {'view': 'loop'}, ttlMagFeed, force))['items']);
+
+  /// "Bu Ayın Sorusu" oyu; güncel sonuçları döner.
+  Future<MagPoll?> magVote(int pollId, int optionId) async {
+    final r = await _post('mag', {'action': 'vote', 'poll_id': pollId, 'option_id': optionId});
+    await _invalidateMagFeeds();
+    return r['poll'] is Map ? MagPoll.fromJson((r['poll'] as Map).cast<String, dynamic>()) : null;
+  }
+
   /// like / save / ack / react (type ile). İlgili önbellek kayıtları silinir.
   Future<Map<String, dynamic>> magAction(String action, String slug, {String? type}) async {
     final r = await _post('mag', {'action': action, 'slug': slug, 'type': ?type});
@@ -270,8 +352,33 @@ class ArconApi {
   Future<Map<String, dynamic>?> cachedPeopleJson() => _peek('people');
 
   /// Webdeki arama motoru; aynı arama 2 dk önbellekten.
-  Future<Map<String, dynamic>> searchJson(String q, {String cat = 'all'}) =>
-      _get('search', {'q': q, 'cat': cat, 'limit': '40'}, ttlSearch);
+  Future<Map<String, dynamic>> searchJson(String q, {String cat = 'all', int limit = 30}) =>
+      _get('search', {'q': q, 'cat': cat, 'limit': '$limit'}, ttlSearch);
+
+  /// "Arcon'da ara ya da sor": AI özeti (bilgi bankası, ARCON sayfaları, gerekirse internet).
+  /// [history] devam soruları için önceki soru-cevaplar; [imageDataUrl] görselle arama (data:image/...;base64,...).
+  Future<Map<String, dynamic>> searchAnswer(String q, {List<Map<String, String>> history = const [], String? imageDataUrl}) =>
+      _send(
+        () => _http.post(
+          _uri('search', {'action': 'answer'}),
+          headers: _headers,
+          body: jsonEncode({'q': q, 'history': history, 'image': ?imageDataUrl}),
+        ),
+        timeout: const Duration(seconds: 90),
+      );
+
+  /// Bilgi bankası dosyasını indirir (token ile). [path]: sonuçtaki `file_path` (api/v1/search?action=file&id=..).
+  Future<List<int>> downloadKbFile(String path) async {
+    final uri = _base.resolve(path);
+    final http.Response res;
+    try {
+      res = await _http.get(uri, headers: {..._headers, 'Accept': '*/*'}).timeout(const Duration(seconds: 60));
+    } on Exception {
+      throw const ArconApiException('network', 'Dosya indirilemedi. İnternet bağlantını kontrol et.');
+    }
+    if (res.statusCode >= 400) throw ArconApiException('not_found', 'Dosya bulunamadı.', status: res.statusCode);
+    return res.bodyBytes;
+  }
 
   /// IDEA / FEEDBACK: yetki bilgisi, yöneticiye sayaçlar ve gelenler.
   Future<Map<String, dynamic>> feedbackJson(String kind, {String filter = 'all', String category = 'all', bool force = false}) =>
@@ -346,6 +453,30 @@ class ArconApi {
       'scores': {for (final e in scores.entries) '${e.key}': e.value},
     });
     await cache.invalidate(ApiCache.key('v1', 'skor'));
+    return r;
+  }
+
+  /* ---------- ARCON SCORE anketleri (Google Form gibi) ---------- */
+
+  /// Bana gönderilen (pending) ve cevapladığım anketler + can_manage.
+  Future<Map<String, dynamic>> skorForms({bool force = false}) =>
+      _get('skor', {'view': 'forms'}, const Duration(minutes: 1), force);
+  Future<Map<String, dynamic>?> cachedSkorForms() => _peek('skor', {'view': 'forms'});
+
+  /// Tek anket: form, state (open|done|closed|not_target|missing), my_answers.
+  Future<Map<String, dynamic>> skorForm(int id) => _get('skor', {'view': 'form', 'id': '$id'});
+
+  Future<void> skorFormSubmit(int id, Map<String, Object?> answers) async {
+    await _post('skor', {'action': 'form_submit', 'form_id': id, 'answers': answers});
+    await cache.invalidate(ApiCache.key('v1', 'skor', {'view': 'forms'}));
+  }
+
+  /// Yetkililer: tüm anketler / sonuç özeti / kapat-kopyala-sil.
+  Future<Map<String, dynamic>> skorFormsAdmin() => _get('skor', {'view': 'forms_admin'});
+  Future<Map<String, dynamic>> skorFormResults(int id) => _get('skor', {'view': 'form_results', 'id': '$id'});
+  Future<Map<String, dynamic>> skorFormAction(String action, int id) async {
+    final r = await _post('skor', {'action': 'form_$action', 'id': id});
+    await cache.invalidate(ApiCache.key('v1', 'skor', {'view': 'forms'}));
     return r;
   }
 

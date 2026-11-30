@@ -3,59 +3,45 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../api/api_cache.dart';
 import '../api/api_client.dart';
 import 'engine_models.dart';
 
-/// ARCON AI motoruna (web'deki ARCON AI modülünün kendisi) doğrudan bağlanan istemci.
-///
-/// Giriş: ARCON mobil token'ı ile `/api/v1/engine_sso` alınır → motorun `POST /auth/sso`
-/// ucuna verilir → motor oturum çerezi (CEDSESSID) saklanır. Çerez düşerse otomatik yenilenir.
+/// ARCON AI istemcisi — `arcon-ai-last-version` mobil API (`/api/v1/ai`) + new_chatbot.
+/// Ayrı arcon-ai-engine SSO yok; Bearer token ile aynı sunucuya gider.
 class EngineClient {
   EngineClient({required this.arcon, http.Client? client}) : _http = client ?? http.Client();
 
   final ArconApi arcon;
   final http.Client _http;
-  Uri? _api;
-  String? _cookie;
 
   static const _timeout = Duration(seconds: 30);
 
-  bool get isConnected => _api != null && _cookie != null;
+  bool get isConnected => arcon.token != null && arcon.token!.isNotEmpty;
 
-  /// Görsel/dosya indirmek için gereken başlık (Image.network headers).
-  Map<String, String> get authHeaders => {'Cookie': ?_cookie};
+  Map<String, String> get authHeaders => {
+        'Accept': 'application/json',
+        if (arcon.token != null && arcon.token!.isNotEmpty) 'Authorization': 'Bearer ${arcon.token}',
+      };
 
-  Uri url(String path, [Map<String, String>? query]) {
-    final base = _api!.toString().endsWith('/') ? _api! : Uri.parse('${_api!}/');
-    return base.resolve(path).replace(queryParameters: query == null || query.isEmpty ? null : query);
+  Uri _ai([Map<String, String>? query]) {
+    final base = Uri.parse(arcon.baseUrl);
+    return base.resolve('api/v1/ai.php').replace(queryParameters: query == null || query.isEmpty ? null : query);
   }
 
-  Uri artifactUrl(EngineArtifact a, int conversationId) =>
-      url('artifacts/${a.id}', {'conversation_id': '$conversationId'});
+  /// Görsel/dosya indirmek için (Image.network headers).
+  // ignore: unnecessary_getters_setters
+  Map<String, String> get downloadHeaders => authHeaders;
+
+  Uri artifactUrl(EngineArtifact a, String conversationId) =>
+      Uri.parse(arcon.baseUrl).resolve('new_chatbot/file.php').replace(queryParameters: {
+        'id': '${a.id}',
+        'conversation_id': conversationId,
+      });
 
   Future<void> connect() async {
-    final p = await arcon.engineSso();
-    _api = Uri.parse('${p['engine_api']}/');
-    final res = await _http
-        .post(url('auth/sso'),
-            headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-            body: jsonEncode({'uid': p['uid'], 'display_name': p['display_name'], 'sso': p['sso'], 'exp': p['exp']}))
-        .timeout(_timeout);
-    final cookie = _sessionCookie(res.headers['set-cookie']);
-    if (res.statusCode != 200 || cookie == null) {
-      throw const ArconApiException('engine_auth', 'ARCON AI oturumu açılamadı. Lütfen tekrar deneyin.');
+    if (!isConnected) {
+      throw const ArconApiException('engine_auth', 'Oturum yok. Yeniden giriş yap.');
     }
-    _cookie = cookie;
-  }
-
-  static String? _sessionCookie(String? header) {
-    if (header == null) return null;
-    final all = RegExp(r'CEDSESSID=([^;,\s]+)').allMatches(header).toList();
-    for (final m in all.reversed) {
-      if (m.group(1) != 'deleted' && m.group(1)!.isNotEmpty) return 'CEDSESSID=${m.group(1)}';
-    }
-    return null;
   }
 
   Future<void> _ensure() async {
@@ -69,7 +55,7 @@ class EngineClient {
     } on FormatException {
       throw ArconApiException('bad_response', 'ARCON AI beklenmeyen bir yanıt verdi.', status: res.statusCode);
     }
-    if (res.statusCode >= 400 || body['success'] == false || body['ok'] == false) {
+    if (res.statusCode >= 400 || body['ok'] == false || body['success'] == false) {
       final e = body['error'];
       final msg = e is Map ? '${e['message'] ?? 'İşlem tamamlanamadı.'}' : '${e ?? 'İşlem tamamlanamadı.'}';
       throw ArconApiException(e is Map ? '${e['code'] ?? 'error'}' : 'error', msg, status: res.statusCode);
@@ -77,15 +63,10 @@ class EngineClient {
     return body;
   }
 
-  /// İstek at; motor oturumu düşmüşse (401) bir kez yeniden bağlanıp tekrar dene.
   Future<Map<String, dynamic>> _call(Future<http.Response> Function() send) async {
     await _ensure();
     try {
-      var res = await send().timeout(_timeout);
-      if (res.statusCode == 401) {
-        await connect();
-        res = await send().timeout(_timeout);
-      }
+      final res = await send().timeout(_timeout);
       return _decode(res);
     } on ArconApiException {
       rethrow;
@@ -94,48 +75,25 @@ class EngineClient {
     }
   }
 
-  Map<String, String> get _json => {'Content-Type': 'application/json', 'Accept': 'application/json', ...authHeaders};
+  Map<String, String> get _json => {'Content-Type': 'application/json', ...authHeaders};
 
-  Future<Map<String, dynamic>> _get(String path, [Map<String, String>? q]) =>
-      _call(() => _http.get(url(path, q), headers: _json));
-  Future<Map<String, dynamic>> _send(String method, String path, [Object? body]) => _call(() {
-        final r = http.Request(method, url(path))..headers.addAll(_json);
-        if (body != null) r.body = jsonEncode(body);
+  Future<Map<String, dynamic>> _get(String action, [Map<String, String>? q]) => _call(
+        () => _http.get(_ai({'action': action, ...?q}), headers: _json),
+      );
+
+  Future<Map<String, dynamic>> _post(String action, [Object? body]) => _call(() {
+        final r = http.Request('POST', _ai({'action': action}))
+          ..headers.addAll(_json)
+          ..body = jsonEncode(body ?? {});
         return _http.send(r).then(http.Response.fromStream);
       });
 
-  /// Önbellekli GET (bkz. [cachedFetch]); [maxAge] yoksa her zaman ağ ama yanıt saklanır.
-  Future<Map<String, dynamic>> _getCached(String path, [Map<String, String>? q, Duration? maxAge]) => cachedFetch(
-        cache: arcon.cache,
-        key: ApiCache.key('engine', path, q),
-        fetch: () => _get(path, q),
-        maxAge: maxAge,
-        force: maxAge == null,
-        isNetworkError: (e) => e is ArconApiException && e.code == 'network',
-      );
+  Future<List<EngineProvider>> providers() async =>
+      ((await _get('providers'))['providers'] as List).cast<Map<String, dynamic>>().map(EngineProvider.fromJson).toList();
 
-  /// Model listesi nadiren değişir: 10 dk önbellekten.
-  Future<List<EngineProvider>> providers() async => ((await _getCached('providers', null, const Duration(minutes: 10)))['providers'] as List)
-      .cast<Map<String, dynamic>>()
-      .map(EngineProvider.fromJson)
-      .toList();
-
-  Map<String, String> _convQuery(int? projectId, bool archived) => {
-        if (projectId != null) 'project_id': '$projectId',
-        if (archived) 'archived': '1',
-        'limit': '100',
-      };
-
-  static List<EngineConversation> _convs(Map<String, dynamic> j) =>
-      (j['conversations'] as List).cast<Map<String, dynamic>>().map(EngineConversation.fromJson).toList();
-
-  Future<List<EngineConversation>> conversations({int? projectId, bool archived = false}) async =>
-      _convs(await _getCached('conversations', _convQuery(projectId, archived)));
-
-  /// Son alınan sohbet listesi (ağa gitmez).
-  Future<List<EngineConversation>?> cachedConversations({int? projectId, bool archived = false}) async {
-    final e = await arcon.cache.read(ApiCache.key('engine', 'conversations', _convQuery(projectId, archived)));
-    return e == null ? null : _convs(e.json);
+  Future<List<EngineConversation>> conversations({String? projectId, bool archived = false}) async {
+    final j = await _get('conversations');
+    return (j['conversations'] as List).cast<Map<String, dynamic>>().map(EngineConversation.fromJson).toList();
   }
 
   Future<List<EngineConversation>> search(String q) async {
@@ -146,52 +104,49 @@ class EngineClient {
         .toList();
   }
 
-  Future<EngineConversation> createConversation({String title = 'Yeni sohbet', int? projectId}) async =>
+  Future<EngineConversation> createConversation({String title = 'Yeni sohbet', String? projectId}) async =>
       EngineConversation.fromJson(
-          (await _send('POST', 'conversations', {'title': title, 'project_id': projectId}))['conversation'] as Map<String, dynamic>);
+          (await _post('conversation_create', {'title': title, if (projectId != null) 'project_id': projectId}))['conversation']
+              as Map<String, dynamic>);
 
-  Future<(EngineConversation, List<EngineMessage>)> conversation(int id) async {
-    final j = await _get('conversations/$id');
+  Future<(EngineConversation, List<EngineMessage>)> conversation(String id) async {
+    final j = await _get('conversation', {'id': id});
     return (
       EngineConversation.fromJson(j['conversation'] as Map<String, dynamic>),
       (j['messages'] as List).cast<Map<String, dynamic>>().map(EngineMessage.fromJson).toList(),
     );
   }
 
-  Future<void> rename(int id, String title) => _send('PATCH', 'conversations/$id', {'title': title});
-  Future<void> archive(int id) => _send('POST', 'conversations/$id/archive');
-  Future<void> restore(int id) => _send('POST', 'conversations/$id/restore');
-  Future<void> deleteConversation(int id) => _send('DELETE', 'conversations/$id');
+  Future<void> rename(String id, String title) => _post('rename', {'id': id, 'title': title});
+  Future<void> archive(String id) async {} // new_chatbot'ta arşiv yok
+  Future<void> restore(String id) async {}
+  Future<void> deleteConversation(String id) => _post('delete', {'id': id});
 
-  /// Projeler 2 dk önbellekten (yeni proje kaydı siler).
-  Future<List<EngineProject>> projects() async => ((await _getCached('projects', null, const Duration(minutes: 2)))['projects'] as List)
-      .cast<Map<String, dynamic>>()
-      .map(EngineProject.fromJson)
-      .toList();
+  Future<List<EngineProject>> projects() async => const [];
 
-  Future<EngineProject> createProject(String name, {String? description, String? instructions}) async {
-    final p = EngineProject.fromJson((await _send('POST', 'projects', {
-      'name': name,
-      'description': description,
-      'instructions': instructions,
-    }))['project'] as Map<String, dynamic>);
-    await arcon.cache.invalidate(ApiCache.key('engine', 'projects'));
-    return p;
-  }
+  Future<EngineProject> createProject(String name, {String? description, String? instructions}) async =>
+      throw const ArconApiException('unsupported', 'Projeler henüz mobilde yok.');
 
-  Future<List<EngineMemory>> memories() async =>
-      ((await _get('memories'))['memories'] as List).cast<Map<String, dynamic>>().map(EngineMemory.fromJson).toList();
-  Future<void> addMemory(String content) => _send('POST', 'memories', {'content': content, 'type': 'fact'});
-  Future<void> deleteMemory(int id) => _send('DELETE', 'memories/$id');
+  Future<List<EngineMemory>> memories() async => const [];
+  Future<void> addMemory(String content) async {}
+  Future<void> deleteMemory(int id) async {}
 
   Future<EngineFile> upload(String path, String filename) async {
-    final j = await _call(() async {
-      final req = http.MultipartRequest('POST', url('files'))
-        ..headers.addAll(authHeaders)
-        ..files.add(await http.MultipartFile.fromPath('file', path, filename: filename));
-      return http.Response.fromStream(await _http.send(req));
+    await _ensure();
+    // new_chatbot upload — api.php?action=upload
+    final uri = Uri.parse(arcon.baseUrl).resolve('new_chatbot/api.php').replace(queryParameters: {'action': 'upload'});
+    final req = http.MultipartRequest('POST', uri)
+      ..headers.addAll(authHeaders)
+      ..files.add(await http.MultipartFile.fromPath('file', path, filename: filename));
+    final res = await http.Response.fromStream(await _http.send(req)).timeout(_timeout);
+    final j = _decode(res);
+    final f = (j['file'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return EngineFile.fromJson({
+      'id': f['id'] ?? 0,
+      'original_name': f['original_name'] ?? f['name'] ?? filename,
+      'mime_type': f['mime'] ?? f['mime_type'] ?? '',
+      'size': f['size_bytes'] ?? f['size'] ?? 0,
     });
-    return EngineFile.fromJson(j['file'] as Map<String, dynamic>);
   }
 
   Future<List<int>> download(Uri u) async {
@@ -203,39 +158,105 @@ class EngineClient {
     return res.bodyBytes;
   }
 
-  /// Mesaj gönderir; cevap parça parça (token) akar. [cancel] tamamlanınca bağlantı kesilir (Durdur).
+  /// new_chatbot SSE olaylarını motor olaylarına çevirir (`text` → `token`, …).
+  static EngineEvent normalizeEvent(Map<String, dynamic> j) {
+    final type = '${j['type'] ?? ''}';
+    switch (type) {
+      case 'text':
+        return EngineEvent('token', {...j, 'text': j['text'] ?? j['delta'] ?? ''});
+      case 'status':
+        return EngineEvent('progress', {...j, 'label': j['label'] ?? ''});
+      case 'image_start':
+        return EngineEvent('image_start', {
+          ...j,
+          'label': j['label'] ?? 'Görsel oluşturuyor…',
+        });
+      case 'done':
+        final display = j['display'];
+        final content = display is Map ? '${display['text'] ?? ''}' : '${j['content'] ?? ''}';
+        final meta = <String, dynamic>{
+          ...j,
+          'content': content,
+          if (display is Map) ...{
+            'sources': display['sources'] ?? [],
+            // Üretilen görseller display.images'ta (f_…); dosyalar display.files'ta
+            'images': display['images'] ?? [],
+            'files': display['files'] ?? [],
+            'artifacts': [
+              ...((display['files'] as List?) ?? const []),
+              ...((display['images'] as List?) ?? const []),
+            ],
+          },
+        };
+        return EngineEvent('done', meta);
+      case 'error':
+        return EngineEvent('error', {'error': j['message'] ?? j['error'] ?? 'Cevap üretilemedi.'});
+      case 'title':
+        return EngineEvent('done', {
+          'conversation': {'title': j['title']},
+          'content': '',
+        });
+      case 'image':
+      case 'file':
+        return EngineEvent('tool_result', {
+          ...j,
+          'artifacts': [
+            {
+              'id': '${j['id'] ?? j['file_id'] ?? ''}',
+              'filename': j['filename'] ?? j['name'] ?? 'dosya',
+              'mime_type': j['mime'] ?? j['mime_type'] ?? (type == 'image' ? 'image/png' : ''),
+              'mime': j['mime'] ?? j['mime_type'] ?? (type == 'image' ? 'image/png' : ''),
+              'type': type,
+              'size': j['size'] ?? 0,
+            }
+          ],
+        });
+      default:
+        return EngineEvent(type, j);
+    }
+  }
+
+  /// Mesaj gönderir; cevap parça parça akar. [cancel] tamamlanınca bağlantı kesilir.
   Stream<EngineEvent> chat({
-    required int conversationId,
+    required String conversationId,
     required String message,
-    String provider = 'openai',
-    List<int> attachmentIds = const [],
+    String provider = 'chatgpt',
+    List<String> attachmentIds = const [],
     Future<void>? cancel,
   }) async* {
     await _ensure();
-    final client = http.Client(); // ayrı istemci: Durdur'da yalnızca bu bağlantı kapanır
-    unawaited(cancel?.then((_) => client.close()));
+    final client = http.Client();
+    var cancelled = false;
+    unawaited(cancel?.then((_) {
+      cancelled = true;
+      client.close();
+    }));
     try {
-      Future<http.StreamedResponse> send() => client.send(http.Request('POST', url('chat'))
-        ..headers.addAll({..._json, 'Accept': 'text/event-stream'})
-        ..body = jsonEncode({
-          'conversation_id': conversationId,
-          'message': message,
-          'provider': provider,
-          'attachments': [for (final id in attachmentIds) {'id': id}],
-        }));
+      Future<http.StreamedResponse> send() => client
+          .send(http.Request('POST', _ai({'action': 'chat'}))
+            ..headers.addAll({..._json, 'Accept': 'text/event-stream'})
+            ..body = jsonEncode({
+              'conversation_id': conversationId,
+              'message': message,
+              'text': message,
+              'provider': provider,
+              'mode': 'send',
+              'attachments': [for (final id in attachmentIds) {'id': id}],
+              'upload_ids': attachmentIds,
+            }))
+          .timeout(const Duration(seconds: 45), onTimeout: () {
+            client.close();
+            throw const ArconApiException('timeout', 'ARCON AI yanıt vermedi (bağlantı zaman aşımı).');
+          });
       var res = await send();
-      if (res.statusCode == 401) {
-        await res.stream.drain<void>();
-        await connect();
-        res = await send();
-      }
       final type = res.headers['content-type'] ?? '';
       if (res.statusCode != 200 || !type.contains('event-stream')) {
-        _decode(await http.Response.fromStream(res)); // hata mesajını fırlatır
+        _decode(await http.Response.fromStream(res));
         throw const ArconApiException('bad_response', 'ARCON AI yanıt veremedi.');
       }
       var buf = '';
       await for (final chunk in res.stream.transform(utf8.decoder)) {
+        if (cancelled) break;
         buf += chunk.replaceAll('\r\n', '\n');
         var cut = buf.indexOf('\n\n');
         while (cut >= 0) {
@@ -244,17 +265,24 @@ class EngineClient {
           for (final line in block.split('\n')) {
             if (!line.startsWith('data:')) continue;
             try {
-              final ev = EngineEvent.fromJson(jsonDecode(line.substring(5).trim()) as Map<String, dynamic>);
+              final raw = jsonDecode(line.substring(5).trim()) as Map<String, dynamic>;
+              final ev = normalizeEvent(raw);
               if (ev.type != 'ping') yield ev;
             } on FormatException {
-              // yarım satır: yoksay
+              // yarım satır
             }
           }
           cut = buf.indexOf('\n\n');
         }
       }
+    } on ArconApiException {
+      rethrow;
     } on http.ClientException {
-      // Durdur ile kapatıldı
+      if (!cancelled) {
+        throw const ArconApiException('network', 'ARCON AI bağlantısı kesildi. Tekrar dene.');
+      }
+    } on TimeoutException {
+      throw const ArconApiException('timeout', 'ARCON AI yanıt vermedi (zaman aşımı).');
     } finally {
       client.close();
     }

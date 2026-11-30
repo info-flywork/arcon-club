@@ -69,6 +69,30 @@ class SessionController extends ChangeNotifier {
 
   Future<void> login(String login, String password, {String deviceName = ''}) async {
     final res = await api.login(login.trim(), password, deviceName: deviceName);
+    await _applyLogin(res);
+  }
+
+  /// Microsoft hesabıyla giriş (tarayıcıdan dönen kod)
+  Future<void> loginWithCode(String code, {String deviceName = ''}) async {
+    final res = await api.loginWithCode(code.trim(), deviceName: deviceName);
+    await _applyLogin(res);
+  }
+
+  /// Telefon + SMS koduyla giriş
+  Future<void> loginWithPhone(String phone, String code, {String deviceName = ''}) async {
+    final res = await api.loginWithPhone(phone.trim(), code.trim(), deviceName: deviceName);
+    await _applyLogin(res);
+  }
+
+  Future<String> requestPhoneCode(String phone) => api.requestPhoneCode(phone.trim());
+
+  /// Firebase ile doğrulanmış telefonla giriş (ID token)
+  Future<void> loginWithFirebase(String idToken, {String deviceName = ''}) async {
+    final res = await api.loginWithFirebase(idToken, deviceName: deviceName);
+    await _applyLogin(res);
+  }
+
+  Future<void> _applyLogin(LoginResult res) async {
     api.token = res.token;
     await store.write(res.token);
     _user = res.user;

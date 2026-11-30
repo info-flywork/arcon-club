@@ -7,7 +7,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import '../arcon_ai/arcon_ai_screen.dart';
 import '../ai_tools/ai_tool_chat_screen.dart';
 import '../ai_tools/adaptly_screen.dart';
 import '../ai_tools/cv_analyze_screen.dart';
@@ -22,13 +21,13 @@ import '../akademi/akademi_screens.dart';
 import '../feedback/feedback_screen.dart';
 import '../helpdesk/helpdesk_screens.dart';
 import '../kariyer/kariyer_screens.dart';
-import '../skor/skor_screens.dart';
+import '../skor/skor_forms.dart';
 import '../store/store_screens.dart';
 import '../people/people_screen.dart';
 import '../search/search_screen.dart';
 import 'club/club_common.dart' show clubOpen;
 import '../mag/mag_screens.dart';
-import '../talk/talk_home_screen.dart';
+import '../talk/talk_ai_screen.dart';
 import 'external_app.dart';
 import '../todo/todo_board_screen.dart';
 import '../api/api_client.dart';
@@ -384,9 +383,10 @@ class ModuleScreen extends StatefulWidget {
   static Future<void> _openInApp(BuildContext context, ArconModule m, SessionController s, ArconAppConfig c) async {
     // Sunucu henüz `native` demese de uygulamada hazır olan yerli ekranlar (ucu yoksa kendileri WebView'e düşer)
     final toolKey = toolOf(m);
-    // ARCON AI sohbeti (new_chatbot motoru)
+    // ARCON AI sohbeti — ARCONNECT uygulamasındakiyle aynı ekran (TalkAiScreen; api/v1/ai.php → new_chatbot):
+    // karşılama, öneri kartları, sohbet geçmişi, gizli sohbet, görsel/dosya, sesli giriş.
     if (m.key == 'arcon_ai' || toolKey == 'new_chatbot') {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ArconAiScreen(session: s, title: m.title.isEmpty ? 'ARCON AI' : m.title)));
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TalkAiScreen(api: s.api, name: s.user?.username ?? '')));
       return;
     }
     // Kariyer AI modülü (iframe ./kariyer-basvuru/dashboard) → İK paneli
@@ -488,8 +488,7 @@ class ModuleScreen extends StatefulWidget {
 
   /// Çekirdekte hazır gelen yerli ekranlar (modül anahtarı → ekran).
   static Map<String, NativeModuleBuilder> builtInNativeModules(ArconAppConfig c) => {
-        // Club içinden açılınca geri butonlu; ARCONNECT uygulamasında ana ekran (HomeScreen) olarak açılır
-        'arconnect': (ctx, m, s) => TalkHomeScreen(session: s, config: c, appMode: false),
+        // ARCONNECT Club'da yerli açılmaz: ayrı ARCONNECT uygulaması (open() → openExternalApp)
         // Trello tarzı pano; veri web To-Do ile aynı (arcon_todo_api)
         'todo': (ctx, m, s) => TodoBoardScreen(session: s, config: c, title: m.title),
         // Haber akışı ve detay; veri webdeki ArconMag ile aynı (/api/v1/mag)
@@ -513,7 +512,7 @@ class ModuleScreen extends StatefulWidget {
             ),
         // Destek talepleri (/api/v1/helpdesk)
         'helpdesk': (ctx, m, s) => HelpdeskHomeScreen(session: s, config: c),
-        // AI-Durum Anketi (/api/v1/skor)
+        // ARCON SCORE: anketler + aylık AI-Durum Anketi (/api/v1/skor)
         'skor': (ctx, m, s) => SkorHomeScreen(session: s, config: c),
         // ARCON ürünlerinin satıldığı mağazalar (/api/v1/store)
         'store': (ctx, m, s) => StoreHomeScreen(session: s, config: c),

@@ -1,13 +1,19 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 
 import '../../api/api_client.dart';
 import '../../api/models.dart';
 import '../../auth/session_controller.dart';
 import '../../config.dart';
+import '../../push/push_prefs.dart';
+import '../../push/push_service.dart';
+import '../../talk/talk_ai_screen.dart';
 import '../mono.dart';
 import '../skeleton.dart';
+import '../external_app.dart';
 import '../theme_scope.dart';
 import 'club_common.dart';
 
@@ -32,10 +38,48 @@ class ClubProfileState extends State<ClubProfile> {
 
   SessionController get _s => widget.session;
 
+  /// Bildirimler anahtarı (bu cihaz); null = okunuyor
+  bool? _pushOn;
+  bool _pushBusy = false;
+
   @override
   void initState() {
     super.initState();
     _start();
+    PushPrefs.enabled().then((v) {
+      if (mounted) setState(() => _pushOn = v);
+    });
+  }
+
+  /// Açınca: telefonun izni istenir, cihaz bildirim için kaydedilir. Kapatınca: bu cihazın bildirim belirteci silinir.
+  Future<void> _setPush(bool on) async {
+    if (_pushBusy) return;
+    setState(() {
+      _pushBusy = true;
+      _pushOn = on;
+    });
+    await PushPrefs.set(on);
+    if (on) {
+      await PushService.start(_s, enabled: true, apiBase: widget.config.apiBase);
+      // Telefonun izni kapalıysa uygulama açamaz: telefon ayarlarına yönlendir
+      if (PushService.lastError.contains('reddedildi') && mounted) {
+        final go = await showCupertinoDialog<bool>(
+          context: context,
+          builder: (ctx) => CupertinoAlertDialog(
+            title: const Text('Bildirim izni kapalı'),
+            content: const Text('Bildirim alabilmek için telefonun ayarlarından ARCON CLUB için bildirimlere izin ver.'),
+            actions: [
+              CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
+              CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Ayarları aç')),
+            ],
+          ),
+        );
+        if (go == true) await openAppSettings();
+      }
+    } else {
+      await PushService.stop();
+    }
+    if (mounted) setState(() => _pushBusy = false);
   }
 
   Future<void> _start() async {
@@ -214,6 +258,17 @@ class ClubProfileState extends State<ClubProfile> {
               'Koyu tema',
               trailing: CupertinoSwitch(value: theme.isDark(context), activeTrackColor: c.ink, onChanged: (v) => theme.setDark(v)),
             ),
+            _row(
+              c,
+              (_pushOn ?? true) ? Iconsax.notification_copy : Iconsax.notification_bing_copy,
+              'Bildirimler',
+              sub: 'Anket, haber, mesaj ve asistan bildirimleri',
+              trailing: CupertinoSwitch(
+                value: _pushOn ?? true,
+                activeTrackColor: c.ink,
+                onChanged: _pushOn == null || _pushBusy ? null : _setPush,
+              ),
+            ),
           ]),
           for (final sec in menu) ...[
             const SizedBox(height: 24),
@@ -224,6 +279,8 @@ class ClubProfileState extends State<ClubProfile> {
                 _row(c, _menuIcon(it), it.title, sub: it.subtitle.isEmpty ? null : it.subtitle, onTap: () => _openPath(it)),
             ]),
           ],
+          const SizedBox(height: 24),
+          _otherProducts(c),
           const SizedBox(height: 24),
           _group(c, [
             _row(c, Icons.logout_rounded, 'Çıkış yap', danger: true, onTap: _logout),
@@ -398,6 +455,130 @@ class ClubProfileState extends State<ClubProfile> {
             child: LinearProgressIndicator(value: pct, minHeight: 8, color: c.ink, backgroundColor: c.line),
           ),
         ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------ Arcon'un diğer ürünleri
+  // WhatsApp'taki "Meta'nın diğer ürünleri" gibi. Ürünler sunucunun bu kişiye açtığı modüllerden gelir
+  // (yetkisi olmayan görmez); ARCONNECT ayrı uygulama olarak açılır, diğerleri Club içinde.
+
+  static const _productKeys = ['arconnect', 'ai_hub', 'people', 'todo', 'mag', 'akademi', 'idea', 'feedback', 'skor', 'search'];
+
+  static IconData _productIcon(String key) => clubFeatureIcon(key); // club_common: Iconsax
+
+  /// "ARCON PEOPLE" → "People", "ARCONNECT" ve "ARCON AI" olduğu gibi
+  static String _productName(ArconModule m) {
+    if (m.key == 'arconnect') return 'ARCONNECT';
+    if (m.key == 'ai_hub') return 'ARCON AI';
+    final t = m.title.replaceFirst(RegExp(r'^ARCON\s+', caseSensitive: false), '').trim();
+    if (t.isEmpty) return m.title;
+    if (t.toUpperCase() == 'TO-DO') return 'To-Do';
+    return t[0].toUpperCase() + t.substring(1).toLowerCase();
+  }
+
+  Widget _otherProducts(ArconMono c) {
+    final byKey = {for (final m in _s.modules) m.key: m};
+    final items = <ArconModule>[
+      for (final k in _productKeys)
+        if (byKey[k] != null)
+          byKey[k]!
+        else if (k == 'arconnect')
+          // Sunucu göndermese de ARCONNECT her zaman (ayrı uygulama)
+          const ArconModule(key: 'arconnect', title: 'ARCONNECT', group: 'main', icon: 'chat', render: 'external', path: 'arconnect', url: ''),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 14),
+      decoration: BoxDecoration(
+        color: c.field,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: c.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text("Arcon'un diğer ürünleri", style: c.text(14.5, weight: FontWeight.w600, color: c.ink)),
+          ),
+          const SizedBox(height: 14),
+          // Yana kaymaz: satır satır, telefonda 4 sütun (geniş ekranda daha fazla)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: LayoutBuilder(builder: (context, box) {
+              final cols = (box.maxWidth / 86).floor().clamp(3, 6);
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: items.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 4,
+                  mainAxisExtent: 92,
+                ),
+                itemBuilder: (context, i) => _productTile(c, items[i]),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openProduct(ArconModule m) {
+    if (m.key == 'arconnect') {
+      openExternalApp(m.external ?? ExternalApp.arconnect);
+      return;
+    }
+    // "ARCON AI" ürünü → sohbet ekranı (ai_hub web paneli değil)
+    if (m.key == 'ai_hub') {
+      final ai = _s.modules.where((x) => x.key == 'arcon_ai' || x.tool == 'new_chatbot' || x.path.toLowerCase().contains('arcon-ai')).firstOrNull;
+      if (ai != null) {
+        clubOpen(context, session: _s, config: widget.config, key: ai.key, title: ai.title);
+      } else {
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => TalkAiScreen(api: _s.api, name: _s.user?.username ?? ''),
+        ));
+      }
+      return;
+    }
+    clubOpen(context, session: _s, config: widget.config, key: m.key, title: m.title);
+  }
+
+  Widget _productTile(ArconMono c, ArconModule m) {
+    final name = _productName(m);
+    return Semantics(
+      button: true,
+      label: m.key == 'arconnect' ? '$name uygulamasını aç' : '$name aç',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openProduct(m),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            children: [
+              const SizedBox(height: 2),
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: c.bg, shape: BoxShape.circle, border: Border.all(color: c.line)),
+                child: Icon(_productIcon(m.key), size: 26, color: c.ink),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: c.text(12.5, weight: FontWeight.w500, color: c.ink),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -13,6 +14,8 @@ import '../ui/motion.dart';
 import '../ui/skeleton.dart';
 import '../ai_tools/tool_common.dart' show toolShareBytes, toolToast;
 import '../ui/module_webview.dart';
+import '../ui/club/club_common.dart' show clubOpen;
+import 'mag_home_sections.dart';
 import 'mag_models.dart';
 
 /// Sunucuda MAG ucu yoksa (eski sürüm) modül WebView'de açılır.
@@ -42,7 +45,8 @@ String magDate(DateTime? d, {bool withYear = true}) {
  * Akış
  * ====================================================================== */
 
-/// ARCON MAG ana ekranı — webdeki arcon-mag.php: kategoriler, kapak hikayesi, haber akışı, arama.
+/// ARCON MAG ana ekranı — webdeki arcon-mag.php: tanıtım slider'ı, markalardan haberler, İçeriden, haberler,
+/// zaman makinesi, Bu Ayın Sorusu; kategori şeridi web sırasıyla (Marka Haberleri, CEO → 2027 vizyon). Eski sunucuda kapak kartı.
 class MagHomeScreen extends StatefulWidget {
   const MagHomeScreen({super.key, required this.session, required this.config, required this.module});
 
@@ -129,18 +133,51 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
     final f = _feed;
     if (f == null || !mounted) return;
     setState(() {
-      _feed = MagFeed(
-        category: f.category,
-        categories: f.categories,
+      _feed = f.copyWith(
         cover: f.cover?.id == p.id ? f.cover!.markRead() : f.cover,
         posts: [for (final x in f.posts) x.id == p.id ? x.markRead() : x],
-        tags: f.tags,
         unreadCount: (!p.read && f.unreadCount > 0) ? f.unreadCount - 1 : f.unreadCount,
-        savedCount: f.savedCount,
-        likedCount: f.likedCount,
       );
     });
   }
+
+  void _openSlug(String slug) => _open(MagPostSummary(id: -1, slug: slug, title: '', read: true));
+
+  void _push(Widget w) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => w));
+
+  void _openBrandNews([String? brand]) => _push(MagBrandNewsScreen(session: widget.session, brand: brand));
+
+  void _openIssue(String? week) =>
+      _push(MagIssueScreen(session: widget.session, config: widget.config, module: widget.module, week: week));
+
+  /// Slayt bağlantısı: `post:slug` ya da `module:anahtar` (webdeki slider ile aynı hedefler).
+  void _openSlide(MagSlide s) {
+    final link = s.link;
+    if (link.startsWith('post:')) {
+      _openSlug(link.substring(5));
+      return;
+    }
+    final key = link.startsWith('module:') ? link.substring(7) : link;
+    final path = switch (key) {
+      'arconnect' => 'arconnect',
+      'modules' => 'modules',
+      'akademi' => 'ai-akademi',
+      'idea' => 'arcon-idea',
+      'people' => 'arcon-people',
+      _ => '',
+    };
+    if (path.isEmpty) return;
+    clubOpen(
+      context,
+      session: widget.session,
+      config: widget.config,
+      key: key == 'akademi' ? 'akademi' : key,
+      path: path,
+      title: s.kicker,
+    );
+  }
+
+  bool get _isHome => _cat == 'all' && _tag == null && _query.isEmpty && !_searching;
 
   void _openList(String view) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -153,8 +190,11 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
     final c = ArconMono.of(context);
     final f = _feed;
     final posts = f?.posts ?? const <MagPostSummary>[];
-    final cover = f?.cover;
+    final home = f?.home;
+    // Web kapak alanını kaldırdı; yeni sunucuda (home var) kapak kartı gösterilmez
+    final cover = home == null ? f?.cover : null;
     final rest = cover == null ? posts : posts.where((p) => p.id != cover.id).toList();
+    final showHome = home != null && _isHome;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
@@ -219,6 +259,26 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                         else if (_error != null && f == null)
                           SliverFillRemaining(hasScrollBody: false, child: _errorView(c))
                         else ...[
+                          if (showHome) ...[
+                            SliverToBoxAdapter(child: MagSlider(slides: home.slides, onTap: _openSlide)),
+                            SliverToBoxAdapter(
+                              child: MagBrandNewsStrip(
+                                items: home.brandNews,
+                                onAll: _openBrandNews,
+                                onOpen: (n) => _push(MagBrandItemScreen(session: widget.session, item: n)),
+                              ),
+                            ),
+                            SliverToBoxAdapter(
+                              child: MagLoopStrip(items: home.loop, onAll: () => _push(MagLoopScreen(session: widget.session))),
+                            ),
+                            SliverToBoxAdapter(
+                              child: MagSectionHead(
+                                'Güncel haberler',
+                                action: 'Bu haftanın sayısı',
+                                onAction: () => _openIssue(null),
+                              ),
+                            ),
+                          ],
                           if (cover != null)
                             SliverToBoxAdapter(
                               child: Padding(
@@ -248,6 +308,22 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                                 itemBuilder: (context, i) => _MagRow(post: rest[i], onTap: () => _open(rest[i])),
                               ),
                             ),
+                          if (showHome) ...[
+                            SliverToBoxAdapter(
+                              child: MagTimeMachineSection(tm: home.timeMachine, onOpen: _open, onIssue: _openIssue),
+                            ),
+                            SliverToBoxAdapter(
+                              child: MagPollCard(
+                                session: widget.session,
+                                polls: home.polls,
+                                onChanged: (p) {
+                                  final cur = _feed;
+                                  if (cur?.home == null) return;
+                                  setState(() => _feed = cur!.copyWith(home: cur.home!.withPoll(p)));
+                                },
+                              ),
+                            ),
+                          ],
                           if (!_searching && _tag == null && (f?.tags.isNotEmpty ?? false))
                             SliverToBoxAdapter(child: _tagsCloud(c, f!.tags)),
                           SliverToBoxAdapter(child: SizedBox(height: 28 + MediaQuery.paddingOf(context).bottom)),
@@ -347,8 +423,10 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
               borderRadius: BorderRadius.circular(14),
               side: BorderSide(color: c.line),
             ),
-            onSelected: _openList,
+            onSelected: (v) => v == 'issue' ? _openIssue(null) : _openList(v),
             itemBuilder: (_) => [
+              PopupMenuItem(value: 'popular', child: Text('Popüler', style: c.text(14))),
+              PopupMenuItem(value: 'issue', child: Text('Bu haftanın sayısı', style: c.text(14))),
               PopupMenuItem(
                 value: 'saved',
                 child: Text('Kaydettiklerim${(f?.savedCount ?? 0) > 0 ? '  (${f!.savedCount})' : ''}', style: c.text(14)),
@@ -365,7 +443,10 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
   }
 
   Widget _categories(ArconMono c, MagFeed? f) {
-    final cats = f?.categories ?? const <MagCategory>[];
+    final nav = f?.nav ?? const <MagNavItem>[];
+    final cats = nav.isNotEmpty
+        ? nav
+        : [for (final x in f?.categories ?? const <MagCategory>[]) MagNavItem(type: 'category', key: x.key, label: x.label, count: x.count)];
     if (cats.isEmpty) return const SizedBox(height: 8);
     return Container(
       height: 50,
@@ -379,9 +460,13 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
         separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, i) {
           final cat = cats[i];
-          final sel = cat.key == _cat && _tag == null;
+          final sel = cat.type == 'category' && cat.key == _cat && _tag == null;
           return GestureDetector(
-            onTap: () => _setCat(cat.key),
+            onTap: () => switch (cat.type) {
+              'brand_news' => _openBrandNews(),
+              'post' when cat.slug.isNotEmpty => _openSlug(cat.slug),
+              _ => _setCat(cat.key),
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -595,9 +680,12 @@ class _MagCoverCard extends StatelessWidget {
 }
 
 class _MagRow extends StatelessWidget {
-  const _MagRow({required this.post, required this.onTap});
+  const _MagRow({required this.post, required this.onTap, this.rank});
   final MagPostSummary post;
   final VoidCallback onTap;
+
+  /// Popüler listesinde sıra numarası.
+  final int? rank;
 
   @override
   Widget build(BuildContext context) {
@@ -609,6 +697,13 @@ class _MagRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (rank != null) ...[
+              SizedBox(
+                width: 28,
+                child: Text('$rank', style: c.text(22, weight: FontWeight.w800, color: c.faint, height: 1.1)),
+              ),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -945,7 +1040,8 @@ class _MagPostScreenState extends State<MagPostScreen> {
                       ),
                     ],
                   ),
-                  if (s.eventAt != null) ...[const SizedBox(height: 16), _eventCard(c, s)],
+                  // Web gibi: tarihi olmayan, sadece konumu olan etkinlik de gösterilir
+                  if (s.eventAt != null || s.eventLocation.isNotEmpty) ...[const SizedBox(height: 16), _eventCard(c, s)],
                   if (s.mandatory) ...[const SizedBox(height: 16), _ackCard(c, p)],
                   const SizedBox(height: 18),
                   for (final b in p.blocks) _block(c, b),
@@ -1087,9 +1183,28 @@ class _MagPostScreenState extends State<MagPostScreen> {
     }
   }
 
+  /// Takvime ekle: telefonun tarayıcısında/takvim uygulamasında Google Takvim etkinlik formu açılır (web .ics indirir).
+  Future<void> _addToCalendar(MagPostSummary s) async {
+    final d = s.eventAt;
+    if (d == null) return;
+    String f(DateTime x) {
+      final u = x.toUtc();
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${u.year}${two(u.month)}${two(u.day)}T${two(u.hour)}${two(u.minute)}00Z';
+    }
+    final uri = Uri.https('calendar.google.com', '/calendar/render', {
+      'action': 'TEMPLATE',
+      'text': s.title,
+      'dates': '${f(d)}/${f(d.add(const Duration(hours: 1)))}',
+      if (s.eventLocation.isNotEmpty) 'location': s.eventLocation,
+      'details': 'ARCON MAG',
+    });
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   Widget _eventCard(ArconMono c, MagPostSummary s) {
-    final d = s.eventAt!;
-    final time = '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final d = s.eventAt;
+    final time = d == null ? '' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1105,11 +1220,21 @@ class _MagPostScreenState extends State<MagPostScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${magDate(d)} · $time', style: c.text(14, weight: FontWeight.w700)),
-                if (s.eventLocation.isNotEmpty) Text(s.eventLocation, style: c.text(12.5, color: c.muted)),
+                if (d != null) Text('${magDate(d)} · $time', style: c.text(14, weight: FontWeight.w700)),
+                if (s.eventLocation.isNotEmpty)
+                  Text(
+                    s.eventLocation,
+                    style: d == null ? c.text(14, weight: FontWeight.w700) : c.text(12.5, color: c.muted),
+                  ),
               ],
             ),
           ),
+          if (d != null)
+            TextButton(
+              onPressed: () => _addToCalendar(s),
+              style: TextButton.styleFrom(foregroundColor: c.ink, visualDensity: VisualDensity.compact),
+              child: Text('Takvime ekle', style: c.text(12.5, weight: FontWeight.w700)),
+            ),
         ],
       ),
     );
@@ -1231,7 +1356,7 @@ class MagListScreen extends StatefulWidget {
   final SessionController session;
   final ArconAppConfig config;
 
-  /// `saved` ya da `liked`.
+  /// `saved`, `liked` ya da `popular`.
   final String view;
   final ArconModule module;
 
@@ -1261,7 +1386,7 @@ class _MagListScreenState extends State<MagListScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_posts == null && _serverLacksApi(e)) {
-        final path = 'arcon-mag?view=${widget.view}';
+        final path = 'arcon-mag?view=${widget.view == 'popular' ? 'populer' : widget.view}';
         _openWeb(
           context,
           widget.session,
@@ -1286,7 +1411,7 @@ class _MagListScreenState extends State<MagListScreen> {
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
-    final title = widget.view == 'saved' ? 'Kaydettiklerim' : 'Beğendiklerim';
+    final title = switch (widget.view) { 'saved' => 'Kaydettiklerim', 'popular' => 'Popüler', _ => 'Beğendiklerim' };
     final posts = _posts;
     return Scaffold(
       backgroundColor: c.bg,
@@ -1311,13 +1436,21 @@ class _MagListScreenState extends State<MagListScreen> {
                       children: [
                         const SizedBox(height: 120),
                         Icon(
-                          widget.view == 'saved' ? Icons.bookmark_border_rounded : Icons.favorite_border_rounded,
+                          switch (widget.view) {
+                            'saved' => Icons.bookmark_border_rounded,
+                            'popular' => Icons.local_fire_department_outlined,
+                            _ => Icons.favorite_border_rounded,
+                          },
                           size: 36,
                           color: c.faint,
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          widget.view == 'saved' ? 'Henüz haber kaydetmedin' : 'Henüz haber beğenmedin',
+                          switch (widget.view) {
+                            'saved' => 'Henüz haber kaydetmedin',
+                            'popular' => 'Henüz popüler haber yok',
+                            _ => 'Henüz haber beğenmedin',
+                          },
                           textAlign: TextAlign.center,
                           style: c.text(14, color: c.muted),
                         ),
@@ -1329,6 +1462,7 @@ class _MagListScreenState extends State<MagListScreen> {
                       separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: c.line),
                       itemBuilder: (context, i) => _MagRow(
                         post: posts[i],
+                        rank: widget.view == 'popular' ? i + 1 : null,
                         onTap: () async {
                           await Navigator.of(context).push(
                             MaterialPageRoute<void>(

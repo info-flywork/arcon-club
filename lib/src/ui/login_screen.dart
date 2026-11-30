@@ -3,38 +3,59 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../api/api_client.dart';
+import '../auth/phone_verifier.dart';
 import '../auth/session_controller.dart';
 import '../config.dart';
 import 'mono.dart';
-import 'theme.dart' show arconFontFamily;
+import 'phone_tr.dart';
 
 part 'register_screen.dart';
 
-/// Web paneliyle aynı hesap: kullanıcı adı veya e-posta + şifre.
+/// ARCON Club girişi — ARCONNECT uygulamasındaki (original-arconnect) giriş ekranının aynısı:
+/// kullanıcı adı / e-posta + şifre, Microsoft hesabı ve telefon (SMS kodu). Web paneliyle aynı hesap.
+/// Club'a özel: başlık ARCON CLUB, "Kayıt ol".
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.config, required this.session});
+  const LoginScreen({
+    super.key,
+    required this.config,
+    required this.session,
+    this.phoneVerifier,
+  });
 
   final ArconAppConfig config;
   final SessionController session;
+
+  /// Telefonla girişte SMS adımı (varsayılan: Firebase; testte sahtesi verilir)
+  final PhoneVerifier? phoneVerifier;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _enter = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 980),
-  );
+class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 980));
   final _form = GlobalKey<FormState>();
   final _login = TextEditingController();
   final _password = TextEditingController();
+  final _phone = TextEditingController();
+  final _smsCode = TextEditingController();
   bool _busy = false;
   bool _obscure = true;
+  bool _phoneOpen = false;
+  bool _phoneCodeSent = false;
   String? _error;
+  String? _phoneHint;
+
+  /// Club şimdilik Türkçe (arcon_app.dart: locale tr); çeviriler ARCONNECT ile aynı kalsın diye tutuluyor.
+  String l10n(String tr, {String? en, String? fr}) => _t(context, tr, en: en, fr: fr);
+
+  String get _deviceName => '${Platform.operatingSystem} · ${widget.config.title}';
+
+  /// Microsoft dönüş şeması — sunucudaki ARCON_AUTH_APP_RETURN ile aynı.
+  String get _authScheme => widget.config.appKey == 'club' ? 'arconclub' : 'arconnect';
 
   @override
   void initState() {
@@ -47,6 +68,8 @@ class _LoginScreenState extends State<LoginScreen>
     _enter.dispose();
     _login.dispose();
     _password.dispose();
+    _phone.dispose();
+    _smsCode.dispose();
     super.dispose();
   }
 
@@ -57,11 +80,7 @@ class _LoginScreenState extends State<LoginScreen>
       _error = null;
     });
     try {
-      await widget.session.login(
-        _login.text,
-        _password.text,
-        deviceName: '${Platform.operatingSystem} · ${widget.config.title}',
-      );
+      await widget.session.login(_login.text, _password.text, deviceName: _deviceName);
     } on ArconApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -69,12 +88,130 @@ class _LoginScreenState extends State<LoginScreen>
     }
   }
 
+  Future<void> _loginMicrosoft() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final url = Uri.parse('${widget.config.apiBase}auth_microsoft.php').replace(
+        queryParameters: {'app': widget.config.appKey},
+      );
+      final result = await FlutterWebAuth2.authenticate(
+        url: url.toString(),
+        callbackUrlScheme: _authScheme,
+      );
+      final returned = Uri.parse(result);
+      final err = returned.queryParameters['error'];
+      if (err != null && err.isNotEmpty) {
+        if (mounted) setState(() => _error = err);
+        return;
+      }
+      final code = returned.queryParameters['code']?.trim() ?? '';
+      if (code.isEmpty) {
+        if (mounted) setState(() => _error = l10n('Microsoft girişinden kod alınamadı.', en: 'No authorization code received from Microsoft sign-in.', fr: 'Aucun code d\'autorisation reçu de la connexion Microsoft.'));
+        return;
+      }
+      await widget.session.loginWithCode(code, deviceName: _deviceName);
+    } on ArconApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('CANCELED') || msg.contains('canceled') || msg.contains('cancelled')) {
+        // Kullanıcı tarayıcıyı kapattı — hata gösterme.
+      } else if (mounted) {
+        setState(() => _error = l10n('Microsoft girişi tamamlanamadı.', en: 'Microsoft sign-in could not be completed.', fr: 'La connexion Microsoft n\'a pas pu aboutir.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Sunucuya giden numara: 0 + 10 hane (ör. 05305282918); eksikse boş
+  String get _phoneDigits {
+    final d = PhoneTR.digits(_phone.text);
+    return d.length == 10 ? '0$d' : '';
+  }
+
+  /// SMS'i webdeki gibi Firebase gönderir: önce numara ARCON'da onaylı mı (api/v1/phone_check), sonra Firebase SMS'i.
+  late final PhoneVerifier _verifier = widget.phoneVerifier ?? FirebasePhoneVerifier();
+
+  Future<void> _sendPhoneCode() async {
+    if (_busy) return;
+    final phone = _phoneDigits;
+    if (phone.isEmpty) {
+      setState(() {
+        _error = null;
+        _phoneHint = l10n('Cep telefonu numaranı 533 123 45 67 biçiminde gir.', en: 'Enter your mobile number as 533 123 45 67.', fr: 'Entrez votre numéro au format 533 123 45 67.');
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _phoneHint = null;
+    });
+    try {
+      final e164 = await widget.session.api.phoneCheck(phone);
+      final autoToken = await _verifier.sendCode(e164);
+      if (autoToken != null) {
+        // Android SMS'i kendisi okudu: kod girmeden giriş
+        await _finishPhone(autoToken);
+        return;
+      }
+      if (mounted) {
+        setState(() {
+          _phoneCodeSent = true;
+          _phoneHint = l10n('${PhoneTR.format(phone)} numarasına 6 haneli kod gönderildi.',
+              en: 'A 6-digit code was sent to ${PhoneTR.format(phone)}.', fr: 'Un code à 6 chiffres a été envoyé au ${PhoneTR.format(phone)}.');
+        });
+      }
+    } on ArconApiException catch (e) {
+      if (mounted) setState(() => _phoneHint = e.message);
+    } on PhoneVerifyException catch (e) {
+      if (mounted) setState(() => _phoneHint = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyPhone() async {
+    if (_busy) return;
+    final code = _smsCode.text.trim();
+    if (_phoneDigits.isEmpty || code.length != 6) {
+      setState(() => _phoneHint = l10n('Telefon ve 6 haneli SMS kodu gerekli.', en: 'Phone number and the 6-digit SMS code are required.', fr: 'Le numéro et le code SMS à 6 chiffres sont requis.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _phoneHint = null;
+    });
+    try {
+      await _finishPhone(await _verifier.verify(code));
+    } on PhoneVerifyException catch (e) {
+      if (mounted) setState(() => _phoneHint = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Firebase'in verdiği kimlik belgesiyle ARCON oturumu; Firebase oturumu hemen kapatılır.
+  Future<void> _finishPhone(String idToken) async {
+    try {
+      await widget.session.loginWithFirebase(idToken, deviceName: _deviceName);
+    } on ArconApiException catch (e) {
+      if (mounted) setState(() => _phoneHint = e.message);
+    } finally {
+      await _verifier.reset();
+    }
+  }
+
   /// Kayıt ekranı; kayıt başarılıysa kullanıcı adını giriş alanına yazar.
   Future<void> _openRegister() async {
     final username = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => RegisterScreen(session: widget.session),
-      ),
+      MaterialPageRoute(builder: (_) => RegisterScreen(session: widget.session)),
     );
     if (!mounted || username == null) return;
     setState(() {
@@ -85,10 +222,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (widget.config.appKey == 'arconnect') return _buildConnect();
-    return _buildClassic(context);
-  }
+  Widget build(BuildContext context) => _buildConnect();
 
   Widget _buildConnect() {
     final theme = Theme.of(context);
@@ -97,47 +231,20 @@ class _LoginScreenState extends State<LoginScreen>
       child: Theme(
         data: theme.copyWith(
           brightness: Brightness.dark,
-          textSelectionTheme: const TextSelectionThemeData(
-            cursorColor: Colors.white,
-            selectionColor: Color(0x44FFFFFF),
-          ),
+          textSelectionTheme: const TextSelectionThemeData(cursorColor: Colors.white, selectionColor: Color(0x44FFFFFF)),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
             fillColor: const Color(0x14FFFFFF),
-            labelStyle: const TextStyle(
-              color: Color(0xB3FFFFFF),
-              fontWeight: FontWeight.w500,
-            ),
-            floatingLabelStyle: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-            ),
+            labelStyle: const TextStyle(color: Color(0xB3FFFFFF), fontWeight: FontWeight.w500),
+            floatingLabelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
             prefixIconColor: const Color(0xD9FFFFFF),
             suffixIconColor: const Color(0xD9FFFFFF),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 18,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: Color(0x33FFFFFF)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: Color(0x2EFFFFFF)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: Colors.white, width: 1.4),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: Color(0xFFFF8A80)),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: Color(0xFFFF8A80)),
-            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0x33FFFFFF))),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0x2EFFFFFF))),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Colors.white, width: 1.4)),
+            errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFFF8A80))),
+            focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFFF8A80))),
           ),
         ),
         child: Scaffold(
@@ -148,10 +255,7 @@ class _LoginScreenState extends State<LoginScreen>
               SafeArea(
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 22,
-                      vertical: 28,
-                    ),
+                    padding: EdgeInsets.fromLTRB(22, 28, 22, 28 + MediaQuery.paddingOf(context).bottom),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: AnimatedBuilder(
@@ -163,9 +267,41 @@ class _LoginScreenState extends State<LoginScreen>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _rise(0, const _ConnectMark()),
+                                  _rise(
+                                    0.0,
+                                    Column(
+                                      children: [
+                                        const Text(
+                                          'ARCON CLUB',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.2,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          l10n('Arcon Kozmetik Dijital Kültür Platformu',
+                                              en: 'Arcon Cosmetics digital culture platform',
+                                              fr: 'Plateforme de culture numérique Arcon Kozmetik'),
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(alpha: 0.55),
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w500,
+                                            letterSpacing: 0.2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                   const SizedBox(height: 28),
                                   _rise(0.12, _glassCard(theme)),
+                                  const SizedBox(height: 18),
+                                  _rise(0.2, _registerLink()),
                                 ],
                               ),
                             ),
@@ -183,10 +319,26 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
+  Widget _registerLink() => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            l10n('Hesabın yok mu? ', en: "Don't have an account? ", fr: 'Pas encore de compte ? '),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13.5, fontWeight: FontWeight.w500),
+          ),
+          GestureDetector(
+            onTap: _busy ? null : _openRegister,
+            child: Text(
+              l10n('Kayıt ol', en: 'Register', fr: "S'inscrire"),
+              style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: Color(0x99FFFFFF)),
+            ),
+          ),
+        ],
+      );
+
   Widget _rise(double start, Widget child) {
-    final t = Curves.easeOutCubic.transform(
-      ((_enter.value - start) / (1 - start)).clamp(0.0, 1.0),
-    );
+    final t = Curves.easeOutCubic.transform(((_enter.value - start) / (1 - start)).clamp(0.0, 1.0));
     return Opacity(
       opacity: t,
       child: Transform.translate(offset: Offset(0, (1 - t) * 22), child: child),
@@ -194,6 +346,10 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   Widget _glassCard(ThemeData theme) {
+    final requiredField = l10n('Bu alan gerekli', en: 'This field is required', fr: 'Ce champ est obligatoire');
+    final passwordRequired = l10n('Şifre gerekli', en: 'Password is required', fr: 'Le mot de passe est requis');
+    final showPw = l10n('Şifreyi göster', en: 'Show password', fr: 'Afficher le mot de passe');
+    final hidePw = l10n('Şifreyi gizle', en: 'Hide password', fr: 'Masquer le mot de passe');
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
@@ -210,714 +366,306 @@ class _LoginScreenState extends State<LoginScreen>
             children: [
               TextFormField(
                 controller: _login,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-                autofillHints: const [
-                  AutofillHints.username,
-                  AutofillHints.email,
-                ],
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                autofillHints: const [AutofillHints.username, AutofillHints.email],
                 keyboardType: TextInputType.emailAddress,
                 keyboardAppearance: Brightness.dark,
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Kullanıcı adı veya e-posta',
-                  prefixIcon: Icon(Icons.person_outline),
+                decoration: InputDecoration(
+                  labelText: l10n('Kullanıcı adı veya e-posta', en: 'Username or email', fr: 'Nom d\'utilisateur ou e-mail'),
+                  prefixIcon: const Icon(Icons.person_outline),
                 ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Bu alan gerekli' : null,
+                validator: (v) => (v == null || v.trim().isEmpty) ? requiredField : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _password,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                 obscureText: _obscure,
                 keyboardAppearance: Brightness.dark,
                 autofillHints: const [AutofillHints.password],
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: 'Şifre',
+                  labelText: l10n('Şifre', en: 'Password', fr: 'Mot de passe'),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    tooltip: _obscure ? 'Şifreyi göster' : 'Şifreyi gizle',
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
+                    tooltip: _obscure ? showPw : hidePw,
+                    icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => _obscure = !_obscure),
                   ),
                 ),
-                validator: (v) =>
-                    (v == null || v.isEmpty) ? 'Şifre gerekli' : null,
+                validator: (v) => (v == null || v.isEmpty) ? passwordRequired : null,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(
-                    color: theme.colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                Text(_error!, style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w600)),
               ],
               const SizedBox(height: 16),
               _ConnectButton(busy: _busy, onPressed: _submit),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// ARCON Club girişi: uygulamanın siyah-beyaz dili (ARCON MAG / Akademi modülleri,
-  /// üst menü hapları, siyah zemin + beyaz ikonlu modül kartları). Açık/koyu temaya uyar.
-  Widget _buildClassic(BuildContext context) {
-    final c = ArconMono.of(context);
-    final pad = MediaQuery.paddingOf(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: c.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: c.bg,
-        body: Stack(
-          children: [
-            // Tek ekrana sığar (markalar alta yaslanır); klavye açılınca / küçük ekranda kayar
-            CustomScrollView(
-              physics: const ClampingScrollPhysics(),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    // dolgu içeride: dışarıda olursa ekran yüksekliğine eklenip gereksiz kaydırma yapar
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      pad.top + 20,
-                      24,
-                      pad.bottom + 16,
-                    ),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 460),
-                        child: AnimatedBuilder(
-                          animation: _enter,
-                          builder: (context, _) => Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _rise(0, _MonoHero(c: c)),
-                              const SizedBox(height: 24),
-                              _rise(0.12, _monoForm(c)),
-                              const Spacer(),
-                              const SizedBox(height: 24),
-                              _rise(0.24, _MonoModules(c: c)),
-                              const SizedBox(height: 18),
-                              _rise(0.34, _MonoBrandTicker(c: c)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            // kaydırınca içerik durum çubuğunun altında okunmasın
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: pad.top,
-              child: ColoredBox(color: c.bg),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _monoForm(ArconMono c) {
-    return Form(
-      key: _form,
-      child: AutofillGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_error != null) ...[
-              c.errorBox(_error!),
               const SizedBox(height: 18),
-            ],
-            c.label('Kullanıcı adı veya e-posta'),
-            TextFormField(
-              controller: _login,
-              autofillHints: const [
-                AutofillHints.username,
-                AutofillHints.email,
+              _altDivider(dark: true),
+              const SizedBox(height: 14),
+              _msButton(dark: true),
+              const SizedBox(height: 10),
+              _phoneToggle(dark: true),
+              if (_phoneOpen) ...[
+                const SizedBox(height: 12),
+                _phonePanel(dark: true),
               ],
-              keyboardType: TextInputType.emailAddress,
-              keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-              autocorrect: false,
-              textInputAction: TextInputAction.next,
-              style: c.text(15, weight: FontWeight.w500),
-              cursorColor: c.ink,
-              decoration: c.input('örn. anilcan', Icons.person_outline_rounded),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Bu alan gerekli' : null,
-            ),
-            const SizedBox(height: 18),
-            c.label('Şifre'),
-            TextFormField(
-              controller: _password,
-              obscureText: _obscure,
-              autofillHints: const [AutofillHints.password],
-              keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              style: c.text(15, weight: FontWeight.w500),
-              cursorColor: c.ink,
-              decoration: c.input(
-                '••••••••',
-                Icons.lock_outline_rounded,
-                suffix: IconButton(
-                  tooltip: _obscure ? 'Şifreyi göster' : 'Şifreyi gizle',
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                    color: c.muted,
-                    size: 20,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
-                ),
-              ),
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Şifre gerekli' : null,
-            ),
-            const SizedBox(height: 26),
-            c.primaryButton('Giriş Yap', busy: _busy, onPressed: _submit),
-            const SizedBox(height: 20),
-            c.linkRow('Hesabın yok mu? ', 'Kayıt ol', _openRegister),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
-}
 
-/// Üst kart: ters renkli (açıkta siyah, koyuda beyaz) ARCON CLUB vitrini, ince ızgara dokulu.
-class _MonoHero extends StatelessWidget {
-  const _MonoHero({required this.c});
-  final ArconMono c;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = c.bg;
-    final soft = fg.withValues(alpha: 0.62);
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: BorderRadius.circular(22),
+  Widget _altDivider({required bool dark}) {
+    final line = dark ? const Color(0x33FFFFFF) : _Web.line;
+    final label = dark ? const Color(0x99FFFFFF) : _Web.muted;
+    return Row(children: [
+      Expanded(child: Divider(color: line, height: 1)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text(l10n('ya da', en: 'or', fr: 'ou'), style: TextStyle(color: label, fontSize: 13, fontWeight: FontWeight.w500)),
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _GridPainter(fg.withValues(alpha: 0.05)),
-            ),
-          ),
-          // sağ üstte silik büyük "A" monogramı
-          Positioned(
-            right: -14,
-            top: -38,
-            child: Text(
-              'A',
-              style: c.text(
-                170,
-                weight: FontWeight.w800,
-                color: fg.withValues(alpha: 0.06),
-                height: 1,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ArconClubMark(c: c, color: fg),
-                const SizedBox(height: 26),
-                Text(
-                  'Projelerin, ekibin ve\nmarkaların tek yerde.',
-                  style: c.text(
-                    21,
-                    weight: FontWeight.w700,
-                    color: fg,
-                    height: 1.22,
-                    spacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Hesabınla giriş yap, kaldığın yerden devam et.',
-                  style: c.text(12.5, color: soft, height: 1.45),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GridPainter extends CustomPainter {
-  _GridPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    const step = 22.0;
-    for (var x = step; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
-    }
-    for (var y = step; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
+      Expanded(child: Divider(color: line, height: 1)),
+    ]);
   }
 
-  @override
-  bool shouldRepaint(_GridPainter old) => old.color != color;
-}
-
-/// Uygulamada seni bekleyenler: webdeki modül kartları gibi siyah kutu + beyaz ikon.
-class _MonoModules extends StatelessWidget {
-  const _MonoModules({required this.c});
-  final ArconMono c;
-
-  static const items = [
-    (Icons.auto_awesome_outlined, 'ARCON AI', 'Akıllı asistanın'),
-    (Icons.forum_outlined, 'ARCONNECT', 'Sohbet ve aramalar'),
-    (Icons.newspaper_outlined, 'ARCON MAG', 'Marka içerikleri'),
-    (Icons.school_outlined, 'AKADEMİ', 'Eğitim ve gelişim'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Text(
-              'UYGULAMADA',
-              style: c.text(
-                10.5,
-                weight: FontWeight.w700,
-                color: c.muted,
-                spacing: 1.4,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(child: Container(height: 1, color: c.line)),
-          ],
+  Widget _msButton({required bool dark}) {
+    final border = dark ? const Color(0x47FFFFFF) : _Web.line;
+    final bg = dark ? const Color(0x14FFFFFF) : const Color(0x0AFFFFFF);
+    final fg = dark ? Colors.white : _Web.ink;
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: _busy ? null : _loginMicrosoft,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: fg,
+          backgroundColor: bg,
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(dark ? 16 : 14)),
         ),
-        const SizedBox(height: 12),
-        // LayoutBuilder değil: SliverFillRemaining içerik yüksekliğini ölçer, LayoutBuilder bunu desteklemez
-        for (var r = 0; r < items.length; r += 2) ...[
-          if (r > 0) const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: _tile(items[r].$1, items[r].$2, items[r].$3)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _tile(items[r + 1].$1, items[r + 1].$2, items[r + 1].$3),
-              ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _tile(IconData icon, String title, String sub) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: c.field,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: c.line),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: c.ink,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: c.bg),
-          ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          const _MicrosoftLogo(size: 18),
           const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: c.text(
-                    11.5,
-                    weight: FontWeight.w700,
-                    height: 1.2,
-                    spacing: 0.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: c.text(10.5, color: c.muted, height: 1.2),
-                ),
-              ],
-            ),
+          Text(
+            l10n('Microsoft hesabı ile giriş yap', en: 'Sign in with Microsoft', fr: 'Se connecter avec Microsoft'),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: fg),
           ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _phoneToggle({required bool dark}) {
+    final border = dark ? const Color(0x47FFFFFF) : _Web.line;
+    final bg = dark ? const Color(0x14FFFFFF) : const Color(0x0AFFFFFF);
+    final fg = dark ? Colors.white : _Web.ink;
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                  _phoneOpen = !_phoneOpen;
+                  _phoneHint = null;
+                }),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: fg,
+          backgroundColor: bg,
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(dark ? 16 : 14)),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.smartphone_outlined, size: 20, color: fg),
+          const SizedBox(width: 10),
+          Text(
+            l10n('Telefon numarası ile giriş yap', en: 'Sign in with phone number', fr: 'Se connecter avec le numéro de téléphone'),
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: fg),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _phonePanel({required bool dark}) {
+    final hintColor = dark ? const Color(0xB3FFFFFF) : _Web.muted;
+    final fieldStyle = TextStyle(color: dark ? Colors.white : _Web.ink, fontWeight: FontWeight.w600, fontSize: 15);
+    final mobileLabel = l10n('Cep telefonu', en: 'Mobile phone', fr: 'Téléphone mobile');
+    final smsLabel = l10n('SMS kodu', en: 'SMS code', fr: 'Code SMS');
+    InputDecoration deco(String label, {String? hint, bool phoneIcon = false}) {
+      if (dark) {
+        return InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: phoneIcon ? const Icon(Icons.phone_iphone_outlined) : const Icon(Icons.sms_outlined),
+        );
+      }
+      return InputDecoration(
+        hintText: hint ?? label,
+        hintStyle: _Web.text(15, color: const Color(0xFF6B7785)),
+        filled: true,
+        fillColor: _Web.paper,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _Web.line)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _Web.line)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _Web.accent, width: 1.4)),
+      );
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_phoneHint != null) ...[
+        Text(_phoneHint!, style: TextStyle(color: hintColor, fontSize: 13, fontWeight: FontWeight.w500, height: 1.35)),
+        const SizedBox(height: 10),
+      ],
+      TextField(
+        controller: _phone,
+        style: fieldStyle,
+        keyboardType: TextInputType.number,
+        keyboardAppearance: dark ? Brightness.dark : Brightness.light,
+        autocorrect: false,
+        enabled: !_busy,
+        autofillHints: const [AutofillHints.telephoneNumberNational],
+        // Webdeki gibi: 533 123 45 67 (10 rakam + 3 boşluk)
+        inputFormatters: const [PhoneTRFormatter()],
+        maxLength: 13,
+        decoration: deco(mobileLabel, hint: '533 123 45 67', phoneIcon: true).copyWith(counterText: ''),
+      ),
+      if (_phoneCodeSent) ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _smsCode,
+          style: fieldStyle,
+          keyboardType: TextInputType.number,
+          keyboardAppearance: dark ? Brightness.dark : Brightness.light,
+          maxLength: 6,
+          autocorrect: false,
+          enabled: !_busy,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: deco(smsLabel, hint: '••••••').copyWith(counterText: ''),
+          onSubmitted: (_) => _verifyPhone(),
+        ),
+      ],
+      const SizedBox(height: 12),
+      SizedBox(
+        height: 46,
+        child: FilledButton(
+          onPressed: _busy ? null : (_phoneCodeSent ? _verifyPhone : _sendPhoneCode),
+          style: FilledButton.styleFrom(
+            backgroundColor: dark ? Colors.white : _Web.accent,
+            foregroundColor: dark ? Colors.black : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(dark ? 14 : 14)),
+          ),
+          child: _busy
+              ? SizedBox(
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: dark ? Colors.black : Colors.white),
+                )
+              : Text(
+                  _phoneCodeSent
+                      ? l10n('Giriş yap', en: 'Sign in', fr: 'Se connecter')
+                      : l10n('Kod gönder', en: 'Send code', fr: 'Envoyer le code'),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                ),
+        ),
+      ),
+      if (_phoneCodeSent) ...[
+        const SizedBox(height: 6),
+        TextButton(
+          onPressed: _busy ? null : _sendPhoneCode,
+          child: Text(
+            l10n('Kodu tekrar gönder', en: 'Resend code', fr: 'Renvoyer le code'),
+            style: TextStyle(color: dark ? const Color(0xB3FFFFFF) : _Web.green, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ]);
+  }
+}
+
+
+/// Basit çeviri: uygulamanın diline göre (arcon_app.dart'ta Club Türkçe sabit; telefon dili değil).
+String _t(BuildContext context, String tr, {String? en, String? fr}) {
+  final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'tr';
+  return switch (lang) { 'en' => en ?? tr, 'fr' => fr ?? tr, _ => tr };
+}
+
+class _MicrosoftLogo extends StatelessWidget {
+  const _MicrosoftLogo({this.size = 18});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = size * 0.1;
+    final cell = (size - gap) / 2;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Column(
+        children: [
+          Row(children: [
+            _sq(cell, const Color(0xFFF25022)),
+            SizedBox(width: gap),
+            _sq(cell, const Color(0xFF7FBA00)),
+          ]),
+          SizedBox(height: gap),
+          Row(children: [
+            _sq(cell, const Color(0xFF00A4EF)),
+            SizedBox(width: gap),
+            _sq(cell, const Color(0xFFFFB900)),
+          ]),
         ],
       ),
     );
   }
+
+  Widget _sq(double s, Color c) => Container(width: s, height: s, color: c);
 }
 
-/// En altta yavaşça kayan global marka şeridi.
-class _MonoBrandTicker extends StatefulWidget {
-  const _MonoBrandTicker({required this.c});
-  final ArconMono c;
+/// Webin giriş sayfasının renkleri ve yazısı (index.php :root)
+abstract final class _Web {
+  static const ink = Color(0xFFE8EEF5);
+  static const muted = Color(0xFF8B98A8);
+  static const line = Color(0x1AFFFFFF);
+  static const paper = Color(0xFF0F141B);
+  static const accent = Color(0xFF0F6E56);
+  static const green = Color(0xFF6EE7B7);
 
-  @override
-  State<_MonoBrandTicker> createState() => _MonoBrandTickerState();
+  static TextStyle text(double size, {double weight = 400, Color color = ink, double? height, double spacing = 0}) => TextStyle(
+        fontFamily: 'DMSans',
+        fontSize: size,
+        fontWeight: FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)],
+        fontVariations: [FontVariation('wght', weight)],
+        color: color,
+        height: height,
+        letterSpacing: spacing,
+      );
 }
 
-class _MonoBrandTickerState extends State<_MonoBrandTicker>
-    with SingleTickerProviderStateMixin {
-  static const brands = [
-    'Dior',
-    'Hermès',
-    'Jean Paul Gaultier',
-    'Sensai',
-    'Carolina Herrera',
-    'Rabanne', //
-    'Dolce&Gabbana',
-    'La Prairie',
-    'Givenchy',
-    'Sisley Paris',
-    'Paradis des Sens',
-    'Dr. Barbara Sturm',
-    "Penhaligon's",
-    'Byredo',
-    "L'Artisan Parfumeur",
-    'Dries Van Noten',
-    'Scentologia',
-  ];
-
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 70),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.c;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          '${brands.length} GLOBAL PREMIUM MARKA · TEK PANEL',
-          textAlign: TextAlign.center,
-          style: c.text(
-            9.5,
-            weight: FontWeight.w600,
-            color: c.faint,
-            spacing: 1.3,
-          ),
-        ),
-        const SizedBox(height: 8),
-        // şerit kenar dolgusunun dışına taşmasın
-        ClipRect(
-          child: _Marquee(
-            names: [for (final b in brands) b.toUpperCase()],
-            anim: _anim,
-            leftToRight: false,
-            opacity: 1,
-            fontSize: 11.5,
-            color: c.ink,
-            fontFamily: arconFontFamily,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ConnectMark extends StatefulWidget {
-  const _ConnectMark();
-
-  @override
-  State<_ConnectMark> createState() => _ConnectMarkState();
-}
-
-class _ConnectMarkState extends State<_ConnectMark>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _shine = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2800),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _shine.repeat();
-  }
-
-  @override
-  void dispose() {
-    _shine.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Image.asset(
-          'assets/arcon_logo_dark.png',
-          height: 22,
-          semanticLabel: 'ARCON',
-        ),
-        const SizedBox(height: 22),
-        AnimatedBuilder(
-          animation: _shine,
-          builder: (context, child) {
-            final dx = -1.3 + _shine.value * 2.6;
-            return ShaderMask(
-              blendMode: BlendMode.srcIn,
-              shaderCallback: (rect) => LinearGradient(
-                begin: Alignment(dx, -0.3),
-                end: Alignment(dx + 0.55, 0.3),
-                colors: const [Colors.white, Color(0xFFC5D0DA), Colors.white],
-                stops: const [0.2, 0.5, 0.8],
-              ).createShader(rect),
-              child: child,
-            );
-          },
-          child: const Text(
-            'ARCONNECT',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.6,
-              height: 1,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        const Text(
-          'ARCON hesabınla giriş yap',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Color(0xB3FFFFFF),
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ConnectGlow extends StatefulWidget {
+class _ConnectGlow extends StatelessWidget {
   const _ConnectGlow();
 
   @override
-  State<_ConnectGlow> createState() => _ConnectGlowState();
-}
-
-class _ConnectGlowState extends State<_ConnectGlow>
-    with TickerProviderStateMixin {
-  static const _brands = [
-    'Dior',
-    'Hermès',
-    'Jean Paul Gaultier',
-    'Sensai',
-    'Carolina Herrera',
-    'Rabanne',
-    'Dolce&Gabbana',
-    'La Prairie',
-    'Givenchy',
-    'Sisley Paris',
-    'Paradis des Sens',
-    'Dr. Barbara Sturm',
-    'Penhaligon\'s',
-    'Byredo',
-    'L\'Artisan Parfumeur',
-    'Dries Van Noten',
-    'Scentologia',
-  ];
-
-  // üst şerit soldan sağa, alt şerit sağdan sola ve daha yavaş/soluk
-  late final AnimationController _top = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 60),
-  )..repeat();
-  late final AnimationController _bottom = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 180),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _top.dispose();
-    _bottom.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    final half = _brands.length ~/ 2;
-    return ClipRect(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: Color(0xFF050608)),
-          // sabit, hafif ışık (dönen / kayan parıltı yok)
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(-0.6, -0.95),
-                radius: 1.05,
-                colors: [Color(0xCC3A4352), Color(0x00050608)],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: pad.top + 18,
-            child: _Marquee(
-              names: _brands.sublist(0, half + 1),
-              anim: _top,
-              leftToRight: true,
-              opacity: 0.42,
-              fontSize: 15,
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: pad.bottom + 18,
-            child: _Marquee(
-              names: _brands.sublist(half),
-              anim: _bottom,
-              leftToRight: false,
-              opacity: 0.22,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Sonsuz kayan marka şeridi; kenarlarda yumuşakça kaybolur.
-class _Marquee extends StatelessWidget {
-  const _Marquee({
-    required this.names,
-    required this.anim,
-    required this.leftToRight,
-    required this.opacity,
-    required this.fontSize,
-    this.color = const Color(0xFFE7EDF2),
-    this.fontFamily,
-  });
-
-  final List<String> names;
-  final Animation<double> anim;
-  final bool leftToRight;
-  final double opacity;
-  final double fontSize;
-  final Color color;
-  final String? fontFamily;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontFamily: fontFamily,
-            color: color.withValues(alpha: opacity),
-      fontSize: fontSize,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.4,
-    );
-    final text = '${names.join('     ·     ')}     ·     ';
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final w = tp.width;
-    return IgnorePointer(
-      child: SizedBox(
-        height: tp.height + 4,
-        child: ShaderMask(
-          shaderCallback: (r) => const LinearGradient(
-            colors: [
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            stops: [0, 0.14, 0.86, 1],
-          ).createShader(r),
-          blendMode: BlendMode.dstIn,
-          child: AnimatedBuilder(
-            animation: anim,
-            builder: (context, child) {
-              final dx = leftToRight ? -w + anim.value * w : -anim.value * w;
-              return OverflowBox(
-                alignment: Alignment.centerLeft,
-                maxWidth: double.infinity,
-                child: Transform.translate(offset: Offset(dx, 0), child: child),
-              );
-            },
-            child: Text(
-              '$text$text$text',
-              maxLines: 1,
-              softWrap: false,
-              style: style,
+    return const Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: Color(0xFF050608)),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(-0.6, -0.95),
+              radius: 1.05,
+              colors: [Color(0xCC3A4352), Color(0x00050608)],
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -932,12 +680,8 @@ class _ConnectButton extends StatefulWidget {
   State<_ConnectButton> createState() => _ConnectButtonState();
 }
 
-class _ConnectButtonState extends State<_ConnectButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _sheen = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _sheen = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   @override
   void initState() {
@@ -963,20 +707,9 @@ class _ConnectButtonState extends State<_ConnectButton>
             gradient: LinearGradient(
               begin: Alignment(dx, -0.4),
               end: Alignment(dx + 0.9, 0.5),
-              colors: const [
-                Color(0xFFE8EEF3),
-                Color(0xFFFFFFFF),
-                Color(0xFFC9D3DC),
-                Color(0xFFFFFFFF),
-              ],
+              colors: const [Color(0xFFE8EEF3), Color(0xFFFFFFFF), Color(0xFFC9D3DC), Color(0xFFFFFFFF)],
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 22,
-                offset: Offset(0, 10),
-              ),
-            ],
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 22, offset: Offset(0, 10))],
           ),
           child: child,
         );
@@ -993,18 +726,11 @@ class _ConnectButtonState extends State<_ConnectButton>
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Color(0xFF0B0D10),
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0B0D10)),
                     )
-                  : const Text(
-                      'Giriş yap',
-                      style: TextStyle(
-                        color: Color(0xFF0B0D10),
-                        fontWeight: FontWeight.w800,
-                        fontSize: 16,
-                      ),
+                  : Text(
+                      _t(context, 'Giriş yap', en: 'Sign in', fr: 'Se connecter'),
+                      style: const TextStyle(color: Color(0xFF0B0D10), fontWeight: FontWeight.w800, fontSize: 16),
                     ),
             ),
           ),

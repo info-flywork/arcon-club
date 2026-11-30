@@ -4,7 +4,6 @@ import '../api/api_client.dart';
 import '../ui/theme.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
-import '../ui/skeleton.dart';
 
 /// ARCON AI'nın kullanıcı hakkında hatırladıkları (webdeki "Hafıza").
 class AiMemoriesScreen extends StatefulWidget {
@@ -79,7 +78,7 @@ class _AiMemoriesScreenState extends State<AiMemoriesScreen> {
       body: _error != null
           ? Center(child: Text(_error!))
           : items == null
-              ? const SkeletonList(count: 7, leading: false, padding: EdgeInsets.symmetric(horizontal: 16))
+              ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
                   const Padding(
                     padding: EdgeInsets.only(bottom: 12),

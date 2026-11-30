@@ -22,8 +22,30 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>arconclub</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>arconclub</string>
+			</array>
+		</dict>
+		<dict>
+			<!-- Firebase telefonla giriş: sessiz bildirim gelmezse reCAPTCHA dönüşü (GoogleService-Info GOOGLE_APP_ID'den) -->
+			<key>CFBundleURLName</key>
+			<string>firebase-phone-auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app-1-420257447438-ios-619be69d44d47eeaa3865f</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>arconnect</string>

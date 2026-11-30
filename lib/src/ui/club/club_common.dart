@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../api/models.dart';
@@ -16,31 +17,34 @@ import '../../akademi/akademi_screens.dart';
 import '../../feedback/feedback_screen.dart';
 import '../../helpdesk/helpdesk_screens.dart';
 import '../../kariyer/kariyer_screens.dart';
-import '../../skor/skor_screens.dart';
+import '../../skor/skor_forms.dart';
 import '../../store/store_screens.dart';
+import '../../mag/mag_home_sections.dart';
+import '../../mag/mag_models.dart' show MagBrandNews;
 import '../../mag/mag_screens.dart';
 import '../../people/people_screen.dart';
 import '../../search/search_screen.dart';
 import '../motion.dart';
 
 /// Ürün anahtarı → ikon (webdeki dashboard kartlarıyla aynı anlam).
+/// Iconsax (BSD-3) çizgi stili — ana sayfa, Modüller, profildeki "Arcon'un diğer ürünleri" ve giriş çekmecesi aynı ikonları kullanır.
 IconData clubFeatureIcon(String key) => switch (key) {
-  'ai_hub' || 'arcon_ai' => Icons.auto_awesome_outlined,
-  'arconnect' => Icons.forum_outlined,
-  'people' => Icons.groups_outlined,
-  'todo' => Icons.check_box_outlined,
-  'mag' => Icons.newspaper_outlined,
-  'akademi' => Icons.school_outlined,
-  'idea' => Icons.lightbulb_outline_rounded,
-  'feedback' => Icons.rate_review_outlined,
-  'skor' => Icons.star_outline_rounded,
-  'search' => Icons.search_rounded,
-  'helpdesk' => Icons.support_agent_outlined,
-  'store' || 'arcon-store' => Icons.storefront_outlined,
-  'kariyer' => Icons.badge_outlined,
-  'profile' => Icons.person_outline_rounded,
-  'dashboard' => Icons.space_dashboard_outlined,
-  _ => Icons.widgets_outlined,
+  'ai_hub' || 'arcon_ai' => Iconsax.magic_star_copy,
+  'arconnect' => Iconsax.messages_3_copy,
+  'people' => Iconsax.profile_2user_copy,
+  'todo' => Iconsax.task_square_copy,
+  'mag' => Iconsax.document_text_copy,
+  'akademi' => Iconsax.teacher_copy,
+  'idea' => Iconsax.lamp_charge_copy,
+  'feedback' => Iconsax.message_edit_copy,
+  'skor' => Iconsax.status_up_copy,
+  'search' => Iconsax.search_normal_1_copy,
+  'helpdesk' => Iconsax.headphone_copy,
+  'store' || 'arcon-store' => Iconsax.shop_copy,
+  'kariyer' => Iconsax.briefcase_copy,
+  'profile' => Iconsax.user_copy,
+  'dashboard' => Iconsax.home_2_copy,
+  _ => Iconsax.category_copy,
 };
 
 /// Web menü başlığından "ARCON " önekini ayırır: "ARCON MAG" → "MAG".
@@ -60,11 +64,11 @@ const Map<String, String> clubFeatureFallbackText = {
   'people': 'Kişiler dizini — departman, unvan ve iletişim bilgileri.',
   'todo': 'Bireysel ve ekip görevlerini panoda planla.',
   'mag': 'Ürün duyuruları, başarılar ve kültürümüzden anlar.',
-  'akademi': 'Kısa rehberler, eğitim videoları ve quiz’lerle ustalaş.',
+  'akademi': 'Kısa eğitimler, videolar ve testlerle ustalaş; sertifikanı al.',
   'idea': 'Eklenmesini istediğin özellikleri öner.',
   'feedback': 'Hata, şikayet, övgü veya önerini paylaş.',
-  'skor': 'AI-Durum Anketi ile kullanımını puanla.',
-  'search': 'Mag, Academy, IDEA ve fazlasında tek aramayla bul.',
+  'skor': 'Sana gönderilen anketleri cevapla, sonuçlara katkı ver.',
+  'search': 'Formu, kişiyi, haberi bul ya da sor; cevap kaynaklarıyla gelsin.',
 };
 
 /// Modülü açar: yerli ekranı varsa o, yoksa WebView. Modül listede yoksa [path] ile WebView açılır.
@@ -315,7 +319,7 @@ bool _openMagPath(BuildContext context, SessionController session, ArconAppConfi
   final uri = Uri.tryParse(path);
   if (uri == null) return false;
   final page = uri.path.replaceAll('.php', '');
-  if (page != 'arcon-mag' && page != 'arcon-mag_detay' && page != 'arcon-mag_sayi') return false;
+  if (page != 'arcon-mag' && page != 'arcon-mag_detay' && page != 'arcon-mag_sayi' && page != 'arcon-mag_loop') return false;
   final module =
       session.modules.where((m) => m.key == 'mag').firstOrNull ??
       ArconModule(
@@ -336,6 +340,20 @@ bool _openMagPath(BuildContext context, SessionController session, ArconAppConfi
     screen = MagPostScreen(session: session, config: config, slug: slug, module: module);
   } else if (view == 'saved' || view == 'liked') {
     screen = MagListScreen(session: session, config: config, view: view!, module: module);
+  } else if (view == 'populer') {
+    screen = MagListScreen(session: session, config: config, view: 'popular', module: module);
+  } else if (view == 'marka-haberleri') {
+    screen = MagBrandNewsScreen(session: session, brand: uri.queryParameters['marka']);
+  } else if (view == 'marka-haber' && int.tryParse(uri.queryParameters['id'] ?? '') != null) {
+    screen = MagBrandItemScreen(
+      session: session,
+      item: MagBrandNews(id: int.parse(uri.queryParameters['id']!), brand: '', title: ''),
+    );
+  } else if (page == 'arcon-mag_loop') {
+    screen = MagLoopScreen(session: session);
+  } else if (page == 'arcon-mag' && uri.queryParameters['cat'] == 'ceo') {
+    // Web: CEO'dan Mesaj doğrudan 2027 vizyon yazısına gider
+    screen = MagPostScreen(session: session, config: config, slug: 'arcon-2027-vizyon', module: module);
   } else if (page == 'arcon-mag' && uri.queryParameters.isEmpty) {
     screen = MagHomeScreen(session: session, config: config, module: module);
   } else {
@@ -367,7 +385,7 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
       session: session,
       config: config,
       onOpenPath: open,
-      initialTab: switch (uri.queryParameters['view']) { 'ilerleme' => 1, 'liderlik' || 'siralama' => 2, _ => 0 },
+      initialTab: switch (uri.queryParameters['view']) { 'yol' || 'yol-haritam' => 1, 'ilerleme' => 2, 'liderlik' || 'siralama' => 3, _ => 0 },
     ),
     'ai-akademi_detay' when (uri.queryParameters['m'] ?? '').isNotEmpty =>
       AkademiModuleScreen(session: session, config: config, slug: uri.queryParameters['m']!, onOpenPath: open),
@@ -387,6 +405,10 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
     'arconnect_admin' || 'arcon-talk_admin' => TalkAdminScreen(session: session),
     'akademi_admin' || 'ai-akademi_admin' => AkademiAdminScreen(session: session),
     'arcon-skor' => SkorHomeScreen(session: session, config: config),
+    // Anket bağlantısı (Arconnect mesajı / mail): arcon-skor_cevapla?id=
+    'arcon-skor_cevapla' when int.tryParse(uri.queryParameters['id'] ?? '') != null =>
+      SkorFormScreen(session: session, formId: int.parse(uri.queryParameters['id']!)),
+    'arcon-skor_anketler' => SkorFormsAdminScreen(session: session, config: config),
     'arcon-store' => StoreHomeScreen(session: session, config: config, openStoreId: int.tryParse(uri.queryParameters['s'] ?? '')),
     'kariyer' || 'kariyer_admin' || 'kariyer/basvurular' =>
       KariyerHomeScreen(session: session, config: config, openAppId: int.tryParse(uri.queryParameters['id'] ?? '')),

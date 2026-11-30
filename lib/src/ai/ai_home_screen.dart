@@ -7,8 +7,6 @@ import 'ai_chat_screen.dart';
 import 'ai_memories_screen.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
-import '../ui/skeleton.dart';
-import '../ui/motion.dart';
 
 /// ARCON AI ana ekranı: sohbet geçmişi, projeler, arama, arşiv, hafıza.
 /// Webdeki ARCON AI modülünün aynı hesabı ve aynı sohbetleri.
@@ -26,7 +24,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
   late final EngineClient _engine = EngineClient(arcon: widget.session.api);
   List<EngineConversation> _items = const [];
   List<EngineProject> _projects = const [];
-  int? _project;
+  String? _project;
   bool _archived = false;
   bool _loading = true;
   String? _error;
@@ -40,12 +38,6 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
   }
 
   Future<void> _load() async {
-    if (_items.isEmpty && _query.isEmpty) {
-      // son sohbet listesi önbellekten anında
-      final cached = await _engine.cachedConversations(projectId: _project, archived: _archived);
-      if (cached != null && mounted) setState(() => _items = cached);
-    }
-    if (!mounted) return;
     setState(() {
       _loading = _items.isEmpty;
       _error = null;
@@ -68,7 +60,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
     }
   }
 
-  void _open({int? id}) => Navigator.of(context).push(MaterialPageRoute(
+  void _open({String? id}) => Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => AiChatScreen(engine: _engine, conversationId: id, projectId: _project, onChanged: _load),
       )).then((_) => _load());
 
@@ -187,10 +179,8 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: SwapFade(
-          child: _searching
+        title: _searching
             ? TextField(
-                key: const ValueKey('search'),
                 autofocus: true,
                 decoration: const InputDecoration(hintText: 'Sohbetlerde ara…', border: InputBorder.none, enabledBorder: InputBorder.none, filled: false),
                 onSubmitted: (q) {
@@ -198,7 +188,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                   _load();
                 },
               )
-            : Row(key: const ValueKey('title'), children: [
+            : Row(children: [
                 Container(
                   width: 30,
                   height: 30,
@@ -208,11 +198,10 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                 const SizedBox(width: 10),
                 Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
-        ),
         actions: [
           IconButton(
             tooltip: _searching ? 'Aramayı kapat' : 'Ara',
-            icon: IconSwap(_searching ? Icons.close : Icons.search),
+            icon: Icon(_searching ? Icons.close : Icons.search),
             onPressed: () {
               setState(() => _searching = !_searching);
               if (!_searching && _query.isNotEmpty) {
@@ -283,7 +272,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                 child: Text('Arşivlenmiş sohbetler', style: TextStyle(color: ArconColors.muted)),
               ),
             if (_loading)
-              const SkeletonList(count: 8, padding: EdgeInsets.zero)
+              const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
             else if (_error != null)
               Padding(
                 padding: const EdgeInsets.all(32),

@@ -361,3 +361,64 @@ class AcademyBadge {
   final int total;
   final bool earned;
 }
+
+/// Bildirim (webdeki bildirimler.php ile aynı kaynak ve okundu durumu — api/v1/notifications)
+class ArconNotification {
+  const ArconNotification({
+    required this.key,
+    required this.cat,
+    required this.catLabel,
+    required this.kicker,
+    required this.title,
+    required this.text,
+    required this.path,
+    required this.cta,
+    required this.when,
+    required this.group,
+    required this.read,
+  });
+
+  factory ArconNotification.fromJson(Map<String, dynamic> j) {
+    String s(String k) => (j[k] as String? ?? '').trim();
+    return ArconNotification(
+      key: s('key'),
+      cat: s('cat'),
+      catLabel: s('cat_label'),
+      kicker: s('kicker'),
+      title: s('title'),
+      text: s('text'),
+      path: s('path'),
+      cta: s('cta'),
+      when: s('when'),
+      group: s('group'),
+      read: j['read'] == true,
+    );
+  }
+
+  ArconNotification copyWith({bool? read}) => ArconNotification(
+        key: key, cat: cat, catLabel: catLabel, kicker: kicker, title: title, text: text,
+        path: path, cta: cta, when: when, group: group, read: read ?? this.read,
+      );
+
+  final String key;
+  /// asistan | anket | haber | academy | yonetim
+  final String cat;
+  final String catLabel;
+  final String kicker;
+  final String title;
+  final String text;
+  /// Uygulamanın açacağı panel yolu (ör. "arcon-skor_cevapla?id=12")
+  final String path;
+  final String cta;
+  /// "3 saat önce", "27 Kas 10:11"
+  final String when;
+  /// "Bugün" | "Dün" | "Bu hafta" | "Daha eski"
+  final String group;
+  final bool read;
+}
+
+class NotificationsData {
+  const NotificationsData({required this.unread, required this.items});
+  final int unread;
+  final List<ArconNotification> items;
+}

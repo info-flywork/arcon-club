@@ -6,14 +6,13 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../api/api_client.dart';
 import '../ui/theme.dart';
+import 'ai_image_generating.dart';
 import 'chat_controller.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
-import '../ui/skeleton.dart';
 
 String formatBytes(int b) => b < 1024
     ? '$b B'
@@ -32,7 +31,7 @@ IconData fileIcon(String name, String mime) {
 }
 
 /// Asistan dosyasını indirip telefonun ilgili uygulamasında açar (Excel, Word, PDF, PowerPoint…).
-Future<void> openArtifact(BuildContext context, EngineClient engine, EngineArtifact a, int conversationId) async {
+Future<void> openArtifact(BuildContext context, EngineClient engine, EngineArtifact a, String conversationId) async {
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(SnackBar(content: Text('${a.filename} indiriliyor…'), duration: const Duration(seconds: 1)));
   try {
@@ -55,7 +54,7 @@ class MessageBubble extends StatelessWidget {
 
   final EngineMessage message;
   final EngineClient engine;
-  final int conversationId;
+  final String conversationId;
 
   /// ARCONNECT'teki WhatsApp tarzı balonda "ARCON AI" başlığı gösterilmez
   final bool showHeader;
@@ -100,7 +99,6 @@ class MessageBubble extends StatelessWidget {
 
   Widget _assistant(BuildContext context) {
     final theme = Theme.of(context);
-    final waiting = message.streaming && message.content.isEmpty;
     return GestureDetector(
       onLongPress: message.content.isEmpty ? null : () => _copy(context),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -117,18 +115,13 @@ class MessageBubble extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         ],
-        if (message.status != null || waiting)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(children: [
-              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 10),
-              Text(message.status ?? 'Düşünüyor…', style: const TextStyle(color: ArconColors.muted)),
-            ]),
-          ),
-        if (message.content.isNotEmpty)
+        if (message.generatingImage && !message.hasImageArtifact) ...[
+          AiImageGeneratingCard(progress: message.imageProgress),
+          if (_assistantText != null) const SizedBox(height: 10),
+        ],
+        if (_assistantText != null)
           MarkdownBody(
-            data: message.content,
+            data: _assistantText!,
             selectable: true,
             onTapLink: (_, href, _) {
               final u = href == null ? null : Uri.tryParse(href);
@@ -154,7 +147,7 @@ class MessageBubble extends StatelessWidget {
             child: Text(message.error!, style: TextStyle(color: theme.colorScheme.error)),
           ),
         if (message.artifacts.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          if (_assistantText != null || message.error != null) const SizedBox(height: 10),
           for (final a in message.artifacts) _ArtifactView(artifact: a, engine: engine, conversationId: conversationId),
         ],
         if (message.webImages.isNotEmpty) ...[
@@ -171,8 +164,8 @@ class MessageBubble extends StatelessWidget {
                   onTap: img.pageUrl.isEmpty ? null : () => launchUrl(Uri.parse(img.pageUrl), mode: LaunchMode.externalApplication),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: CachedNetworkImage(imageUrl: img.imageUrl, width: 150, fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => Container(width: 150, color: theme.dividerColor)),
+                    child: Image.network(img.imageUrl, width: 150, fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(width: 150, color: theme.dividerColor)),
                   ),
                 );
               },
@@ -200,13 +193,21 @@ class MessageBubble extends StatelessWidget {
     Clipboard.setData(ClipboardData(text: message.content));
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı'), duration: Duration(seconds: 1)));
   }
+
+  /// Görsel varken açıklama gösterme — yalnız resmi göster.
+  String? get _assistantText {
+    final raw = message.content.trim();
+    if (raw.isEmpty) return null;
+    if (message.hasImageArtifact) return null;
+    return message.content;
+  }
 }
 
 class _ArtifactView extends StatelessWidget {
   const _ArtifactView({required this.artifact, required this.engine, required this.conversationId});
   final EngineArtifact artifact;
   final EngineClient engine;
-  final int conversationId;
+  final String conversationId;
 
   @override
   Widget build(BuildContext context) {
@@ -221,9 +222,11 @@ class _ArtifactView extends StatelessWidget {
           )),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: CachedNetworkImage(imageUrl: url, httpHeaders: engine.authHeaders, fit: BoxFit.cover,
-                placeholder: (_, _) => const Shimmer(child: SkeletonBox(width: double.infinity, height: 220, radius: 14)),
-                errorWidget: (_, _, _) => const SizedBox(height: 80, child: Center(child: Text('Görsel yüklenemedi')))),
+            child: Image.network(url, headers: engine.authHeaders, fit: BoxFit.cover,
+                loadingBuilder: (_, child, p) => p == null
+                    ? child
+                    : const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
+                errorBuilder: (_, _, _) => const SizedBox(height: 80, child: Center(child: Text('Görsel yüklenemedi')))),
           ),
         ),
       );

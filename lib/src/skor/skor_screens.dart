@@ -11,18 +11,18 @@ import '../ui/skeleton.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
-/// ARCON SCORE — AI-Durum Anketi (webdeki arcon-skor.php): gruplar → gruptaki soruları 1–5 yıldızla puanla.
-class SkorHomeScreen extends StatefulWidget {
-  const SkorHomeScreen({super.key, required this.session, required this.config});
+/// ARCON SCORE — aylık AI-Durum Anketi (webdeki arcon-skor.php; ana ekran artık anketler: skor_forms.dart): gruplar → gruptaki soruları 1–5 yıldızla puanla.
+class SkorAiDurumScreen extends StatefulWidget {
+  const SkorAiDurumScreen({super.key, required this.session, required this.config});
 
   final SessionController session;
   final ArconAppConfig config;
 
   @override
-  State<SkorHomeScreen> createState() => _SkorHomeScreenState();
+  State<SkorAiDurumScreen> createState() => _SkorAiDurumScreenState();
 }
 
-class _SkorHomeScreenState extends State<SkorHomeScreen> {
+class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
   Map<String, dynamic>? _data;
   String? _error;
 
