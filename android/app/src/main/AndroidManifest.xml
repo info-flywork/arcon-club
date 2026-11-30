@@ -50,12 +50,14 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- ARCONNECT'teki "Arcon Club" düğmesi uygulamayı arconclub:// ile açar -->
+            <!-- ARCONNECT ürün ızgarası: arconclub://open/people vb. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="arconclub"/>
+                <data android:scheme="arconclub" android:host="open" android:pathPrefix="/"/>
+                <data android:scheme="arconclub" android:host="module" android:pathPrefix="/"/>
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>

@@ -109,10 +109,16 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
       final initial = await _appLinks.getInitialLink();
       if (initial != null) _onDeepLink(initial);
     } catch (_) {}
+    try {
+      // Bazı cihazlarda cold start getInitialLink kaçırır; son linki de dene.
+      final latest = await _appLinks.getLatestLink();
+      if (latest != null) _onDeepLink(latest);
+    } catch (_) {}
     _linkSub = _appLinks.uriLinkStream.listen(_onDeepLink, onError: (_) {});
   }
 
   void _onDeepLink(Uri uri) {
+    if (uri.scheme != 'arconclub') return;
     final key = ClubDeepLink.moduleKeyFromUri(uri);
     if (key == null) return;
     _pendingDeepLink.setModule(key);
