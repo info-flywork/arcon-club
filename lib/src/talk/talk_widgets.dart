@@ -7,6 +7,7 @@ import 'talk_controller.dart';
 import 'talk_icons.dart';
 import 'talk_profile_screen.dart';
 import 'talk_theme.dart';
+import '../i18n/i18n.dart';
 
 /// Avatar türleri (web sınıfları):
 /// - [TalkAvatar.solid]: `.talk-avatar` / `.talk-chan__ico` — açık temada siyah, koyu temada beyaz
@@ -221,8 +222,8 @@ Future<bool> talkConfirm(BuildContext context, {required String title, required 
     context: context,
     barrierColor: const Color(0x8C000000),
     builder: (ctx) => TalkModalCard(title: title, message: message, actions: [
-      TalkButton.ghost('Vazgeç', onPressed: () => Navigator.pop(ctx, false)),
-      TalkButton.primary(ok, danger: danger, onPressed: () => Navigator.pop(ctx, true)),
+      TalkButton.ghost(tx('Vazgeç'), onPressed: () => Navigator.pop(ctx, false)),
+      TalkButton.primary(tx(ok), danger: danger, onPressed: () => Navigator.pop(ctx, true)),
     ]),
   );
   return r == true;
@@ -264,7 +265,7 @@ class TalkTopBar extends StatelessWidget implements PreferredSizeWidget {
       decoration: BoxDecoration(color: c.header, border: Border(bottom: BorderSide(color: c.headerBorder))),
       child: Row(children: [
         if (onBack != null)
-          IconButton(onPressed: onBack, icon: TalkIcon(TalkSvg.back, size: 22, color: ink), tooltip: 'Geri'),
+          IconButton(onPressed: onBack, icon: TalkIcon(TalkSvg.back, size: 22, color: ink), tooltip: tx('Geri')),
         Text.rich(TextSpan(children: [
           TextSpan(text: 'ARCON', style: talkText(19.2, FontWeight.w700, ink)),
           TextSpan(text: 'NECT', style: talkText(19.2, FontWeight.w700, ink)),
@@ -382,7 +383,7 @@ class _UserButton extends StatelessWidget {
                           },
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(username, style: dmSans(14.4, 650, ink)),
-                      Text(onProfile == null ? 'Hesap' : 'Profil', style: dmSans(11.52, 400, const Color(0xFF6B7280))),
+                      Text(onProfile == null ? tx('Hesap') : tx('Profil'), style: dmSans(11.52, 400, const Color(0xFF6B7280))),
                     ]),
                   ),
                 ),
@@ -395,7 +396,7 @@ class _UserButton extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                     child: Row(children: [
-                      Expanded(child: Text(dark ? 'Koyu tema' : 'Açık tema', style: dmSans(13.76, 400, itemInk))),
+                      Expanded(child: Text(dark ? tx('Koyu tema') : tx('Açık tema'), style: dmSans(13.76, 400, itemInk))),
                       _ThemeSwitch(dark: dark),
                     ]),
                   ),
@@ -407,7 +408,7 @@ class _UserButton extends StatelessWidget {
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    child: Text('Çıkış Yap', style: dmSans(13.76, 400, const Color(0xFF991B1B))),
+                    child: Text(tx('Çıkış Yap'), style: dmSans(13.76, 400, const Color(0xFF991B1B))),
                   ),
                 ),
               ]),

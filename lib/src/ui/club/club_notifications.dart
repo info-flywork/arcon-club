@@ -8,6 +8,7 @@ import '../../auth/session_controller.dart';
 import '../../config.dart';
 import '../mono.dart';
 import 'club_common.dart';
+import '../../i18n/i18n.dart';
 
 /// Bildirimler — webdeki bildirimler.php'nin aynısı (api/v1/notifications): asistan, anket, haber, Academy, yönetim.
 /// Okundu durumu web ile ortak. Dokununca okundu sayılır ve ilgili sayfa açılır; sola kaydırınca kaldırılır,
@@ -31,6 +32,7 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
   ArconApi get _api => widget.session.api;
   int get _unread => (_items ?? const []).where((n) => !n.read).length;
 
+  // Sunucunun gönderdiği grup adları (Türkçe veri); ekranda tx ile çevrilir
   static const _groups = ['Bugün', 'Dün', 'Bu hafta', 'Daha eski'];
 
   @override
@@ -103,12 +105,12 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
         children: [
           ListTile(
             leading: Icon(n.read ? Iconsax.sms_notification_copy : Iconsax.tick_circle_copy, color: c.ink),
-            title: Text(n.read ? 'Okunmadı işaretle' : 'Okundu işaretle', style: c.text(15, weight: FontWeight.w600)),
+            title: Text(n.read ? tx('Okunmadı işaretle') : tx('Okundu işaretle'), style: c.text(15, weight: FontWeight.w600)),
             onTap: () => Navigator.pop(ctx, n.read ? 'unread' : 'read'),
           ),
           ListTile(
             leading: Icon(Iconsax.trash_copy, color: c.danger),
-            title: Text('Bildirimi kaldır', style: c.text(15, weight: FontWeight.w600, color: c.danger)),
+            title: Text(tx('Bildirimi kaldır'), style: c.text(15, weight: FontWeight.w600, color: c.danger)),
             onTap: () => Navigator.pop(ctx, 'dismiss'),
           ),
         ],
@@ -150,15 +152,15 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Geri',
+                      tooltip: tx('Geri'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back_rounded, color: c.ink),
                     ),
-                    Expanded(child: Text('Bildirimler', style: c.text(19, weight: FontWeight.w800, spacing: 0.4))),
+                    Expanded(child: Text(tx('Bildirimler'), style: c.text(19, weight: FontWeight.w800, spacing: 0.4))),
                     if (_unread > 0)
                       TextButton(
                         onPressed: _busy ? null : _readAll,
-                        child: Text('Tümünü okundu işaretle', style: c.text(13, weight: FontWeight.w600, color: c.ink)),
+                        child: Text(tx('Tümünü okundu işaretle'), style: c.text(13, weight: FontWeight.w600, color: c.ink)),
                       ),
                   ],
                 ),
@@ -167,9 +169,9 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Row(
                   children: [
-                    _tab(c, 'Tümü', !_onlyUnread, () => setState(() => _onlyUnread = false)),
+                    _tab(c, tx('Tümü'), !_onlyUnread, () => setState(() => _onlyUnread = false)),
                     const SizedBox(width: 8),
-                    _tab(c, _unread > 0 ? 'Okunmamış ($_unread)' : 'Okunmamış', _onlyUnread, () => setState(() => _onlyUnread = true)),
+                    _tab(c, _unread > 0 ? tx('Okunmamış ({0})', [_unread]) : tx('Okunmamış'), _onlyUnread, () => setState(() => _onlyUnread = true)),
                   ],
                 ),
               ),
@@ -185,17 +187,17 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
                           padding: EdgeInsets.fromLTRB(20, 6, 20, pad.bottom + 28),
                           children: [
                             if (_error != null && _items == null)
-                              _empty(c, Iconsax.wifi_square_copy, 'Bildirimler alınamadı', _error!)
+                              _empty(c, Iconsax.wifi_square_copy, tx('Bildirimler alınamadı'), _error!)
                             else if (items.isEmpty)
                               _onlyUnread
-                                  ? _empty(c, Iconsax.tick_circle_copy, 'Hepsini okudun', 'Okunmamış bildirimin yok.')
-                                  : _empty(c, Iconsax.notification_copy, 'Bildirim yok', 'Yeni anket, haber ve asistan işleri burada görünür.')
+                                  ? _empty(c, Iconsax.tick_circle_copy, tx('Hepsini okudun'), tx('Okunmamış bildirimin yok.'))
+                                  : _empty(c, Iconsax.notification_copy, tx('Bildirim yok'), tx('Yeni anket, haber ve asistan işleri burada görünür.'))
                             else
                               for (final g in _groups)
                                 if (items.any((n) => n.group == g || (g == 'Daha eski' && !_groups.contains(n.group)))) ...[
                                   Padding(
                                     padding: const EdgeInsets.only(top: 14, bottom: 10),
-                                    child: ClubSectionTitle(g),
+                                    child: ClubSectionTitle(tx(g)),
                                   ),
                                   for (final n in items.where((n) => n.group == g || (g == 'Daha eski' && !_groups.contains(n.group))))
                                     Padding(padding: const EdgeInsets.only(bottom: 10), child: _tile(c, n)),
@@ -272,7 +274,7 @@ class _ClubNotificationsScreenState extends State<ClubNotificationsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(left: 8, top: 4),
                     child: Semantics(
-                      label: 'Okunmadı',
+                      label: tx('Okunmadı'),
                       child: Container(width: 9, height: 9, decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle)),
                     ),
                   ),

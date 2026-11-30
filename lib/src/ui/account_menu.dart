@@ -7,6 +7,7 @@ import '../config.dart';
 import 'module_webview.dart';
 import 'theme.dart';
 import 'theme_scope.dart';
+import '../i18n/i18n.dart';
 
 /// Web üst çubuğundaki kullanıcı düğmesi (header.php `.arcon-user__btn`): 38×38, köşe 11.
 class AccountButton extends StatelessWidget {
@@ -77,7 +78,7 @@ Future<void> showAccountMenu(
   return showGeneralDialog<void>(
     context: anchor,
     barrierDismissible: true,
-    barrierLabel: 'Menüyü kapat',
+    barrierLabel: tx('Menüyü kapat'),
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (ctx, _, _) => Stack(
@@ -156,12 +157,12 @@ class _AccountMenuCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        it.title.toUpperCase(),
+                        tx(it.title).toUpperCase(),
                         style: _mont(13.12, FontWeight.w700, ink, ls: 0.52),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        it.subtitle.toUpperCase(),
+                        tx(it.subtitle).toUpperCase(),
                         style: _mont(
                           11.52,
                           FontWeight.w600,
@@ -176,7 +177,7 @@ class _AccountMenuCard extends StatelessWidget {
                 )
               : _row(
                   child: Text(
-                    it.title,
+                    tx(it.title),
                     style: _mont(13.76, FontWeight.w400, ink),
                   ),
                   dark: dark,
@@ -248,7 +249,7 @@ class _AccountMenuCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Hesap',
+                        tx('Hesap'),
                         style: _mont(11.52, FontWeight.w400, muted),
                       ),
                     ],
@@ -262,7 +263,7 @@ class _AccountMenuCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          dark ? 'Koyu tema' : 'Açık tema',
+                          dark ? tx('Koyu tema') : tx('Açık tema'),
                           style: _mont(13.76, FontWeight.w400, ink),
                         ),
                       ),
@@ -275,7 +276,7 @@ class _AccountMenuCard extends StatelessWidget {
                   danger: true,
                   onTap: onLogout,
                   child: Text(
-                    'Çıkış Yap',
+                    tx('Çıkış Yap'),
                     style: _mont(
                       13.76,
                       FontWeight.w400,

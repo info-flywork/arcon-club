@@ -14,6 +14,7 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 const _inlineTags = {'b', 'strong', 'i', 'em', 'u', 'br', 'span', 'small', 'sup', 'sub', 'a', 'mark', 'code', 's'};
 const _skipTags = {'script', 'style', 'svg', 'noscript', 'template', 'img', 'video', 'canvas', 'iframe'};
@@ -136,7 +137,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     try {
       final j = await _api.webCall('${widget.base}chat.php', query: {'action': 'deck_html', 'turn': '${widget.turnId}'}, timeout: const Duration(seconds: 60));
       final doc = html_parser.parse(j['html'] as String? ?? '');
-      if (doc.querySelectorAll('.slide').isEmpty) throw const ArconApiException('invalid', 'Bu sunumda sayfa yapısı bulunamadı. Değişikliği sohbetten isteyebilirsin.');
+      if (doc.querySelectorAll('.slide').isEmpty) throw ArconApiException('invalid', tx('Bu sunumda sayfa yapısı bulunamadı. Değişikliği sohbetten isteyebilirsin.'));
       final url = '${j['url'] ?? ''}';
       _assetBase = j['local'] == true ? _api.webUrl('${widget.base}decks/').toString() : url.replaceFirst(RegExp(r'[^/]*$'), '');
       if (!mounted) return;
@@ -243,16 +244,16 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     final copy = s.clone(true)..classes.remove('active');
     s.parent!.insertBefore(copy, s.nextElementSibling);
     _cur++;
-    _commit('$_cur. sayfayı çoğalttım');
+    _commit(tx('{0}. sayfayı çoğalttım', [_cur]));
   }
 
   Future<void> _delete() async {
     if (_slides.length <= 1) return;
-    final ok = await _confirm('${_cur + 1}. sayfa silinsin mi?', 'Kaydetmeden önce geri alabilirsin.', 'Sil', destructive: true);
+    final ok = await _confirm('${_cur + 1}. sayfa silinsin mi?', tx('Kaydetmeden önce geri alabilirsin.'), tx('Sil'), destructive: true);
     if (!ok) return;
     _snapshot();
     _slides[_cur].remove();
-    _commit('${_cur + 1}. sayfayı sildim');
+    _commit(tx('{0}. sayfayı sildim', [_cur + 1]));
   }
 
   void _textChanged(dom.Element e, String v) {
@@ -277,7 +278,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
   Future<String?> _pickAndUpload() async {
     final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 88);
     if (x == null || !mounted) return null;
-    setState(() => _busy = 'Fotoğraf yükleniyor…');
+    setState(() => _busy = tx('Fotoğraf yükleniyor…'));
     try {
       final r = await _api.webCall('${widget.base}chat.php',
           fields: {'action': 'upload_photo', 'turn': '${widget.turnId}'}, files: [('refs[]', x.path)], timeout: const Duration(minutes: 2));
@@ -296,11 +297,11 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     _snapshot();
     img.attributes['src'] = url;
     img.attributes.remove('srcset');
-    _commit('${_cur + 1}. sayfada fotoğrafı değiştirdim');
+    _commit(tx('{0}. sayfada fotoğrafı değiştirdim', [_cur + 1]));
   }
 
   Future<void> _removePhoto(dom.Element img) async {
-    if (!await _confirm('Fotoğraf kaldırılsın mı?', 'Sayfadaki boşluk aynı kalabilir; düzeni yapay zekâyla toparlayabilirsin.', 'Kaldır', destructive: true)) return;
+    if (!await _confirm(tx('Fotoğraf kaldırılsın mı?'), tx('Sayfadaki boşluk aynı kalabilir; düzeni yapay zekâyla toparlayabilirsin.'), tx('Kaldır'), destructive: true)) return;
     _snapshot();
     final p = img.parent;
     if (p != null && p.localName == 'figure' && p.querySelectorAll('img').length == 1) {
@@ -308,7 +309,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     } else {
       img.remove();
     }
-    _commit('${_cur + 1}. sayfadan bir fotoğrafı kaldırdım');
+    _commit(tx('{0}. sayfadan bir fotoğrafı kaldırdım', [_cur + 1]));
   }
 
   /* ---------------- yapay zekâ ---------------- */
@@ -329,9 +330,9 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(newPage ? '${_cur + 1}. sayfadan sonra yeni sayfa' : '${_cur + 1}. sayfayı değiştir', style: c.text(18, weight: FontWeight.w800)),
+              Text(newPage ? tx('{0}. sayfadan sonra yeni sayfa', [_cur + 1]) : tx('{0}. sayfayı değiştir', [_cur + 1]), style: c.text(18, weight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(newPage ? 'Yeni sayfada ne olsun? Tasarım sunumla aynı olur.' : 'Sadece bu sayfa değişir, diğerleri aynen kalır.', style: c.text(12.5, color: c.muted)),
+              Text(newPage ? tx('Yeni sayfada ne olsun? Tasarım sunumla aynı olur.') : tx('Sadece bu sayfa değişir, diğerleri aynen kalır.'), style: c.text(12.5, color: c.muted)),
               const SizedBox(height: 14),
               TextField(
                 controller: ctl,
@@ -342,7 +343,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                 keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                 style: c.text(15, height: 1.4),
                 cursorColor: c.ink,
-                decoration: c.input(newPage ? 'ör. 2025 hedeflerini 3 madde ve bir grafikle anlatan sayfa' : 'ör. Başlığı kısalt, maddeleri ikonlu kartlara çevir', null),
+                decoration: c.input(newPage ? tx('ör. 2025 hedeflerini 3 madde ve bir grafikle anlatan sayfa') : tx('ör. Başlığı kısalt, maddeleri ikonlu kartlara çevir'), null),
               ),
               const SizedBox(height: 8),
               Row(
@@ -353,13 +354,13 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                       if (u != null) set(() => photo = u);
                     },
                     icon: Icon(photo == null ? Icons.add_photo_alternate_outlined : Icons.check_circle_rounded, color: c.ink, size: 19),
-                    label: Text(photo == null ? 'Fotoğraf ekle' : 'Fotoğraf eklendi', style: c.text(13.5, weight: FontWeight.w700)),
+                    label: Text(photo == null ? tx('Fotoğraf ekle') : tx('Fotoğraf eklendi'), style: c.text(13.5, weight: FontWeight.w700)),
                   ),
                   if (photo != null) IconButton(onPressed: () => set(() => photo = null), icon: Icon(Icons.close_rounded, size: 18, color: c.muted)),
                 ],
               ),
               const SizedBox(height: 8),
-              c.primaryButton(newPage ? 'Sayfayı oluştur' : 'Değiştir', busy: false, onPressed: () {
+              c.primaryButton(newPage ? tx('Sayfayı oluştur') : tx('Değiştir'), busy: false, onPressed: () {
                 if (ctl.text.trim().isNotEmpty || photo != null) Navigator.of(ctx).pop(true);
               }),
             ],
@@ -375,7 +376,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     final sec = slides[_cur];
     final clone = sec.clone(true)..classes.remove('active');
     final css = _doc!.querySelectorAll('style').map((s) => s.text).join('\n');
-    setState(() => _busy = newPage ? 'Yeni sayfa hazırlanıyor…' : '${_cur + 1}. sayfa güncelleniyor…');
+    setState(() => _busy = newPage ? tx('Yeni sayfa hazırlanıyor…') : tx('{0}. sayfa güncelleniyor…', [_cur + 1]));
     try {
       final r = await _api.webCall('${widget.base}chat.php',
           fields: {
@@ -392,7 +393,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
           timeout: const Duration(minutes: 5));
       final frag = html_parser.parseFragment('${r['section'] ?? ''}'.trim());
       final fresh = frag.children.where((e) => e.localName == 'section').firstOrNull;
-      if (fresh == null) throw const ArconApiException('invalid', 'Yapay zekâ geçerli bir sayfa döndürmedi. Tekrar dene.');
+      if (fresh == null) throw ArconApiException('invalid', tx('Yapay zekâ geçerli bir sayfa döndürmedi. Tekrar dene.'));
       if (!fresh.classes.contains('slide')) fresh.classes.add('slide');
       fresh.classes.remove('active');
       if (!mounted) return;
@@ -400,10 +401,10 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
       if (newPage) {
         sec.parent!.insertBefore(fresh, sec.nextElementSibling);
         _cur++;
-        _commit('${_cur + 1}. sayfayı yapay zekâyla ekledim (${_short(instruction)})');
+        _commit(tx('{0}. sayfayı yapay zekâyla ekledim ({1})', [_cur + 1, _short(instruction)]));
       } else {
         sec.replaceWith(fresh);
-        _commit('${_cur + 1}. sayfayı yapay zekâyla değiştirdim (${_short(instruction)})');
+        _commit(tx('{0}. sayfayı yapay zekâyla değiştirdim ({1})', [_cur + 1, _short(instruction)]));
       }
       HapticFeedback.mediumImpact();
     } on ArconApiException catch (e) {
@@ -413,23 +414,23 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     }
   }
 
-  String _short(String s) => s.isEmpty ? 'fotoğraf' : (s.length > 60 ? '${s.substring(0, 60)}…' : s);
+  String _short(String s) => s.isEmpty ? tx('fotoğraf') : (s.length > 60 ? '${s.substring(0, 60)}…' : s);
 
   /* ---------------- kaydet / çık ---------------- */
 
   String _summary() {
     final parts = <String>[
-      if (_textPages.isNotEmpty) '${(_textPages.toList()..sort()).map((k) => k + 1).join(', ')}. sayfada metinleri düzenledim',
-      if (_reordered) 'sayfaların sırasını değiştirdim',
+      if (_textPages.isNotEmpty) tx('{0}. sayfada metinleri düzenledim', [(_textPages.toList()..sort()).map((k) => k + 1).join(', ')]),
+      if (_reordered) tx('sayfaların sırasını değiştirdim'),
       ..._log,
     ];
-    return 'Sunumu düzenledim — ${parts.isEmpty ? 'küçük değişiklikler' : parts.join('; ')}.';
+    return tx('Sunumu düzenledim — {0}.', [parts.isEmpty ? tx('küçük değişiklikler') : parts.join('; ')]);
   }
 
   Future<void> _save() async {
     if (_busy != null || !_changed) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _busy = 'Kaydediliyor…');
+    setState(() => _busy = tx('Kaydediliyor…'));
     try {
       final r = await _api.webCall('${widget.base}chat.php',
           fields: {'action': 'save_deck', 'turn': '${widget.turnId}', 'html': _serialize(), 'summary': _summary()}, timeout: const Duration(minutes: 2));
@@ -450,7 +451,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
           title: Text(title),
           content: Text(text),
           actions: [
-            CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
+            CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
             CupertinoDialogAction(isDestructiveAction: destructive, onPressed: () => Navigator.of(ctx).pop(true), child: Text(ok)),
           ],
         ),
@@ -459,7 +460,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
 
   Future<void> _exit() async {
     if (_busy != null) return;
-    if (!_changed || await _confirm('Değişiklikler silinsin mi?', 'Kaydetmeden çıkarsan yaptığın düzenlemeler kaybolur.', 'Çık', destructive: true)) {
+    if (!_changed || await _confirm(tx('Değişiklikler silinsin mi?'), tx('Kaydetmeden çıkarsan yaptığın düzenlemeler kaybolur.'), tx('Çık'), destructive: true)) {
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -497,8 +498,8 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.title.isEmpty ? 'Sunum' : widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(16, weight: FontWeight.w800)),
-                          Text('düzenleniyor', style: c.text(11.5, color: c.muted)),
+                          Text(widget.title.isEmpty ? tx('Sunum') : widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(16, weight: FontWeight.w800)),
+                          Text(tx('düzenleniyor'), style: c.text(11.5, color: c.muted)),
                         ],
                       ),
                     ),
@@ -506,7 +507,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                     FilledButton(
                       onPressed: _changed && _busy == null ? _save : null,
                       style: FilledButton.styleFrom(backgroundColor: c.ink, foregroundColor: c.bg, disabledBackgroundColor: c.line),
-                      child: Text('Kaydet', style: c.text(14, weight: FontWeight.w700, color: _changed ? c.bg : c.faint)),
+                      child: Text(tx('Kaydet'), style: c.text(14, weight: FontWeight.w700, color: _changed ? c.bg : c.faint)),
                     ),
                   ],
                 ),
@@ -581,10 +582,10 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      _tool(c, Icons.chevron_left_rounded, 'Öne al', _cur > 0 ? () => _move(-1) : null),
-                      _tool(c, Icons.chevron_right_rounded, 'Arkaya al', _cur < slides.length - 1 ? () => _move(1) : null),
-                      _tool(c, Icons.copy_all_rounded, 'Çoğalt', _duplicate),
-                      _tool(c, Icons.delete_outline_rounded, 'Sil', slides.length > 1 ? _delete : null, danger: true),
+                      _tool(c, Icons.chevron_left_rounded, tx('Öne al'), _cur > 0 ? () => _move(-1) : null),
+                      _tool(c, Icons.chevron_right_rounded, tx('Arkaya al'), _cur < slides.length - 1 ? () => _move(1) : null),
+                      _tool(c, Icons.copy_all_rounded, tx('Çoğalt'), _duplicate),
+                      _tool(c, Icons.delete_outline_rounded, tx('Sil'), slides.length > 1 ? _delete : null, danger: true),
                     ],
                   ),
                 ),
@@ -596,14 +597,14 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                     children: [
                       Row(
                         children: [
-                          Expanded(child: _aiButton(c, Icons.auto_awesome_outlined, 'Yapay zekâyla değiştir', () => _ai(newPage: false), primary: true)),
+                          Expanded(child: _aiButton(c, Icons.auto_awesome_outlined, tx('Yapay zekâyla değiştir'), () => _ai(newPage: false), primary: true)),
                           const SizedBox(width: 8),
-                          Expanded(child: _aiButton(c, Icons.add_rounded, 'Yeni sayfa ekle', () => _ai(newPage: true))),
+                          Expanded(child: _aiButton(c, Icons.add_rounded, tx('Yeni sayfa ekle'), () => _ai(newPage: true))),
                         ],
                       ),
                       ..._photos(c),
                       if (_fields.isNotEmpty) ...[
-                        _section(c, 'Yazılar'),
+                        _section(c, tx('Yazılar')),
                         for (final (e, ctl) in _fields)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
@@ -625,7 +626,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                           ),
                       ] else ...[
                         const SizedBox(height: 18),
-                        Text('Bu sayfada düzenlenebilir yazı bulunamadı. Değişikliği yapay zekâyla isteyebilirsin.', style: c.text(13, color: c.muted)),
+                        Text(tx('Bu sayfada düzenlenebilir yazı bulunamadı. Değişikliği yapay zekâyla isteyebilirsin.'), style: c.text(13, color: c.muted)),
                       ],
                     ],
                   ),
@@ -644,7 +645,7 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
     final imgs = slides[_cur].querySelectorAll('img').where((i) => (i.attributes['src'] ?? '').isNotEmpty && !(i.classes.any((k) => k.contains('logo')))).toList();
     if (imgs.isEmpty) return const [];
     return [
-      _section(c, 'Fotoğraflar'),
+      _section(c, tx('Fotoğraflar')),
       SizedBox(
         height: 92,
         child: ListView(
@@ -664,8 +665,8 @@ class _DeckEditorScreenState extends State<DeckEditorScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  ListTile(leading: Icon(Icons.photo_library_outlined, color: c.ink), title: Text('Fotoğrafı değiştir', style: c.text(15)), onTap: () => Navigator.of(ctx).pop('replace')),
-                                  ListTile(leading: Icon(Icons.delete_outline_rounded, color: c.danger), title: Text('Kaldır', style: c.text(15, color: c.danger)), onTap: () => Navigator.of(ctx).pop('remove')),
+                                  ListTile(leading: Icon(Icons.photo_library_outlined, color: c.ink), title: Text(tx('Fotoğrafı değiştir'), style: c.text(15)), onTap: () => Navigator.of(ctx).pop('replace')),
+                                  ListTile(leading: Icon(Icons.delete_outline_rounded, color: c.danger), title: Text(tx('Kaldır'), style: c.text(15, color: c.danger)), onTap: () => Navigator.of(ctx).pop('remove')),
                                 ],
                               ),
                             ),

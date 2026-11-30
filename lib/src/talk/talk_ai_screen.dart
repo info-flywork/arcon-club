@@ -23,6 +23,7 @@ import 'talk_share_kinds.dart';
 import 'talk_swipe.dart';
 import 'talk_theme.dart';
 import 'talk_widgets.dart';
+import '../i18n/i18n.dart';
 
 /// ARCONNECT'te ARCON AI — WhatsApp'taki Meta AI sohbeti gibi: karşılama + öneri kartları,
 /// balonlu sohbet, geçmiş ve gizli sohbet. Webdeki ARCON AI ile aynı hesap ve aynı sohbetler.
@@ -86,20 +87,20 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
 
   Duration get _recElapsed => _recHold + (_recPaused ? Duration.zero : DateTime.now().difference(_recMark));
 
-  static const _suggestions = [
-    (CupertinoIcons.mail, 'Profesyonel bir e-posta taslağı yazmama yardım et'),
-    (CupertinoIcons.list_bullet, 'Verimli bir toplantı gündemi hazırla'),
-    (CupertinoIcons.chart_bar, 'Bir sunum için 5 slaytlık plan çıkar'),
-    (CupertinoIcons.chat_bubble_text, 'Bir müşteri şikâyetine kibar bir yanıt yaz'),
-    (CupertinoIcons.photo, 'Etkileyici parfüm standı için görsel üret'),
+  static List<(IconData, String)> get _suggestions => [
+    (CupertinoIcons.mail, tx('Profesyonel bir e-posta taslağı yazmama yardım et')),
+    (CupertinoIcons.list_bullet, tx('Verimli bir toplantı gündemi hazırla')),
+    (CupertinoIcons.chart_bar, tx('Bir sunum için 5 slaytlık plan çıkar')),
+    (CupertinoIcons.chat_bubble_text, tx('Bir müşteri şikâyetine kibar bir yanıt yaz')),
+    (CupertinoIcons.photo, tx('Etkileyici parfüm standı için görsel üret')),
   ];
 
-  static const _privateSuggestions = [
-    (CupertinoIcons.heart, 'Bir tartışmadan sonra ne söyleyeceğimi bulmama yardım et'),
-    (CupertinoIcons.sun_max, 'Bana uygun olan bir sabah rutini bulmama yardımcı ol'),
-    (CupertinoIcons.money_dollar_circle, 'Bütçe oluşturma konusunda yardıma ihtiyacım var'),
-    (CupertinoIcons.bandage, 'Sağlığımla ilgili bir sorum var'),
-    (CupertinoIcons.lightbulb, 'Kimsenin haberi olmadan bir sürpriz planlamama yardım et'),
+  static List<(IconData, String)> get _privateSuggestions => [
+    (CupertinoIcons.heart, tx('Bir tartışmadan sonra ne söyleyeceğimi bulmama yardım et')),
+    (CupertinoIcons.sun_max, tx('Bana uygun olan bir sabah rutini bulmama yardımcı ol')),
+    (CupertinoIcons.money_dollar_circle, tx('Bütçe oluşturma konusunda yardıma ihtiyacım var')),
+    (CupertinoIcons.bandage, tx('Sağlığımla ilgili bir sorum var')),
+    (CupertinoIcons.lightbulb, tx('Kimsenin haberi olmadan bir sürpriz planlamama yardım et')),
   ];
 
   @override
@@ -132,7 +133,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
   Future<void> _startRec() async {
     if (_c.sending) return;
     if (!await _rec.hasPermission()) {
-      if (mounted) talkToast(context, 'Sesli mesaj için mikrofon izni gerekli', error: true);
+      if (mounted) talkToast(context, tx('Sesli mesaj için mikrofon izni gerekli'), error: true);
       return;
     }
     final dir = await getTemporaryDirectory();
@@ -187,7 +188,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
       } on FileSystemException {
         // geçici dosya yoksa sorun değil
       }
-      if (send && mounted) talkToast(context, 'Sesli mesaj çok kısa');
+      if (send && mounted) talkToast(context, tx('Sesli mesaj çok kısa'));
       return;
     }
     await _c.attach(path, 'sesli-mesaj.m4a');
@@ -203,7 +204,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
     if (!widget.private) {
       // conversationId null ise listedeki id'yi silme — geçmiş kaybolmasın
       widget.onChatActivity?.call(
-        preview: t.isNotEmpty ? t : 'Ek gönderildi',
+        preview: t.isNotEmpty ? t : tx('Ek gönderildi'),
         conversationId: _c.conversationId,
       );
     }
@@ -254,9 +255,9 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                   child: Row(children: [
-                    item('gallery', CupertinoIcons.photo_fill_on_rectangle_fill, const Color(0xFF2F80ED), 'Fotoğraflar'),
-                    item('camera', CupertinoIcons.camera_fill, c.ink, 'Kamera'),
-                    item('file', CupertinoIcons.doc_fill, const Color(0xFF2F80ED), 'Belge'),
+                    item('gallery', CupertinoIcons.photo_fill_on_rectangle_fill, const Color(0xFF2F80ED), tx('Fotoğraflar')),
+                    item('camera', CupertinoIcons.camera_fill, c.ink, tx('Kamera')),
+                    item('file', CupertinoIcons.doc_fill, const Color(0xFF2F80ED), tx('Belge')),
                   ]),
                 ),
                 SizedBox(
@@ -278,7 +279,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
                           decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(22)),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             Text(
-                              picked.length > 1 ? '${picked.length} fotoğraf ekle' : 'Fotoğraf ekle',
+                              picked.length > 1 ? tx('{0} fotoğraf ekle', [picked.length]) : tx('Fotoğraf ekle'),
                               style: talkText(15, FontWeight.w600, c.accentContrast),
                             ),
                             const SizedBox(width: 8),
@@ -331,7 +332,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
       backgroundColor: c.dark ? const Color(0xFF1C1C1E) : Colors.white,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ArconL10n.t(context, 'Model seç', en: 'Choose model', fr: 'Choisir le modèle'), style: talkText(17, FontWeight.w600, c.ink))),
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(ArconL10n.t(context, 'Model seç', en: tx('Choose model'), fr: tx('Choisir le modèle')), style: talkText(17, FontWeight.w600, c.ink))),
           for (final p in _c.providers)
             ListTile(
               leading: Icon(p.id == _c.provider ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle, color: c.ink),
@@ -365,7 +366,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
 
   String get _greeting {
     final h = DateTime.now().hour;
-    final hello = h < 5 ? 'İyi geceler' : (h < 12 ? 'Günaydın' : (h < 18 ? 'İyi günler' : 'İyi akşamlar'));
+    final hello = h < 5 ? tx('İyi geceler') : (h < 12 ? tx('Günaydın') : (h < 18 ? tx('İyi günler') : tx('İyi akşamlar')));
     final first = widget.name.trim().split(RegExp(r'\s+')).first;
     return first.isEmpty ? hello : '$hello, $first';
   }
@@ -425,7 +426,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
       color: c.chatHead,
       child: Row(children: [
         circleBtn(Icon(widget.private ? CupertinoIcons.xmark : CupertinoIcons.chevron_left, size: 22, color: c.ink),
-            () => Navigator.of(context).maybePop(), widget.private ? 'Gizli sohbeti kapat' : 'Geri'),
+            () => Navigator.of(context).maybePop(), widget.private ? tx('Gizli sohbeti kapat') : tx('Geri')),
         const SizedBox(width: 10),
         Container(
           width: 40,
@@ -441,7 +442,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
             onTap: _pickModel,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Row(children: [
-                Flexible(child: Text('ARCON AI', maxLines: 1, style: talkText(17, FontWeight.w600, c.ink, height: 1.25))),
+                Flexible(child: Text(tx('ARCON AI'), maxLines: 1, style: talkText(17, FontWeight.w600, c.ink, height: 1.25))),
                 const SizedBox(width: 4),
                 const Icon(CupertinoIcons.checkmark_seal_fill, size: 16, color: ArconAiLogo.purple),
               ]),
@@ -463,7 +464,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
         const SizedBox(width: 8),
         if (widget.private)
           PopupMenuButton<String>(
-            tooltip: 'Diğer',
+            tooltip: tx('Diğer'),
             color: c.popBg,
             offset: const Offset(0, 52),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -472,19 +473,19 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
               if (v == 'how') _howPrivate();
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'how', child: Text('Nasıl çalışır?', style: talkText(16, FontWeight.w400, c.ink))),
-              PopupMenuItem(value: 'end', child: Text('Gizli sohbeti bitir', style: talkText(16, FontWeight.w400, TalkColors.danger))),
+              PopupMenuItem(value: 'how', child: Text(tx('Nasıl çalışır?'), style: talkText(16, FontWeight.w400, c.ink))),
+              PopupMenuItem(value: 'end', child: Text(tx('Gizli sohbeti bitir'), style: talkText(16, FontWeight.w400, TalkColors.danger))),
             ],
-            child: IgnorePointer(child: circleBtn(Icon(Icons.more_horiz, size: 24, color: c.ink), () {}, 'Diğer')),
+            child: IgnorePointer(child: circleBtn(Icon(Icons.more_horiz, size: 24, color: c.ink), () {}, tx('Diğer'))),
           )
         else
           Container(
             height: 44,
             decoration: glass.copyWith(borderRadius: BorderRadius.circular(22)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(tooltip: 'Sohbet geçmişi', onPressed: _history, icon: Icon(CupertinoIcons.clock, size: 24, color: c.ink)),
+              IconButton(tooltip: tx('Sohbet geçmişi'), onPressed: _history, icon: Icon(CupertinoIcons.clock, size: 24, color: c.ink)),
               IconButton(
-                tooltip: 'Gizli sohbet',
+                tooltip: tx('Gizli sohbet'),
                 onPressed: _openPrivate,
                 icon: TalkPrivateChatIcon(size: 24, color: c.ink),
               ),
@@ -498,9 +499,9 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
         context: context,
         barrierDismissible: true,
         builder: (ctx) => CupertinoAlertDialog(
-          title: const Text('Gizli sohbet'),
-          content: const Text('Bu sohbet geçmişte görünmez. Ekrandan çıktığında mesajlar sunucudan silinir.'),
-          actions: [CupertinoDialogAction(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+          title: Text(tx('Gizli sohbet')),
+          content: Text(tx('Bu sohbet geçmişte görünmez. Ekrandan çıktığında mesajlar sunucudan silinir.')),
+          actions: [CupertinoDialogAction(onPressed: () => Navigator.pop(ctx), child: Text(tx('Tamam')))],
         ),
       );
 
@@ -554,12 +555,12 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           ]),
         ),
         const SizedBox(height: 22),
-        Text('Bu sohbeti yalnızca siz görebilirsiniz', textAlign: TextAlign.center, style: talkText(23, FontWeight.w700, c.ink, letterSpacing: -0.3)),
+        Text(tx('Bu sohbeti yalnızca siz görebilirsiniz'), textAlign: TextAlign.center, style: talkText(23, FontWeight.w700, c.ink, letterSpacing: -0.3)),
         const SizedBox(height: 10),
         Center(
           child: GestureDetector(
             onTap: _howPrivate,
-            child: Text('Nasıl çalışır?', style: talkText(17, FontWeight.w600, c.ink).copyWith(decoration: TextDecoration.underline)),
+            child: Text(tx('Nasıl çalışır?'), style: talkText(17, FontWeight.w600, c.ink).copyWith(decoration: TextDecoration.underline)),
           ),
         ),
         const SizedBox(height: 48),
@@ -567,7 +568,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(10)),
-            child: Text('Ekrandan çıktığınızda mesajlar silinir.', style: talkText(13.5, FontWeight.w400, c.muted)),
+            child: Text(tx('Ekrandan çıktığınızda mesajlar silinir.'), style: talkText(13.5, FontWeight.w400, c.muted)),
           ),
         ),
         const SizedBox(height: 26),
@@ -580,7 +581,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(color: c.dark ? const Color(0xFF1C1C1E) : Colors.white, borderRadius: BorderRadius.circular(10)),
-          child: Text(ArconL10n.t(context, 'Bugün', en: 'Today', fr: 'Aujourd’hui'), style: talkText(13, FontWeight.w600, c.ink)),
+          child: Text(ArconL10n.t(context, 'Bugün', en: tx('Today'), fr: tx('Aujourd’hui')), style: talkText(13, FontWeight.w600, c.ink)),
         ),
         if (!widget.private)
           Container(
@@ -591,8 +592,8 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
               ArconL10n.t(
                 context,
                 'Mesajlar yapay zekâ tarafından oluşturulur. Bazı mesajlar yanlış veya eksik olabilir.',
-                en: 'Messages are generated by AI. Some may be inaccurate or incomplete.',
-                fr: 'Les messages sont générés par l’IA. Certains peuvent être inexacts ou incomplets.',
+                en: tx('Messages are generated by AI. Some may be inaccurate or incomplete.'),
+                fr: tx('Les messages sont générés par l’IA. Certains peuvent être inexacts ou incomplets.'),
               ),
               textAlign: TextAlign.center,
               style: talkText(13.5, FontWeight.w400, c.ink, height: 1.4),
@@ -615,7 +616,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           child: GestureDetector(
             onLongPress: () {
               Clipboard.setData(ClipboardData(text: m.content));
-              talkToast(context, ArconL10n.t(context, 'Kopyalandı', en: 'Copied', fr: 'Copié'));
+              talkToast(context, ArconL10n.t(context, 'Kopyalandı', en: tx('Copied'), fr: tx('Copié')));
             },
             child: Container(
               constraints: BoxConstraints(maxWidth: w * 0.8),
@@ -709,7 +710,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
         children: _recording
             ? [Expanded(child: _recordingBar(c))]
             : [
-                _composerIcon(c, Icons.add, 'Ekle', _c.sending ? null : _attach, size: 30),
+                _composerIcon(c, Icons.add, tx('Ekle'), _c.sending ? null : _attach, size: 30),
                 Expanded(
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 40),
@@ -744,7 +745,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
                             border: InputBorder.none,
                             enabledBorder: InputBorder.none,
                             focusedBorder: InputBorder.none,
-                            hintText: widget.private ? "ARCON AI'a gizli olarak sorun" : null,
+                            hintText: widget.private ? tx("ARCON AI'a gizli olarak sorun") : null,
                             hintMaxLines: 1,
                             hintStyle: talkText(14, FontWeight.w400, c.muted, height: 1.2),
                           ),
@@ -760,7 +761,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: Tooltip(
-                          message: 'Durdur',
+                          message: tx('Durdur'),
                           child: GestureDetector(
                             onTap: _c.stop,
                             child: Container(
@@ -776,11 +777,11 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
                     }
                     final empty = v.text.trim().isEmpty && _c.attachments.isEmpty;
                     return Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (empty) _composerIcon(c, CupertinoIcons.camera, 'Kamera', () => _attach(preset: 'camera'), size: 26),
+                      if (empty) _composerIcon(c, CupertinoIcons.camera, tx('Kamera'), () => _attach(preset: 'camera'), size: 26),
                       Padding(
                         padding: EdgeInsets.only(left: empty ? 2 : 8),
                         child: Tooltip(
-                          message: empty ? 'Sesli mesaj' : 'Gönder',
+                          message: empty ? tx('Sesli mesaj') : tx('Gönder'),
                           child: GestureDetector(
                             onTap: empty ? _startRec : (_c.canSend ? () => _send() : null),
                             child: Container(
@@ -834,8 +835,8 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           Expanded(
             child: Text(
               _recPaused
-                  ? ArconL10n.t(context, 'Duraklatıldı', en: 'Paused', fr: 'En pause')
-                  : ArconL10n.t(context, 'Kaydediliyor…', en: 'Recording…', fr: 'Enregistrement…'),
+                  ? ArconL10n.t(context, 'Duraklatıldı', en: tx('Paused'), fr: tx('En pause'))
+                  : ArconL10n.t(context, 'Kaydediliyor…', en: tx('Recording…'), fr: tx('Enregistrement…')),
               style: talkText(15, FontWeight.w400, c.muted),
             ),
           ),
@@ -845,7 +846,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
         padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
         child: Row(children: [
           Tooltip(
-            message: 'Sil',
+            message: tx('Sil'),
             child: _recRound(
               c.dark ? const Color(0xFF3A1D24) : const Color(0xFFFDE4EA),
               const Icon(CupertinoIcons.delete, size: 23, color: Color(0xFFE11D48)),
@@ -856,7 +857,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
           Expanded(
             child: Center(
               child: Tooltip(
-                message: _recPaused ? 'Devam et' : 'Duraklat',
+                message: _recPaused ? tx('Devam et') : tx('Duraklat'),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggleRecPause,
@@ -872,7 +873,7 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
             ),
           ),
           Tooltip(
-            message: 'Gönder',
+            message: tx('Gönder'),
             child: _recRound(c.accent, Icon(Icons.send_rounded, size: 22, color: c.accentContrast), () => _stopRec(send: true), size: 46),
           ),
         ]),
@@ -938,18 +939,18 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
         actions: [
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(ctx, 'rename'),
-            child: Text(ArconL10n.t(context, 'Yeniden adlandır', en: 'Rename', fr: 'Renommer')),
+            child: Text(ArconL10n.t(context, 'Yeniden adlandır', en: tx('Rename'), fr: tx('Renommer'))),
           ),
           CupertinoActionSheetAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(ctx, 'delete'),
-            child: Text(ArconL10n.t(context, 'Sil', en: 'Delete', fr: 'Supprimer')),
+            child: Text(ArconL10n.t(context, 'Sil', en: tx('Delete'), fr: tx('Supprimer'))),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
           isDefaultAction: true,
           onPressed: () => Navigator.pop(ctx),
-          child: Text(ArconL10n.t(context, 'Vazgeç', en: 'Cancel', fr: 'Annuler')),
+          child: Text(ArconL10n.t(context, 'Vazgeç', en: tx('Cancel'), fr: tx('Annuler'))),
         ),
       ),
     );
@@ -963,17 +964,17 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
       final name = await showCupertinoDialog<String>(
         context: context,
         builder: (ctx) => CupertinoAlertDialog(
-          title: Text(ArconL10n.t(context, 'Yeniden adlandır', en: 'Rename', fr: 'Renommer')),
+          title: Text(ArconL10n.t(context, 'Yeniden adlandır', en: tx('Rename'), fr: tx('Renommer'))),
           content: Padding(padding: const EdgeInsets.only(top: 10), child: CupertinoTextField(controller: ctrl, autofocus: true)),
           actions: [
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(ArconL10n.t(context, 'Vazgeç', en: 'Cancel', fr: 'Annuler')),
+              child: Text(ArconL10n.t(context, 'Vazgeç', en: tx('Cancel'), fr: tx('Annuler'))),
             ),
             CupertinoDialogAction(
               isDefaultAction: true,
               onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-              child: Text(ArconL10n.t(context, 'Kaydet', en: 'Save', fr: 'Enregistrer')),
+              child: Text(ArconL10n.t(context, 'Kaydet', en: tx('Save'), fr: tx('Enregistrer'))),
             ),
           ],
         ),
@@ -1009,9 +1010,9 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Text('Sohbet geçmişi', style: talkText(17, FontWeight.w600, c.ink)),
+        title: Text(tx('Sohbet geçmişi'), style: talkText(17, FontWeight.w600, c.ink)),
         actions: [
-          IconButton(tooltip: 'Yeni sohbet', onPressed: () => Navigator.pop(context, ''), icon: Icon(CupertinoIcons.square_pencil, color: c.ink)),
+          IconButton(tooltip: tx('Yeni sohbet'), onPressed: () => Navigator.pop(context, ''), icon: Icon(CupertinoIcons.square_pencil, color: c.ink)),
         ],
       ),
       body: Column(children: [
@@ -1038,7 +1039,7 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  hintText: 'Sohbetlerde ara',
+                  hintText: tx('Sohbetlerde ara'),
                   hintStyle: talkText(17, FontWeight.w400, c.muted),
                 ),
               ),
@@ -1053,7 +1054,7 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
                       : Text(_error!, textAlign: TextAlign.center, style: talkText(15, FontWeight.w400, c.muted)),
                 )
               : items.isEmpty
-                  ? Center(child: Text(_q.isEmpty ? 'Henüz sohbet yok' : 'Sonuç yok', style: talkText(15, FontWeight.w400, c.muted)))
+                  ? Center(child: Text(_q.isEmpty ? tx('Henüz sohbet yok') : tx('Sonuç yok'), style: talkText(15, FontWeight.w400, c.muted)))
                   : RefreshIndicator.adaptive(
                       onRefresh: _load,
                       child: ListView.builder(
@@ -1066,7 +1067,7 @@ class _TalkAiHistoryScreenState extends State<TalkAiHistoryScreen> {
                             actions: [
                               TalkSwipeAction(
                                 icon: CupertinoIcons.trash_fill,
-                                label: 'Sil',
+                                label: tx('Sil'),
                                 color: const Color(0xFFE11D48),
                                 onTap: () => _delete(conv),
                               ),

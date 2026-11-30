@@ -1,45 +1,62 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Uygulama dili (TR / EN / FR). Tercih bu telefonda saklanır.
+import '../i18n/i18n.dart';
+
+/// Uygulama dili (TR / EN). Hesap diliyle eşittir: seçim sunucuya (webdeki hesap diline) yazılır,
+/// girişte hesaptaki dil uygulanır. Bu telefonda da saklanır ki açılışta hemen doğru dil gelsin.
 class ArconLocaleController extends ValueNotifier<Locale> {
-  ArconLocaleController() : super(const Locale('tr')) {
-    _load();
-  }
+  ArconLocaleController() : super(Locale(AppLang.code));
 
   static const _key = 'arcon-locale';
 
-  static const supported = <Locale>[
-    Locale('tr'),
-    Locale('en'),
-    Locale('fr'),
-  ];
+  static const supported = <Locale>[Locale('tr'), Locale('en')];
 
-  Future<void> _load() async {
-    final p = await SharedPreferences.getInstance();
-    final code = p.getString(_key);
-    final next = supported.firstWhere(
-      (l) => l.languageCode == code,
-      orElse: () => const Locale('tr'),
-    );
-    if (value != next) value = next;
+  /// Hesaba yazma (oturum açıksa); [ArconApp] bağlar.
+  Future<void> Function(String code)? onSave;
+
+  /// Telefonda kayıtlı dili yükler (açılışta, splash sırasında).
+  Future<void> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      _apply(AppLang.normalize(p.getString(_key)));
+    } catch (_) {}
   }
 
+  /// Kullanıcı seçti: uygula, telefonda sakla, hesaba yaz.
   Future<void> setLocale(Locale locale) async {
-    final next = supported.firstWhere(
-      (l) => l.languageCode == locale.languageCode,
-      orElse: () => const Locale('tr'),
-    );
-    if (value == next) return;
-    value = next;
-    final p = await SharedPreferences.getInstance();
-    await p.setString(_key, next.languageCode);
+    final code = AppLang.normalize(locale.languageCode);
+    if (code == AppLang.code) return;
+    _apply(code);
+    await _store(code);
+    try {
+      await onSave?.call(code);
+    } catch (_) {}
+  }
+
+  /// Hesaptaki dil (girişte /me'den): farklıysa uygula; hesaba geri yazmaz.
+  Future<void> applyAccount(String? code) async {
+    if (code != 'tr' && code != 'en') return;
+    if (code == AppLang.code) return;
+    _apply(code!);
+    await _store(code);
+  }
+
+  void _apply(String code) {
+    AppLang.notifier.value = code;
+    value = Locale(code);
+  }
+
+  Future<void> _store(String code) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_key, code);
+    } catch (_) {}
   }
 
   /// Dil adını kendi dilinde göster.
   static String labelFor(Locale locale) => switch (locale.languageCode) {
-        'en' => 'English',
-        'fr' => 'Français',
+        'en' => tx('English'),
         _ => 'Türkçe',
       };
 
@@ -60,14 +77,8 @@ class ArconLocaleScope extends InheritedNotifier<ArconLocaleController> {
   }
 }
 
-/// Siz / ayarlar gibi kısa UI metinleri — dil seçimine göre.
+/// Eski kullanım: metnin İngilizcesi yerinde verilir. Yeni kodda [tx] kullan.
 abstract final class ArconL10n {
-  static String t(BuildContext context, String tr, {String? en, String? fr}) {
-    final code = Localizations.localeOf(context).languageCode;
-    return switch (code) {
-      'en' => en ?? tr,
-      'fr' => fr ?? en ?? tr,
-      _ => tr,
-    };
-  }
+  static String t(BuildContext context, String tr, {String? en, String? fr}) =>
+      AppLang.isEn ? (en ?? tx(tr)) : tr;
 }

@@ -9,6 +9,7 @@ import 'talk_message.dart';
 import 'talk_models.dart';
 import 'talk_theme.dart';
 import 'talk_widgets.dart';
+import '../i18n/i18n.dart';
 
 /// Kendi profilin. WhatsApp profili: fotoğraf, ad, hakkında, hesap satırı.
 class TalkProfileScreen extends StatefulWidget {
@@ -38,12 +39,12 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
       context: context,
       builder: (ctx) => CupertinoActionSheet(
         actions: [
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: const Text('Fotoğraf çek')),
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: const Text('Galeriden seç')),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: Text(tx('Fotoğraf çek'))),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: Text(tx('Galeriden seç'))),
           if (me.avatarPath.isNotEmpty)
-            CupertinoActionSheetAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, 'remove'), child: const Text('Fotoğrafı kaldır')),
+            CupertinoActionSheetAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, 'remove'), child: Text(tx('Fotoğrafı kaldır'))),
         ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
       ),
     );
     if (choice == null || !mounted) return;
@@ -53,7 +54,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
         final next = await _c.api.updateProfile(clearAvatar: true);
         await _save(next);
       } on ArconApiException catch (e) {
-        if (mounted) talkToast(context, e.message.isEmpty ? 'Kaldırılamadı' : e.message, error: true);
+        if (mounted) talkToast(context, e.message.isEmpty ? tx('Kaldırılamadı') : e.message, error: true);
       } finally {
         if (mounted) setState(() => _busy = false);
       }
@@ -69,7 +70,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
       final path = await _c.api.profileAvatar(x.path);
       await _save(me.copyWith(avatarPath: path));
     } on ArconApiException catch (e) {
-      if (mounted) talkToast(context, e.message.isEmpty ? 'Foto yüklenemedi' : e.message, error: true);
+      if (mounted) talkToast(context, e.message.isEmpty ? tx('Foto yüklenemedi') : e.message, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -118,9 +119,9 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
     setState(() => _busy = true);
     try {
       await _save(await save(value.trim()));
-      if (mounted) talkToast(context, 'Kaydedildi');
+      if (mounted) talkToast(context, tx('Kaydedildi'));
     } on ArconApiException catch (e) {
-      if (mounted) talkToast(context, e.message.isEmpty ? 'Kaydedilemedi' : e.message, error: true);
+      if (mounted) talkToast(context, e.message.isEmpty ? tx('Kaydedilemedi') : e.message, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -150,7 +151,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
               } on ArconApiException catch (e) {
                 setLocal(() {
                   sending = false;
-                  err = e.message.isEmpty ? 'Şifre değiştirilemedi' : e.message;
+                  err = e.message.isEmpty ? tx('Şifre değiştirilemedi') : e.message;
                 });
               }
             }
@@ -168,7 +169,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
                 backgroundColor: c.header,
                 foregroundColor: c.ink,
                 elevation: 0,
-                title: Text('Şifre', style: talkText(17, FontWeight.w700, c.ink)),
+                title: Text(tx('Şifre'), style: talkText(17, FontWeight.w700, c.ink)),
                 actions: [
                   IconButton(
                     onPressed: sending ? null : submit,
@@ -184,7 +185,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
                     style: talkText(16, FontWeight.w400, c.ink),
-                    decoration: deco('Mevcut şifre'),
+                    decoration: deco(tx('Mevcut şifre')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -192,7 +193,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
                     obscureText: true,
                     autofillHints: const [AutofillHints.newPassword],
                     style: talkText(16, FontWeight.w400, c.ink),
-                    decoration: deco('Yeni şifre (en az 8 karakter)'),
+                    decoration: deco(tx('Yeni şifre (en az 8 karakter)')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -201,7 +202,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
                     autofillHints: const [AutofillHints.newPassword],
                     onSubmitted: (_) => submit(),
                     style: talkText(16, FontWeight.w400, c.ink),
-                    decoration: deco('Yeni şifre tekrar'),
+                    decoration: deco(tx('Yeni şifre tekrar')),
                   ),
                   if (err != null) ...[
                     const SizedBox(height: 12),
@@ -222,7 +223,7 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
     current.dispose();
     next.dispose();
     confirm.dispose();
-    if (saved == true && mounted) talkToast(context, 'Şifre güncellendi');
+    if (saved == true && mounted) talkToast(context, tx('Şifre güncellendi'));
   }
 
   @override
@@ -239,10 +240,10 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
         backgroundColor: c.header,
         foregroundColor: c.ink,
         elevation: 0,
-        title: Text('Profil', style: talkText(17, FontWeight.w700, c.ink)),
+        title: Text(tx('Profil'), style: talkText(17, FontWeight.w700, c.ink)),
       ),
       body: me == null
-          ? Center(child: Text('Profil yüklenemedi', style: talkText(16, FontWeight.w600, c.ink)))
+          ? Center(child: Text(tx('Profil yüklenemedi'), style: talkText(16, FontWeight.w600, c.ink)))
           : ListView(children: [
               const SizedBox(height: 28),
               Center(
@@ -278,31 +279,31 @@ class _TalkProfileScreenState extends State<TalkProfileScreen> {
               const SizedBox(height: 28),
               _row(
                 c,
-                label: 'Ad',
+                label: tx('Ad'),
                 value: name,
                 onTap: () => _edit(
-                  title: 'Ad',
+                  title: tx('Ad'),
                   initial: name,
                   max: 80,
-                  hint: 'Adın',
+                  hint: tx('Adın'),
                   save: (v) => _c.api.updateProfile(displayName: v),
                 ),
               ),
               _row(
                 c,
-                label: 'Hakkında',
-                value: about.isEmpty ? 'Hakkında ekle' : about,
+                label: tx('Hakkında'),
+                value: about.isEmpty ? tx('Hakkında ekle') : about,
                 muted: about.isEmpty,
                 onTap: () => _edit(
-                  title: 'Hakkında',
+                  title: tx('Hakkında'),
                   initial: about,
                   max: 139,
-                  hint: 'Hakkında bir şeyler yaz',
+                  hint: tx('Hakkında bir şeyler yaz'),
                   save: (v) => _c.api.updateProfile(about: v),
                 ),
               ),
-              if (email.isNotEmpty) _row(c, label: 'E-posta', value: email),
-              _row(c, label: 'Şifre', value: 'Değiştir', muted: true, onTap: _changePassword),
+              if (email.isNotEmpty) _row(c, label: tx('E-posta'), value: email),
+              _row(c, label: tx('Şifre'), value: tx('Değiştir'), muted: true, onTap: _changePassword),
               if (_busy)
                 const Padding(
                   padding: EdgeInsets.only(top: 24),

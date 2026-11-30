@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 /// Uygulama yazı tipi (SIL OFL, assets/fonts/Poppins-OFL.txt).
-const String arconFontFamily = 'Poppins';
+const arconFontFamily = 'Poppins';
 
 /// ARCON web paneliyle aynı renkler (header.css).
 abstract final class ArconColors {
@@ -63,7 +63,7 @@ ThemeData arconTheme(Brightness brightness, {bool mono = false}) {
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: const TextStyle(fontFamily: arconFontFamily, fontWeight: FontWeight.w600, fontSize: 16),
+        textStyle: TextStyle(fontFamily: arconFontFamily, fontWeight: FontWeight.w600, fontSize: 16),
       ),
     ),
   );

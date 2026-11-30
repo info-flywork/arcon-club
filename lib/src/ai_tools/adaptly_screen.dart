@@ -12,6 +12,7 @@ import '../config.dart';
 import '../ui/mono.dart';
 import '../ui/motion.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 /// Adaptly markası: veri dosyasındaki mağaza ve barkod sütunları (webdeki *.html ile aynı).
 class AdaptlyBrand {
@@ -26,11 +27,11 @@ class AdaptlyBrand {
   /// Veri dosyası Excel de olabilir mi (Sephora, Boyner).
   final bool excel;
 
-  static const all = [
-    AdaptlyBrand('sevil', 'Sevil', 'SV', 'Data Sevil', 'Mgz', 'Barkod'),
-    AdaptlyBrand('beymen', 'Beymen', 'BY', 'Beymen data', 'Mgz', 'Barkod'),
-    AdaptlyBrand('sephora', 'Sephora', 'SP', 'Sephora data', 'Store Code', 'EAN Code', excel: true),
-    AdaptlyBrand('boyner', 'Boyner', 'BN', 'Boyner data', 'Lokasyon ID', 'Urun ANAEAN', excel: true),
+  static List<AdaptlyBrand> get all => [
+    AdaptlyBrand('sevil', tx('Sevil'), 'SV', tx('Data Sevil'), tx('Mgz'), tx('Barkod')),
+    AdaptlyBrand('beymen', tx('Beymen'), 'BY', tx('Beymen data'), tx('Mgz'), tx('Barkod')),
+    AdaptlyBrand('sephora', tx('Sephora'), 'SP', tx('Sephora data'), tx('Store Code'), tx('EAN Code'), excel: true),
+    AdaptlyBrand('boyner', tx('Boyner'), 'BN', tx('Boyner data'), tx('Lokasyon ID'), tx('Urun ANAEAN'), excel: true),
   ];
 }
 
@@ -48,7 +49,7 @@ class AdaptlyHubScreen extends StatelessWidget {
     return ToolPage(
       title: title,
       children: [
-        const ToolIntro(title: 'Marka seç', text: 'Marka CRM verisini ürün ve mağaza referanslarıyla birleştirip barkod raporu oluştur.'),
+        ToolIntro(title: tx('Marka seç'), text: tx('Marka CRM verisini ürün ve mağaza referanslarıyla birleştirip barkod raporu oluştur.')),
         for (final b in AdaptlyBrand.all)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -76,7 +77,7 @@ class AdaptlyHubScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(b.label, style: c.text(16, weight: FontWeight.w800)),
-                              Text(b.excel ? 'CSV ya da Excel' : 'CSV', style: c.text(12.5, color: c.muted)),
+                              Text(b.excel ? tx('CSV ya da Excel') : 'CSV', style: c.text(12.5, color: c.muted)),
                             ],
                           ),
                         ),
@@ -135,7 +136,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
     final f = files.first;
     final ok = key == 'data' && _b.excel ? RegExp(r'\.(csv|xlsx|xls)$', caseSensitive: false) : RegExp(r'\.csv$', caseSensitive: false);
     if (f.path == null || !ok.hasMatch(f.name)) {
-      toolToast(context, key == 'data' && _b.excel ? 'CSV ya da Excel seçin' : 'CSV dosyası seçin');
+      toolToast(context, key == 'data' && _b.excel ? tx('CSV ya da Excel seçin') : tx('CSV dosyası seçin'));
       return;
     }
     setState(() {
@@ -264,13 +265,13 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
       }.toList();
       for (final mgz in missingMgz) {
         storeMap[mgz] = {
-          'CARİ KOD': 'YOK',
-          'CARİ ADI': 'Bilinmeyen Mağaza',
+          'CARİ KOD': tx('YOK'),
+          'CARİ ADI': tx('Bilinmeyen Mağaza'),
           'SEVKİYAT MAĞAZA KODU': mgz,
-          'MAĞAZA KODU': 'YOK',
-          'MAĞAZA ADI': '$mgz Mağazası',
-          'BÖLGE': 'Tanımsız',
-          'ŞEHİR': 'Tanımsız',
+          'MAĞAZA KODU': tx('YOK'),
+          'MAĞAZA ADI': tx('{0} Mağazası', [mgz]),
+          'BÖLGE': tx('Tanımsız'),
+          'ŞEHİR': tx('Tanımsız'),
         };
       }
       final merged = [
@@ -296,14 +297,14 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
         _missingProducts = missingProducts;
         _seconds = secs;
       });
-      _log('merge', '${merged.length} satır birleştirildi', {
+      _log('merge', tx('{0} satır birleştirildi', [merged.length]), {
         'brand': _b.label,
         'row_count': merged.length,
         'missing_stores': missingMgz.length,
         'missing_products': missingProducts.length,
       }, (secs * 1000).round());
     } catch (e) {
-      if (mounted) setState(() => _error = 'Dosyalar okunamadı: ${e.toString().replaceFirst('Exception: ', '')}');
+      if (mounted) setState(() => _error = tx('Dosyalar okunamadı: {0}', [e.toString().replaceFirst('Exception: ', '')]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -315,7 +316,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
       'session_id': 'adaptly-app-${DateTime.now().millisecondsSinceEpoch}',
       'action': action,
       'msg_count': 1,
-      'title': 'Adaptly · ${_b.label}',
+      'title': tx('Adaptly · {0}', [_b.label]),
       'input_preview': '${_b.label} CRM birleştirme',
       'output_preview': output,
       'duration_ms': ?ms,
@@ -327,8 +328,8 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
     final rows = _result;
     if (rows == null || rows.isEmpty) return;
     final book = xl.Excel.createExcel();
-    final sheetName = book.getDefaultSheet() ?? 'Sheet1';
-    book.rename(sheetName, 'Rapor');
+    final sheetName = book.getDefaultSheet() ?? tx('Sheet1');
+    book.rename(sheetName, tx('Rapor'));
     final sheet = book['Rapor'];
     sheet.appendRow([for (final h in _headers) xl.TextCellValue(h)]);
     for (final r in rows) {
@@ -336,7 +337,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
     }
     final bytes = book.encode();
     if (bytes == null) return;
-    _log('export_xlsx', '${rows.length} satır Excel', {'brand': _b.label, 'row_count': rows.length, 'format': 'xlsx'});
+    _log('export_xlsx', tx('{0} satır Excel', [rows.length]), {'brand': _b.label, 'row_count': rows.length, 'format': 'xlsx'});
     if (mounted) await toolShareBytes(context, Uint8List.fromList(bytes), '${_b.label}-Birlesik-Rapor.xlsx');
   }
 
@@ -348,7 +349,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
     for (final r in rows) {
       csv.writeln(_headers.map((h) => q(r[h] ?? '')).join(','));
     }
-    _log('export_csv', '${rows.length} satır CSV', {'brand': _b.label, 'row_count': rows.length, 'format': 'csv'});
+    _log('export_csv', tx('{0} satır CSV', [rows.length]), {'brand': _b.label, 'row_count': rows.length, 'format': 'csv'});
     await toolShareBytes(context, Uint8List.fromList(utf8.encode('﻿$csv')), '${_b.label}-Birlesik-Rapor.csv');
   }
 
@@ -377,7 +378,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
                 keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                 style: c.text(13.5),
                 cursorColor: c.ink,
-                decoration: c.input('ya da CSV bağlantısı (https://…)', Icons.link_rounded).copyWith(fillColor: c.bg),
+                decoration: c.input(tx('ya da CSV bağlantısı (https://…)'), Icons.link_rounded).copyWith(fillColor: c.bg),
               ),
             ],
           ],
@@ -389,26 +390,26 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
     final c = ArconMono.of(context);
     final r = _result;
     return ToolPage(
-      title: 'Adaptly · ${_b.label}',
+      title: tx('Adaptly · {0}', [_b.label]),
       children: [
-        ToolIntro(title: _b.label, text: 'Data, ürün ve mağaza dosyalarını birleştirip barkod raporu oluştur. İşlem telefonunda yapılır.'),
-        _source(c, 1, 'data', '${_b.dataLabel} — ${_b.excel ? 'CSV / Excel' : 'CSV'}', _b.excel ? 'Dosya seç (CSV / Excel)' : 'CSV seç'),
-        _source(c, 2, 'product', 'Ürün referansı — CSV', 'CSV seç'),
-        _source(c, 3, 'store', 'Mağaza referansı — CSV', 'CSV seç'),
-        Opacity(opacity: _has('data') ? 1 : 0.4, child: c.primaryButton('Verileri birleştir', busy: _busy, onPressed: _merge)),
+        ToolIntro(title: _b.label, text: tx('Data, ürün ve mağaza dosyalarını birleştirip barkod raporu oluştur. İşlem telefonunda yapılır.')),
+        _source(c, 1, 'data', '${_b.dataLabel} — ${_b.excel ? 'CSV / Excel' : 'CSV'}', _b.excel ? tx('Dosya seç (CSV / Excel)') : tx('CSV seç')),
+        _source(c, 2, 'product', tx('Ürün referansı — CSV'), tx('CSV seç')),
+        _source(c, 3, 'store', tx('Mağaza referansı — CSV'), tx('CSV seç')),
+        Opacity(opacity: _has('data') ? 1 : 0.4, child: c.primaryButton(tx('Verileri birleştir'), busy: _busy, onPressed: _merge)),
         if (_error != null) ...[const SizedBox(height: 12), c.errorBox(_error!)],
         if (r != null) ...[
           const SizedBox(height: 14),
           ToolResult(
-            title: '${r.length} satır birleştirildi',
+            title: tx('{0} satır birleştirildi', [r.length]),
             text: [
               '${_seconds.toStringAsFixed(2)} sn',
-              if (_missingStores.isNotEmpty) '${_missingStores.length} mağaza eşleşmedi',
-              if (_missingProducts.isNotEmpty) '${_missingProducts.length} ürün barkodu eşleşmedi',
+              if (_missingStores.isNotEmpty) tx('{0} mağaza eşleşmedi', [_missingStores.length]),
+              if (_missingProducts.isNotEmpty) tx('{0} ürün barkodu eşleşmedi', [_missingProducts.length]),
             ].join(' · '),
             actions: [
-              (Icons.grid_on_rounded, 'Excel olarak kaydet', _exportExcel),
-              (Icons.description_outlined, 'CSV olarak kaydet', _exportCsv),
+              (Icons.grid_on_rounded, tx('Excel olarak kaydet'), _exportExcel),
+              (Icons.description_outlined, tx('CSV olarak kaydet'), _exportCsv),
             ],
           ),
           if (_missingStores.isNotEmpty || _missingProducts.isNotEmpty) ...[
@@ -420,13 +421,13 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_missingStores.isNotEmpty) ...[
-                    Text(trUpper('Tanımsız mağazalar'), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                    Text(trUpper(tx('Tanımsız mağazalar')), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                     const SizedBox(height: 4),
                     SelectableText(_missingStores.join(', '), style: c.text(12.5, height: 1.45)),
                     const SizedBox(height: 10),
                   ],
                   if (_missingProducts.isNotEmpty) ...[
-                    Text(trUpper('Tanımsız ürün barkodları'), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                    Text(trUpper(tx('Tanımsız ürün barkodları')), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                     const SizedBox(height: 4),
                     SelectableText(_missingProducts.take(200).join(', '), style: c.text(12.5, height: 1.45)),
                   ],
@@ -436,7 +437,7 @@ class _AdaptlyMergeScreenState extends State<AdaptlyMergeScreen> {
           ],
           if (r.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text('Önizleme · ilk ${r.length < 30 ? r.length : 30} satır', style: c.text(12, weight: FontWeight.w700, color: c.muted)),
+            Text(tx('Önizleme · ilk {0} satır', [r.length < 30 ? r.length : 30]), style: c.text(12, weight: FontWeight.w700, color: c.muted)),
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(12),

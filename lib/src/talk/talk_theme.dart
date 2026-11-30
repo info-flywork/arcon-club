@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../ui/theme.dart';
+import '../i18n/i18n.dart';
 
 /// ARCONNECT renkleri — WhatsApp iOS düzeni; yeşil yerine siyah tonlar (açık/koyu).
 @immutable
@@ -185,7 +186,7 @@ String talkInitials(String? name) {
   return up(first(parts.first) + first(parts.last));
 }
 
-const _trMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+List<String> get _trMonths => [tx('Oca'), tx('Şub'), tx('Mar'), tx('Nis'), 'May', 'Haz', tx('Tem'), tx('Ağu'), tx('Eyl'), tx('Eki'), tx('Kas'), tx('Ara')];
 
 DateTime? talkParseTime(String? s) => s == null || s.isEmpty ? null : DateTime.tryParse(s.replaceFirst(' ', 'T'));
 
@@ -215,8 +216,8 @@ String talkClock(String? iso) {
   return '${_two(d.hour)}:${_two(d.minute)}';
 }
 
-const _trDays = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-const _trMonthsLong = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+List<String> get _trDays => [tx('Pazartesi'), tx('Salı'), tx('Çarşamba'), tx('Perşembe'), tx('Cuma'), tx('Cumartesi'), tx('Pazar')];
+List<String> get _trMonthsLong => [tx('Ocak'), tx('Şubat'), tx('Mart'), tx('Nisan'), tx('Mayıs'), tx('Haziran'), tx('Temmuz'), tx('Ağustos'), tx('Eylül'), tx('Ekim'), tx('Kasım'), tx('Aralık')];
 
 /// Gün ayracı: "Bugün", "Dün", son bir haftada gün adı, daha eskide "2 Kasım 2026"
 String talkDayLabel(DateTime d, [Object? context]) { // ARCONNECT ile uyumlu imza (dil parametresi; Club Türkçe)
@@ -224,8 +225,8 @@ String talkDayLabel(DateTime d, [Object? context]) { // ARCONNECT ile uyumlu imz
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(d.year, d.month, d.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return 'Bugün';
-  if (diff == 1) return 'Dün';
+  if (diff == 0) return tx('Bugün');
+  if (diff == 1) return tx('Dün');
   if (diff > 1 && diff < 7) return _trDays[d.weekday - 1];
   return '${d.day} ${_trMonthsLong[d.month - 1]}${d.year == now.year ? '' : ' ${d.year}'}';
 }
@@ -237,7 +238,7 @@ String talkListTime(String? iso) {
   final now = DateTime.now();
   if (d.year == now.year && d.month == now.month && d.day == now.day) return '${_two(d.hour)}:${_two(d.minute)}';
   final y = now.subtract(const Duration(days: 1));
-  if (d.year == y.year && d.month == y.month && d.day == y.day) return 'Dün';
+  if (d.year == y.year && d.month == y.month && d.day == y.day) return tx('Dün');
   return '${d.day} ${_trMonths[d.month - 1]}';
 }
 
@@ -254,7 +255,7 @@ double talkSafeTop(BuildContext context) {
 /// JS `firstName`
 String talkFirstName(String? name) {
   final s = (name ?? '').trim();
-  return s.isEmpty ? 'Biri' : s.split(RegExp(r'\s+')).first;
+  return s.isEmpty ? tx('Biri') : s.split(RegExp(r'\s+')).first;
 }
 
 String talkFmtSize(int b) {

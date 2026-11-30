@@ -5,13 +5,16 @@ import 'package:http/http.dart' as http;
 import '../api/api_cache.dart';
 import '../api/api_client.dart';
 import 'todo_models.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON To-Do web API'si (`arcon_todo_api?action=…`): web ile aynı uç nokta ve veritabanı,
 /// mobilde kimlik çerez yerine Bearer token.
 class TodoApi {
   TodoApi({required this.arcon, required String baseUrl, http.Client? client})
     : base = Uri.parse(baseUrl.endsWith('/') ? baseUrl : '$baseUrl/'),
-      _http = client ?? http.Client();
+      _http = client ?? http.Client() {
+    todoAvatarBase = base;
+  }
 
   final ArconApi arcon;
   final Uri base;
@@ -33,7 +36,7 @@ class TodoApi {
     } on FormatException {
       throw ArconApiException(
         'bad_response',
-        'Sunucudan beklenmeyen yanıt.',
+        tx('Sunucudan beklenmeyen yanıt.'),
         status: res.statusCode,
       );
     }
@@ -64,9 +67,9 @@ class TodoApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException(
+      throw ArconApiException(
         'network',
-        'Bağlantı yok. Lütfen tekrar deneyin.',
+        tx('Bağlantı yok. Lütfen tekrar deneyin.'),
       );
     }
   }
@@ -88,9 +91,9 @@ class TodoApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException(
+      throw ArconApiException(
         'network',
-        'Bağlantı yok. Lütfen tekrar deneyin.',
+        tx('Bağlantı yok. Lütfen tekrar deneyin.'),
       );
     }
   }
@@ -130,6 +133,8 @@ class TodoApi {
     return TodoBootstrap(
       meId: (me['id'] as num).toInt(),
       meName: '${me['username'] ?? ''}',
+      meDepartment: '${me['department'] ?? ''}',
+      isAdmin: me['is_admin'] == true,
       statuses: [for (final e in st.entries) MapEntry(e.key, '${e.value}')],
       departments: depts,
       tasks: _tasks(j['tasks']),
@@ -179,4 +184,7 @@ class TodoApi {
       _post('comment_add', {'task_id': taskId, 'body': body});
 
   Future<void> deleteComment(int id) => _post('comment_delete', {'id': id});
+
+  /// Kendi yorumunu düzenle (web "Düzenle").
+  Future<void> updateComment(int id, String body) => _post('comment_update', {'id': id, 'body': body});
 }

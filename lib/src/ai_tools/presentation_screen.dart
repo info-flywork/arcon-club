@@ -16,6 +16,7 @@ import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
 import 'deck_editor.dart';
+import '../i18n/i18n.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -204,7 +205,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
     final chat = _chatId;
     setState(() {
       _watching = id;
-      _phase = 'Sunum hazırlanıyor…';
+      _phase = tx('Sunum hazırlanıyor…');
     });
     unawaited(_api.webCall('${_base}api.php', query: {'action': 'process', 'job': job}, fields: const {}).catchError((_) => <String, dynamic>{}));
     final started = DateTime.now();
@@ -239,12 +240,12 @@ class _PresentationScreenState extends State<PresentationScreen> {
   }
 
   static String _phaseLabel(String p) => switch (p) {
-        'queued' || 'pending' => 'Sırada bekliyor…',
-        'planning' || 'outline' => 'İçerik planlanıyor…',
-        'writing' || 'html' || 'generating' || 'running' => 'Sayfalar tasarlanıyor…',
-        'images' || 'media' => 'Görseller hazırlanıyor…',
-        'saving' || 'publish' => 'Sunum kaydediliyor…',
-        _ => 'Sunum hazırlanıyor…',
+        'queued' || 'pending' => tx('Sırada bekliyor…'),
+        'planning' || 'outline' => tx('İçerik planlanıyor…'),
+        'writing' || 'html' || 'generating' || 'running' => tx('Sayfalar tasarlanıyor…'),
+        'images' || 'media' => tx('Görseller hazırlanıyor…'),
+        'saving' || 'publish' => tx('Sunum kaydediliyor…'),
+        _ => tx('Sunum hazırlanıyor…'),
       };
 
   String _abs(String u) => u.startsWith('http') ? u : _api.webUrl('$_base${u.replaceFirst(RegExp(r'^\./'), '')}').toString();
@@ -264,14 +265,14 @@ class _PresentationScreenState extends State<PresentationScreen> {
 
   Future<void> _editDeck(Map<String, dynamic> t, Map<String, dynamic> deck) async {
     if (_sending || _watching != null) {
-      _toast('Sunum hazırlanırken düzenleme yapılamaz');
+      _toast(tx('Sunum hazırlanırken düzenleme yapılamaz'));
       return;
     }
     final turn = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
       builder: (_) => DeckEditorScreen(session: widget.session, base: _base, turnId: (t['id'] as num).toInt(), title: _s(deck['title'])),
     ));
     _appendTurn(turn);
-    if (turn != null && mounted) _toast('Yeni sürüm kaydedildi');
+    if (turn != null && mounted) _toast(tx('Yeni sürüm kaydedildi'));
   }
 
   Future<void> _restore(Map<String, dynamic> t, int no) async {
@@ -279,11 +280,11 @@ class _PresentationScreenState extends State<PresentationScreen> {
     final ok = await showCupertinoDialog<bool>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: Text('$no. sürüme dönülsün mü?'),
-        content: const Text('Bu sürüm sohbetin sonuna güncel sürüm olarak eklenir. Diğer sürümler silinmez.'),
+        title: Text(tx('{0}. sürüme dönülsün mü?', [no])),
+        content: Text(tx('Bu sürüm sohbetin sonuna güncel sürüm olarak eklenir. Diğer sürümler silinmez.')),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-          CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Bu sürüme dön')),
+          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
+          CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.of(ctx).pop(true), child: Text(tx('Bu sürüme dön'))),
         ],
       ),
     );
@@ -313,14 +314,14 @@ class _PresentationScreenState extends State<PresentationScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
               child: Row(
                 children: [
-                  Expanded(child: Text('Sunumlarım', style: c.text(18, weight: FontWeight.w800))),
+                  Expanded(child: Text(tx('Sunumlarım'), style: c.text(18, weight: FontWeight.w800))),
                   TextButton.icon(
                     onPressed: () {
                       Navigator.of(ctx).pop();
                       _newChat();
                     },
                     icon: Icon(Icons.add_rounded, color: c.ink),
-                    label: Text('Yeni', style: c.text(14, weight: FontWeight.w700)),
+                    label: Text(tx('Yeni'), style: c.text(14, weight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -328,7 +329,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
             if (_chats.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-                child: Text('Henüz sunum yok.', textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
+                child: Text(tx('Henüz sunum yok.'), textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
               )
             else
               Flexible(
@@ -361,7 +362,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
               : CachedNetworkImage(memCacheWidth: 160, imageUrl: _abs(thumb), fit: BoxFit.cover, errorWidget: (_, _, _) => Container(color: c.field)),
         ),
       ),
-      title: Text(_s(it['title']).isEmpty ? 'Sunum' : _s(it['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
+      title: Text(_s(it['title']).isEmpty ? tx('Sunum') : _s(it['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
       onTap: () {
         before?.call();
         _openChat(_s(it['id']));
@@ -387,11 +388,11 @@ class _PresentationScreenState extends State<PresentationScreen> {
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
                     Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w800))),
                     IconButton(
-                      tooltip: 'Yeni sunum',
+                      tooltip: tx('Yeni sunum'),
                       onPressed: _chatId == null || busy ? null : _newChat,
                       icon: Icon(Icons.edit_square, size: 21, color: _chatId == null || busy ? c.faint : c.ink),
                     ),
-                    IconButton(tooltip: 'Sunumlarım', onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
+                    IconButton(tooltip: tx('Sunumlarım'), onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
                   ],
                 ),
               ),
@@ -432,15 +433,15 @@ class _PresentationScreenState extends State<PresentationScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Sunum oluştur', textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
+          Text(tx('Sunum oluştur'), textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
           const SizedBox(height: 8),
           Text(
-            'Konuyu yaz ya da belge/görsel ekle; sayfa sayfa tasarlanmış bir sunum hazırlayayım. Sonra “3. sayfayı kısalt” gibi yazarak değiştirebilirsin.',
+            tx('Konuyu yaz ya da belge/görsel ekle; sayfa sayfa tasarlanmış bir sunum hazırlayayım. Sonra “3. sayfayı kısalt” gibi yazarak değiştirebilirsin.'),
             textAlign: TextAlign.center,
             style: c.text(14.5, color: c.muted, height: 1.5),
           ),
           const SizedBox(height: 20),
-          for (final s in const ['2026 pazarlama planı için 8 sayfalık sunum', 'Yeni çalışanlar için şirket tanıtım sunumu', 'Ekteki rapordan yönetim kurulu özeti'])
+          for (final s in [tx('2026 pazarlama planı için 8 sayfalık sunum'), tx('Yeni çalışanlar için şirket tanıtım sunumu'), tx('Ekteki rapordan yönetim kurulu özeti')])
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: PressScale(
@@ -468,7 +469,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
             const SkeletonList(count: 2, leading: false),
           ] else if (_chats.isNotEmpty) ...[
             const SizedBox(height: 20),
-            Text(trUpper('Son sunumlar'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Son sunumlar')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(height: 4),
             for (final it in _chats.take(4)) _chatTile(c, it),
           ],
@@ -536,9 +537,9 @@ class _PresentationScreenState extends State<PresentationScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: switch (status) {
-                'sending' => _waiting(c, 'İsteğin anlaşılıyor…'),
-                'pending' => _waiting(c, _watching == t['id'] ? _phase : 'Sunum hazırlanıyor…'),
-                'error' => Text(_s(t['error']).isEmpty ? 'Sunum hazırlanamadı.' : _s(t['error']), style: c.text(14, color: c.danger, height: 1.45)),
+                'sending' => _waiting(c, tx('İsteğin anlaşılıyor…')),
+                'pending' => _waiting(c, _watching == t['id'] ? _phase : tx('Sunum hazırlanıyor…')),
+                'error' => Text(_s(t['error']).isEmpty ? tx('Sunum hazırlanamadı.') : _s(t['error']), style: c.text(14, color: c.danger, height: 1.45)),
                 _ when deck != null => _deckCard(c, deck, t),
                 _ => Text(_s(t['reply']).isEmpty ? (_s(t['error']).isEmpty ? '—' : _s(t['error'])) : _s(t['reply']), style: c.text(15, height: 1.5)),
               },
@@ -555,7 +556,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
           children: [
             SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)),
             const SizedBox(width: 10),
-            Expanded(child: Text('$label Birkaç dakika sürebilir.', style: c.text(13.5, color: c.muted))),
+            Expanded(child: Text(tx('{0} Birkaç dakika sürebilir.', [label]), style: c.text(13.5, color: c.muted))),
           ],
         ),
       );
@@ -595,12 +596,12 @@ class _PresentationScreenState extends State<PresentationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_s(deck['title']).isEmpty ? 'Sunum' : _s(deck['title']), maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(15, weight: FontWeight.w800)),
+                          Text(_s(deck['title']).isEmpty ? tx('Sunum') : _s(deck['title']), maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(15, weight: FontWeight.w800)),
                           Text(
                             [
-                              if (versions.length > 1) 'Sürüm $no${isLast ? ' · güncel' : ''}',
-                              if (t['kind'] == 'revise') 'Güncellendi',
-                              if (t['kind'] == 'edit') 'Düzenlendi',
+                              if (versions.length > 1) tx('Sürüm {0}{1}', [no, isLast ? tx(' · güncel') : '']),
+                              if (t['kind'] == 'revise') tx('Güncellendi'),
+                              if (t['kind'] == 'edit') tx('Düzenlendi'),
                               if (pages != null) '$pages sayfa',
                             ].join(' · '),
                             style: c.text(12, color: c.muted),
@@ -610,13 +611,13 @@ class _PresentationScreenState extends State<PresentationScreen> {
                     ),
                     if (!isLast && no > 0)
                       IconButton(
-                        tooltip: 'Bu sürüme dön',
+                        tooltip: tx('Bu sürüme dön'),
                         onPressed: () => _restore(t, no),
                         icon: Icon(Icons.history_rounded, color: c.ink),
                       ),
                     if (no > 0)
                       IconButton(
-                        tooltip: 'Düzenle',
+                        tooltip: tx('Düzenle'),
                         onPressed: () => _editDeck(t, deck),
                         icon: Icon(Icons.edit_outlined, color: c.ink),
                       ),
@@ -669,15 +670,15 @@ class _PresentationScreenState extends State<PresentationScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                opt(_pages == 0 ? 'Sayfa: otomatik' : '$_pages sayfa', _pages > 0, () async {
-                  final v = await _choose<int>('Sayfa sayısı', [(0, 'Otomatik'), for (final n in const [4, 6, 8, 10, 12, 16]) (n, '$n sayfa')], _pages);
+                opt(_pages == 0 ? tx('Sayfa: otomatik') : '$_pages sayfa', _pages > 0, () async {
+                  final v = await _choose<int>(tx('Sayfa sayısı'), [(0, tx('Otomatik')), for (final n in const [4, 6, 8, 10, 12, 16]) (n, '$n sayfa')], _pages);
                   if (v != null) setState(() => _pages = v);
                 }, icon: Icons.layers_outlined),
-                opt(_lang.isEmpty ? 'Dil: otomatik' : _lang.toUpperCase(), _lang.isNotEmpty, () async {
-                  final v = await _choose<String>('Dil', const [('', 'Otomatik'), ('tr', 'Türkçe'), ('en', 'İngilizce'), ('de', 'Almanca'), ('fr', 'Fransızca')], _lang);
+                opt(_lang.isEmpty ? tx('Dil: otomatik') : _lang.toUpperCase(), _lang.isNotEmpty, () async {
+                  final v = await _choose<String>(tx('Dil'), [('', tx('Otomatik')), ('tr', tx('Türkçe')), ('en', tx('İngilizce')), ('de', tx('Almanca')), ('fr', tx('Fransızca'))], _lang);
                   if (v != null) setState(() => _lang = v);
                 }, icon: Icons.translate_rounded),
-                opt('ARCON şablonu', _arcon, () => setState(() => _arcon = !_arcon), icon: Icons.palette_outlined),
+                opt(tx('ARCON şablonu'), _arcon, () => setState(() => _arcon = !_arcon), icon: Icons.palette_outlined),
               ],
             ),
           ),
@@ -715,7 +716,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(tooltip: 'Belge / görsel ekle', onPressed: busy ? null : _pick, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
+              IconButton(tooltip: tx('Belge / görsel ekle'), onPressed: busy ? null : _pick, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -725,7 +726,7 @@ class _PresentationScreenState extends State<PresentationScreen> {
                   keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                   style: c.text(15, height: 1.35),
                   cursorColor: c.ink,
-                  decoration: c.input(_turns.isEmpty ? 'Ne hakkında sunum istiyorsun?' : 'Değişiklik iste ya da yeni sunum yaz…', null).copyWith(
+                  decoration: c.input(_turns.isEmpty ? tx('Ne hakkında sunum istiyorsun?') : tx('Değişiklik iste ya da yeni sunum yaz…'), null).copyWith(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         isDense: true,
                       ),
@@ -823,11 +824,11 @@ class _DeckViewerState extends State<_DeckViewer> {
                         children: [
                           IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.close_rounded, color: Colors.white)),
                           Expanded(
-                            child: Text(widget.title.isEmpty ? 'Sunum' : widget.title,
+                            child: Text(widget.title.isEmpty ? tx('Sunum') : widget.title,
                                 maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
                           ),
                           IconButton(
-                            tooltip: 'Tarayıcıda aç (PDF olarak kaydet)',
+                            tooltip: tx('Tarayıcıda aç (PDF olarak kaydet)'),
                             onPressed: () => launchUrl(Uri.parse(widget.url), mode: LaunchMode.externalApplication),
                             icon: const Icon(Icons.ios_share_rounded, color: Colors.white),
                           ),
@@ -836,9 +837,9 @@ class _DeckViewerState extends State<_DeckViewer> {
                     ),
                   Expanded(child: WebViewWidget(controller: _web)),
                   if (!landscape)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(10),
-                      child: Text('Tam ekran için telefonu yan çevir', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      child: Text(tx('Tam ekran için telefonu yan çevir'), style: TextStyle(color: Colors.white54, fontSize: 12)),
                     ),
                 ],
               ),

@@ -7,6 +7,7 @@ import '../auth/session_controller.dart';
 import '../talk/talk_api.dart';
 import '../talk/talk_models.dart';
 import 'push_service.dart';
+import '../i18n/i18n.dart';
 
 /// ARCONNECT mesaj bildirimleri — Firebase olmadan, cihazın kendi (yerel) bildirimleriyle.
 ///
@@ -95,18 +96,18 @@ class LocalNotifier with WidgetsBindingObserver {
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
     // Sunucudan gelen push da bu kanalı kullanır (arcon_push_lib.php: channel_id)
-    await android?.createNotificationChannel(const AndroidNotificationChannel(
+    await android?.createNotificationChannel(AndroidNotificationChannel(
       'arconnect_messages_v2',
-      'Mesajlar',
-      description: 'ARCONNECT mesaj bildirimleri',
+      tx('Mesajlar'),
+      description: tx('ARCONNECT mesaj bildirimleri'),
       importance: Importance.high,
       playSound: true,
       enableVibration: true,
     ));
-    await android?.createNotificationChannel(const AndroidNotificationChannel(
+    await android?.createNotificationChannel(AndroidNotificationChannel(
       'arconnect_calls',
-      'Aramalar',
-      description: 'Gelen sesli ve görüntülü aramalar',
+      tx('Aramalar'),
+      description: tx('Gelen sesli ve görüntülü aramalar'),
       importance: Importance.max,
       playSound: true,
       enableVibration: true,
@@ -162,17 +163,17 @@ class LocalNotifier with WidgetsBindingObserver {
   Future<void> _show(TalkChannel ch, int added) async {
     final title = ch.isDm ? (ch.peer?.displayName ?? ch.name) : ch.name;
     final text = ch.lastBody.trim();
-    final body = text.isNotEmpty ? text : (added > 1 ? '$added yeni mesaj' : 'Yeni mesaj');
+    final body = text.isNotEmpty ? text : (added > 1 ? tx('{0} yeni mesaj', [added]) : tx('Yeni mesaj'));
     await _plugin.show(
       id: ch.id,
-      title: title.isEmpty ? 'ARCONNECT' : title,
+      title: title.isEmpty ? tx('ARCONNECT') : title,
       body: body,
       payload: '${ch.id}',
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'arconnect_messages_v2',
-          'Mesajlar',
-          channelDescription: 'ARCONNECT mesaj bildirimleri',
+          tx('Mesajlar'),
+          channelDescription: tx('ARCONNECT mesaj bildirimleri'),
           importance: Importance.high,
           priority: Priority.high,
           playSound: true,

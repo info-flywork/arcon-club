@@ -6,6 +6,7 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'panel_common.dart';
+import '../i18n/i18n.dart';
 
 List<Map<String, dynamic>> _maps(Object? v) => [for (final e in ((v as List?) ?? const []).whereType<Map>()) e.cast<String, dynamic>()];
 
@@ -29,8 +30,8 @@ class SecurityScreen extends StatefulWidget {
 }
 
 class _SecurityScreenState extends State<SecurityScreen> {
-  static const _ranges = [(24, 'Son 24 saat'), (168, 'Son 7 gün'), (720, 'Son 30 gün')];
-  static const _sources = [('all', 'Tümü'), ('cloudflare', 'Cloudflare'), ('app', 'Uygulama'), ('watcher', 'Gözcü')];
+  static List<(int, String)> get _ranges => [(24, tx('Son 24 saat')), (168, tx('Son 7 gün')), (720, tx('Son 30 gün'))];
+  static List<(String, String)> get _sources => [('all', tx('Tümü')), ('cloudflare', tx('Cloudflare')), ('app', tx('Uygulama')), ('watcher', tx('Gözcü'))];
 
   Map<String, dynamic>? _d;
   String? _error;
@@ -73,7 +74,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
     try {
       final r = await widget.session.api.webCall('api/v1/security', jsonBody: {'action': 'sync'}, timeout: const Duration(minutes: 2));
       HapticFeedback.mediumImpact();
-      if (mounted) pToast(context, ps(r['message']).isEmpty ? 'Kontrol tamamlandı' : ps(r['message']));
+      if (mounted) pToast(context, ps(r['message']).isEmpty ? tx('Kontrol tamamlandı') : ps(r['message']));
       await _load();
     } on ArconApiException catch (e) {
       if (mounted) pToast(context, e.message);
@@ -86,15 +87,15 @@ class _SecurityScreenState extends State<SecurityScreen> {
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
     return PanelPage(
-      title: 'Güvenlik',
+      title: tx('Güvenlik'),
       actions: [
         IconButton(
-          tooltip: 'Şimdi kontrol et',
+          tooltip: tx('Şimdi kontrol et'),
           onPressed: _syncing ? null : _sync,
           icon: _syncing ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)) : Icon(Icons.refresh_rounded, color: c.ink),
         ),
       ],
-      tabs: const ['Özet', 'Olaylar'],
+      tabs: [tx('Özet'), tx('Olaylar')],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
       body: _d == null
@@ -145,7 +146,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: c.text(14, weight: FontWeight.w700)),
             const SizedBox(height: 6),
-            if (rows.isEmpty) Text('Veri yok.', style: c.text(13, color: c.muted)),
+            if (rows.isEmpty) Text(tx('Veri yok.'), style: c.text(13, color: c.muted)),
             for (final r in rows.take(8))
               InkWell(
                 onTap: ip
@@ -176,20 +177,20 @@ class _SecurityScreenState extends State<SecurityScreen> {
           _pill(
             c,
             st['cf_on'] == true
-                ? (st['cf_last_ok'] != null ? 'Cloudflare: bağlı · son veri ${pDate(ps(st['cf_last_ok']))}' : 'Cloudflare: bağlı, henüz veri çekilmedi')
-                : 'Cloudflare: bağlı değil',
+                ? (st['cf_last_ok'] != null ? tx('Cloudflare: bağlı · son veri {0}', [pDate(ps(st['cf_last_ok']))]) : tx('Cloudflare: bağlı, henüz veri çekilmedi'))
+                : tx('Cloudflare: bağlı değil'),
             st['cf_on'] == true ? (st['cf_error'] != null ? 'bad' : 'ok') : 'warn',
           ),
-          _pill(c, st['mail_on'] == true ? 'E-posta uyarısı: açık' : 'E-posta uyarısı: alıcı tanımlı değil', st['mail_on'] == true ? 'ok' : 'warn'),
-          _pill(c, lastRun == null ? 'Otomatik kontrol: hiç çalışmadı' : 'Otomatik kontrol: son ${pDate(ps(st['last_run']))}',
+          _pill(c, st['mail_on'] == true ? tx('E-posta uyarısı: açık') : tx('E-posta uyarısı: alıcı tanımlı değil'), st['mail_on'] == true ? 'ok' : 'warn'),
+          _pill(c, lastRun == null ? tx('Otomatik kontrol: hiç çalışmadı') : tx('Otomatik kontrol: son {0}', [pDate(ps(st['last_run']))]),
               lastRun != null && DateTime.now().difference(lastRun).inMinutes < 30 ? 'ok' : 'warn'),
           _pill(
             c,
             w == null
-                ? 'Gözcü: henüz çalışmadı'
+                ? tx('Gözcü: henüz çalışmadı')
                 : (w['stale'] == true
-                    ? 'Gözcü: çalışmıyor · son ${pDate(ps(w['received']))}'
-                    : 'Gözcü: ${pi(w['open_count']) > 0 ? '${w['open_count']} açık sorun' : 'sorun yok'} · son ${pDate(ps(w['received']))}'),
+                    ? tx('Gözcü: çalışmıyor · son {0}', [pDate(ps(w['received']))])
+                    : tx('Gözcü: {0} · son {1}', [pi(w['open_count']) > 0 ? tx('{0} açık sorun', [w['open_count']]) : tx('sorun yok'), pDate(ps(w['received']))])),
             w == null ? 'warn' : (w['stale'] == true || pi(w['open_count']) > 0 ? 'bad' : 'ok'),
           ),
           if (st['cf_error'] != null) _pill(c, ps(st['cf_error']), 'bad'),
@@ -198,16 +199,16 @@ class _SecurityScreenState extends State<SecurityScreen> {
         _ranges_(c),
         const SizedBox(height: 10),
         Row(children: [
-          kpi('Durdurulan saldırı', k['cf_blocked'], 'Cloudflare engelledi / doğruladı'),
-          kpi('Başarısız giriş', k['login_failed'], 'ARCON giriş sayfası'),
+          kpi(tx('Durdurulan saldırı'), k['cf_blocked'], tx('Cloudflare engelledi / doğruladı')),
+          kpi(tx('Başarısız giriş'), k['login_failed'], tx('ARCON giriş sayfası')),
         ]),
         Row(children: [
-          kpi('Farklı IP', k['unique_ips'], 'olaylarda görülen'),
-          kpi('Uyarı', k['alerts'], pi(k['alerts']) > 0 ? 'incelemeniz gereken' : 'her şey sakin', alert: pi(k['alerts']) > 0),
+          kpi(tx('Farklı IP'), k['unique_ips'], tx('olaylarda görülen')),
+          kpi(tx('Uyarı'), k['alerts'], pi(k['alerts']) > 0 ? tx('incelemeniz gereken') : tx('her şey sakin'), alert: pi(k['alerts']) > 0),
         ]),
-        panelSection(c, 'Zaman içinde olaylar'),
+        panelSection(c, tx('Zaman içinde olaylar')),
         if (series.isEmpty)
-          Text('Bu aralıkta olay yok.', style: c.text(13, color: c.muted))
+          Text(tx('Bu aralıkta olay yok.'), style: c.text(13, color: c.muted))
         else ...[
           SizedBox(
             height: 120,
@@ -227,28 +228,28 @@ class _SecurityScreenState extends State<SecurityScreen> {
           const SizedBox(height: 8),
           Row(children: [
             Container(width: 10, height: 10, color: c.ink),
-            Text('  Cloudflare   ', style: c.text(11.5, color: c.muted)),
+            Text(tx('  Cloudflare   '), style: c.text(11.5, color: c.muted)),
             Container(width: 10, height: 10, color: const Color(0xFFF59E0B)),
-            Text('  Başarısız giriş', style: c.text(11.5, color: c.muted)),
+            Text(tx('  Başarısız giriş'), style: c.text(11.5, color: c.muted)),
           ]),
         ],
-        panelSection(c, 'Gözcü'),
+        panelSection(c, tx('Gözcü')),
         if (w == null)
-          Text('Gözcü henüz çalışmadı. Sağ üstten "Şimdi kontrol et"e bas ya da otomatik kontrolü bekle.', style: c.text(13, color: c.muted))
+          Text(tx('Gözcü henüz çalışmadı. Sağ üstten "Şimdi kontrol et"e bas ya da otomatik kontrolü bekle.'), style: c.text(13, color: c.muted))
         else ...[
           for (final g in _maps(w['groups']))
             panelCard(
               c,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  panelTag(c, pi(g['bad']) > 0 ? '${g['bad']} sorun' : 'Temiz', strong: pi(g['bad']) > 0),
+                  panelTag(c, pi(g['bad']) > 0 ? '${g['bad']} sorun' : tx('Temiz'), strong: pi(g['bad']) > 0),
                   const SizedBox(width: 8),
                   Text(ps(g['label']), style: c.text(14, weight: FontWeight.w700)),
                 ]),
                 const SizedBox(height: 6),
                 if (g['key'] == 'exposed')
                   Text(
-                    '${g['count']} dosya denendi (klasör taraması dahil)${pi(g['bad']) > 0 ? ': ${_maps(g['items']).map((i) => i['target']).join(', ')}' : ', hiçbiri indirilemiyor'}',
+                    tx('{0} dosya denendi (klasör taraması dahil){1}', [g['count'], pi(g['bad']) > 0 ? ': ${_maps(g['items']).map((i) => i['target']).join(', ')}' : tx(', hiçbiri indirilemiyor')]),
                     style: c.text(12.5, color: c.muted),
                   )
                 else
@@ -267,35 +268,35 @@ class _SecurityScreenState extends State<SecurityScreen> {
               c,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  panelTag(c, 'Açık', strong: true),
+                  panelTag(c, tx('Açık'), strong: true),
                   const SizedBox(width: 8),
                   Expanded(child: Text(ps(o['title']), style: c.text(13.5, weight: FontWeight.w700))),
                 ]),
-                if (o['since'] != null) Text('${pDate(ps(o['since']))} tarihinden beri', style: c.text(11.5, color: c.muted)),
+                if (o['since'] != null) Text(tx('{0} tarihinden beri', [pDate(ps(o['since']))]), style: c.text(11.5, color: c.muted)),
                 const SizedBox(height: 4),
                 Text(ps(o['detail']), style: c.text(12.5, color: c.muted)),
               ]),
             ),
         ],
-        panelSection(c, 'Son uyarılar'),
-        if (alerts.isEmpty) Text('Bu aralıkta uyarı yok.', style: c.text(13, color: c.muted)),
+        panelSection(c, tx('Son uyarılar')),
+        if (alerts.isEmpty) Text(tx('Bu aralıkta uyarı yok.'), style: c.text(13, color: c.muted)),
         for (final a in alerts)
           panelCard(
             c,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                if (a['source'] == 'watcher') ...[panelTag(c, a['resolved'] == true ? 'Düzeldi' : 'Gözcü', strong: a['resolved'] != true), const SizedBox(width: 8)],
+                if (a['source'] == 'watcher') ...[panelTag(c, a['resolved'] == true ? tx('Düzeldi') : tx('Gözcü'), strong: a['resolved'] != true), const SizedBox(width: 8)],
                 Expanded(child: Text(ps(a['rule']), style: c.text(13.5, weight: FontWeight.w700))),
                 Text(pDate(ps(a['at'])), style: c.text(11, color: c.muted)),
               ]),
               if (ps(a['body']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(ps(a['body']), style: c.text(12.5, color: c.muted))),
             ]),
           ),
-        panelSection(c, 'En çoklar'),
-        rank("En çok görülen IP'ler", _maps(d['top_ips']), ip: true),
-        rank('Ülkeler', _maps(d['top_countries'])),
-        rank('Olay türleri', _maps(d['top_types'])),
-        rank('Hedeflenen sayfalar', _maps(d['top_paths'])),
+        panelSection(c, tx('En çoklar')),
+        rank(tx("En çok görülen IP'ler"), _maps(d['top_ips']), ip: true),
+        rank(tx('Ülkeler'), _maps(d['top_countries'])),
+        rank(tx('Olay türleri'), _maps(d['top_types'])),
+        rank(tx('Hedeflenen sayfalar'), _maps(d['top_paths'])),
       ],
     );
   }
@@ -313,7 +314,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
           const SizedBox(height: 8),
           Row(children: [
             InputChip(
-              label: Text('IP: $_ip', style: c.text(12.5, weight: FontWeight.w700)),
+              label: Text(tx('IP: {0}', [_ip]), style: c.text(12.5, weight: FontWeight.w700)),
               onDeleted: () => _set(() => _ip = ''),
               backgroundColor: c.field,
               side: BorderSide(color: c.line),
@@ -327,8 +328,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
             child: Center(
               child: Text(
                 _d!['status'] is Map && (_d!['status'] as Map)['cf_on'] != true
-                    ? 'Bu aralıkta olay yok. Cloudflare bağlandığında engellenen saldırılar burada görünecek.'
-                    : 'Bu aralıkta olay yok.',
+                    ? tx('Bu aralıkta olay yok. Cloudflare bağlandığında engellenen saldırılar burada görünecek.')
+                    : tx('Bu aralıkta olay yok.'),
                 textAlign: TextAlign.center,
                 style: c.text(14, color: c.muted),
               ),
@@ -348,7 +349,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
               ]),
               const SizedBox(height: 6),
               Text(ps(e['type']), style: c.text(14, weight: FontWeight.w600)),
-              if (ps(e['username']).isNotEmpty) Text('kullanıcı: ${e['username']}', style: c.text(12, color: c.muted)),
+              if (ps(e['username']).isNotEmpty) Text(tx('kullanıcı: {0}', [e['username']]), style: c.text(12, color: c.muted)),
               const SizedBox(height: 4),
               Text.rich(TextSpan(children: [
                 TextSpan(text: ps(e['ip']), style: c.text(12.5).copyWith(fontFamily: 'Menlo')),
@@ -356,7 +357,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
               ])),
               if (ps(e['request']).isNotEmpty)
                 Text(ps(e['request']), maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.muted).copyWith(fontFamily: 'Menlo')),
-              if (ps(e['ray']).isNotEmpty) Text('Ray: ${e['ray']}', style: c.text(11, color: c.faint)),
+              if (ps(e['ray']).isNotEmpty) Text(tx('Ray: {0}', [e['ray']]), style: c.text(11, color: c.faint)),
             ]),
           ),
       ],

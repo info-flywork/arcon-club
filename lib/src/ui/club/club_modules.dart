@@ -7,6 +7,7 @@ import '../home_screen.dart' show WebModuleIcon;
 import '../mono.dart';
 import 'club_common.dart';
 import '../motion.dart';
+import '../../i18n/i18n.dart';
 
 /// Tüm modüller: ARCON ürünleri ve kullanıcının AI modülleri, aramalı liste.
 /// Liste sunucudan gelir (`/api/v1/modules`), webde açılan modül burada da görünür.
@@ -55,10 +56,10 @@ class _ClubModulesState extends State<ClubModules> {
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, pad.top + 14, 20, 28 + pad.bottom),
         children: [
-          Text('Modüller', style: c.text(30, weight: FontWeight.w800, height: 1.15, spacing: -1)),
+          Text(tx('Modüller'), style: c.text(30, weight: FontWeight.w800, height: 1.15, spacing: -1)),
           const SizedBox(height: 4),
           Text(
-            '${mods.where((m) => m.group != 'account' && m.key != 'dashboard').length} modül erişimine açık',
+            tx('{0} modül erişimine açık', [mods.where((m) => m.group != 'account' && m.key != 'dashboard').length]),
             style: c.text(13, color: c.muted),
           ),
           const SizedBox(height: 18),
@@ -70,7 +71,7 @@ class _ClubModulesState extends State<ClubModules> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             textInputAction: TextInputAction.search,
             decoration: c.input(
-              'Modül ara',
+              tx('Modül ara'),
               Icons.search_rounded,
               suffix: AnimatedSwitcher(
                 duration: Motion.of(context, Motion.fast),
@@ -93,13 +94,13 @@ class _ClubModulesState extends State<ClubModules> {
           ),
           if (ai.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const ClubSectionTitle('AI Modüllerim'),
+            ClubSectionTitle(tx('AI Modüllerim')),
             const SizedBox(height: 12),
             _group(c, [for (final m in ai) _row(c, m, SizedBox(width: 46, height: 46, child: WebModuleIcon(module: m)))]),
           ],
           if (products.isNotEmpty) ...[
             const SizedBox(height: 24),
-            const ClubSectionTitle('ARCON ürünleri'),
+            ClubSectionTitle(tx('ARCON ürünleri')),
             const SizedBox(height: 12),
             _group(c, [for (final m in products) _row(c, m, ClubIconBox(clubFeatureIcon(m.key), size: 40))]),
           ],
@@ -108,7 +109,7 @@ class _ClubModulesState extends State<ClubModules> {
             Icon(Icons.search_off_rounded, size: 36, color: c.faint),
             const SizedBox(height: 10),
             Text(
-              '"$_q" ile eşleşen modül yok',
+              tx('"{0}" ile eşleşen modül yok', [_q]),
               textAlign: TextAlign.center,
               style: c.text(14, color: c.muted),
             ),

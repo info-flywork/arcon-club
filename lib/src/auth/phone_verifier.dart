@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import '../i18n/i18n.dart';
 
 /// Telefonla girişte SMS adımı — webdeki gibi Firebase gönderir ve doğrular.
 /// Sonuç Firebase kimlik belgesi (ID token); sunucu bunu api/v1/phone_firebase'te imzasıyla kontrol eder.
@@ -74,7 +75,7 @@ class FirebasePhoneVerifier implements PhoneVerifier {
   @override
   Future<String> verify(String smsCode) async {
     final id = _verificationId;
-    if (id == null) throw PhoneVerifyException('Önce SMS kodu iste.');
+    if (id == null) throw PhoneVerifyException(tx('Önce SMS kodu iste.'));
     final auth = await _auth();
     try {
       return await _signIn(auth, PhoneAuthProvider.credential(verificationId: id, smsCode: smsCode));
@@ -86,7 +87,7 @@ class FirebasePhoneVerifier implements PhoneVerifier {
   Future<String> _signIn(FirebaseAuth auth, PhoneAuthCredential cred) async {
     final u = await auth.signInWithCredential(cred);
     final token = await u.user?.getIdToken(true);
-    if (token == null || token.isEmpty) throw PhoneVerifyException('Telefon doğrulanamadı. Tekrar dene.');
+    if (token == null || token.isEmpty) throw PhoneVerifyException(tx('Telefon doğrulanamadı. Tekrar dene.'));
     return token;
   }
 
@@ -103,21 +104,21 @@ class FirebasePhoneVerifier implements PhoneVerifier {
     if (e is FirebaseAuthException) {
       switch (e.code) {
         case 'invalid-verification-code':
-          return PhoneVerifyException('Kod hatalı.');
+          return PhoneVerifyException(tx('Kod hatalı.'));
         case 'session-expired':
         case 'code-expired':
-          return PhoneVerifyException('Kodun süresi doldu. Yeni kod iste.');
+          return PhoneVerifyException(tx('Kodun süresi doldu. Yeni kod iste.'));
         case 'too-many-requests':
-          return PhoneVerifyException('Çok fazla deneme yapıldı. Biraz sonra tekrar dene.');
+          return PhoneVerifyException(tx('Çok fazla deneme yapıldı. Biraz sonra tekrar dene.'));
         case 'quota-exceeded':
-          return PhoneVerifyException('SMS sınırına ulaşıldı. Biraz sonra tekrar dene ya da şifrenle giriş yap.');
+          return PhoneVerifyException(tx('SMS sınırına ulaşıldı. Biraz sonra tekrar dene ya da şifrenle giriş yap.'));
         case 'invalid-phone-number':
-          return PhoneVerifyException('Telefon numarası geçersiz.');
+          return PhoneVerifyException(tx('Telefon numarası geçersiz.'));
         case 'network-request-failed':
-          return PhoneVerifyException('Bağlantı hatası. Tekrar dene.');
+          return PhoneVerifyException(tx('Bağlantı hatası. Tekrar dene.'));
         case 'web-context-cancelled':
         case 'web-context-already-presented':
-          return PhoneVerifyException('Doğrulama iptal edildi. Tekrar dene.');
+          return PhoneVerifyException(tx('Doğrulama iptal edildi. Tekrar dene.'));
       }
     }
     // Tanınmayan hata: sebebi görülebilsin diye Firebase'in kodu ve açıklaması da gösterilir
@@ -125,6 +126,6 @@ class FirebasePhoneVerifier implements PhoneVerifier {
         ? '${e.code}${(e.message ?? '').isNotEmpty ? ' — ${e.message}' : ''}'
         : e.toString();
     debugPrint('Firebase telefon doğrulama hatası: $detail');
-    return PhoneVerifyException('Telefonla giriş şu an yapılamadı ($detail). Şifrenle giriş yapabilirsin.');
+    return PhoneVerifyException(tx('Telefonla giriş şu an yapılamadı ({0}). Şifrenle giriş yapabilirsin.', [detail]));
   }
 }

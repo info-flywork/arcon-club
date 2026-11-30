@@ -7,6 +7,7 @@ import '../api/api_client.dart';
 import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 /// Kariyer ilanları — listele, yeni ilan aç, düzenle, sil (webdeki "Pozisyonlar").
 class KariyerPositionsScreen extends StatefulWidget {
@@ -47,8 +48,8 @@ class _KariyerPositionsScreenState extends State<KariyerPositionsScreen> {
     final c = ArconMono.of(context);
     final items = _items ?? const <Map<String, dynamic>>[];
     return PanelPage(
-      title: 'İlanlar',
-      fab: panelFab(c, 'Yeni ilan', () => _open()),
+      title: tx('İlanlar'),
+      fab: panelFab(c, tx('Yeni ilan'), () => _open()),
       body: _items == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 6, leading: false))
           : RefreshIndicator(
@@ -58,7 +59,7 @@ class _KariyerPositionsScreenState extends State<KariyerPositionsScreen> {
                 physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 96 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  if (items.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Henüz ilan yok.', style: c.text(14, color: c.muted)))),
+                  if (items.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Henüz ilan yok.'), style: c.text(14, color: c.muted)))),
                   for (final p in items)
                     panelCard(
                       c,
@@ -70,8 +71,8 @@ class _KariyerPositionsScreenState extends State<KariyerPositionsScreen> {
                           Expanded(
                             child: Text(ps(p['title']), style: c.text(14.5, weight: FontWeight.w700, color: p['active'] == false ? c.muted : c.ink)),
                           ),
-                          if (p['active'] == false) Padding(padding: const EdgeInsets.only(right: 8), child: panelTag(c, 'Pasif')),
-                          Text('${pi(p['count'])} başvuru', style: c.text(12, color: c.muted)),
+                          if (p['active'] == false) Padding(padding: const EdgeInsets.only(right: 8), child: panelTag(c, tx('Pasif'))),
+                          Text(tx('{0} başvuru', [pi(p['count'])]), style: c.text(12, color: c.muted)),
                         ],
                       ),
                     ),
@@ -96,7 +97,7 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
   final List<(TextEditingController, TextEditingController)> _custom = [];
   final List<TextEditingController> _interview = [];
   Map<String, List<String>> _opts = const {};
-  String _department = '', _workModel = 'Hibrit', _exp = '1-2 yıl', _location = 'İstanbul';
+  String _department = '', _workModel = tx('Hibrit'), _exp = tx('1-2 yıl'), _location = tx('İstanbul');
   bool _active = true, _aiInterview = false;
   String? _publicUrl;
   bool _loading = true, _busy = false;
@@ -202,7 +203,7 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
   }
 
   Future<void> _delete() async {
-    if (!await pConfirm(context, 'İlan silinsin mi?', 'İlan kaldırılacak. Başvurusu olan ilanlar silinemeyebilir; bu durumda pasife alın.')) return;
+    if (!await pConfirm(context, tx('İlan silinsin mi?'), tx('İlan kaldırılacak. Başvurusu olan ilanlar silinemeyebilir; bu durumda pasife alın.'))) return;
     try {
       await widget.session.api.kariyerPost({'action': 'position_delete', 'id': widget.id});
       if (mounted) Navigator.of(context).pop(true);
@@ -237,7 +238,7 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
         children: [
           c.label(label),
           const SizedBox(height: 6),
-          panelChips<String>(c, [for (final o in opts) (o, o == '0' ? 'Deneyimsiz' : o)], value, set),
+          panelChips<String>(c, [for (final o in opts) (o, o == '0' ? tx('Deneyimsiz') : o)], value, set),
         ],
       ),
     );
@@ -246,9 +247,9 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
-    final needsCity = const ['Ofis', 'Hibrit', 'Esnek'].contains(_workModel);
+    final needsCity = ['Ofis', 'Hibrit', 'Esnek'].contains(_workModel);
     return PanelPage(
-      title: widget.id == null ? 'Yeni ilan' : 'İlanı düzenle',
+      title: widget.id == null ? tx('Yeni ilan') : tx('İlanı düzenle'),
       actions: [
         if (_publicUrl != null)
           IconButton(onPressed: () => launchUrl(Uri.parse(_publicUrl!), mode: LaunchMode.externalApplication), icon: Icon(Icons.open_in_new_rounded, color: c.ink)),
@@ -260,22 +261,22 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
-                panelField(c, _f['title']!, 'ör. Dijital Pazarlama Uzmanı', label: 'Pozisyon adı'),
-                panelSwitch(c, 'Yayında', _active, (v) => setState(() => _active = v), hint: 'Kariyer sayfasında görünür, başvuru alır'),
+                panelField(c, _f['title']!, tx('ör. Dijital Pazarlama Uzmanı'), label: tx('Pozisyon adı')),
+                panelSwitch(c, tx('Yayında'), _active, (v) => setState(() => _active = v), hint: tx('Kariyer sayfasında görünür, başvuru alır')),
                 const SizedBox(height: 8),
-                _chips(c, 'Departman', 'departments', _department, (v) => setState(() => _department = v)),
-                _chips(c, 'Çalışma modeli', 'work_models', _workModel, (v) => setState(() => _workModel = v)),
-                if (needsCity) _chips(c, 'Lokasyon', 'locations', _location, (v) => setState(() => _location = v)),
-                _chips(c, 'Deneyim', 'experience_levels', _exp, (v) => setState(() => _exp = v)),
-                panelSection(c, 'İş tanımı'),
-                panelField(c, _f['description']!, 'İş tanımı (en az 20 karakter; CV analizi bunu kullanır)', lines: 6),
-                _aiRow(c, [('description', 'polish', 'AI ile düzenle')]),
-                panelField(c, _f['description_en']!, 'İngilizce iş tanımı', lines: 4),
-                _aiRow(c, [('description_en', 'translate', 'TR\'den çevir')]),
-                panelSection(c, 'Görevler'),
-                panelField(c, _f['duties']!, 'Görev ve sorumluluklar (satır satır)', lines: 5),
-                panelField(c, _f['duties_en']!, 'İngilizce (boş bırakırsan otomatik çevrilir)', lines: 3),
-                panelSection(c, 'Başvuru formu ek soruları'),
+                _chips(c, tx('Departman'), 'departments', _department, (v) => setState(() => _department = v)),
+                _chips(c, tx('Çalışma modeli'), 'work_models', _workModel, (v) => setState(() => _workModel = v)),
+                if (needsCity) _chips(c, tx('Lokasyon'), 'locations', _location, (v) => setState(() => _location = v)),
+                _chips(c, tx('Deneyim'), 'experience_levels', _exp, (v) => setState(() => _exp = v)),
+                panelSection(c, tx('İş tanımı')),
+                panelField(c, _f['description']!, tx('İş tanımı (en az 20 karakter; CV analizi bunu kullanır)'), lines: 6),
+                _aiRow(c, [('description', 'polish', tx('AI ile düzenle'))]),
+                panelField(c, _f['description_en']!, tx('İngilizce iş tanımı'), lines: 4),
+                _aiRow(c, [('description_en', 'translate', tx('TR\'den çevir'))]),
+                panelSection(c, tx('Görevler')),
+                panelField(c, _f['duties']!, tx('Görev ve sorumluluklar (satır satır)'), lines: 5),
+                panelField(c, _f['duties_en']!, tx('İngilizce (boş bırakırsan otomatik çevrilir)'), lines: 3),
+                panelSection(c, tx('Başvuru formu ek soruları')),
                 for (var i = 0; i < _custom.length; i++)
                   panelCard(
                     c,
@@ -286,8 +287,8 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
                         Expanded(
                           child: Column(
                             children: [
-                              panelField(c, _custom[i].$1, 'Soru ${i + 1} (TR)'),
-                              panelField(c, _custom[i].$2, 'İngilizce (boşsa AI çevirir)'),
+                              panelField(c, _custom[i].$1, tx('Soru {0} (TR)', [i + 1])),
+                              panelField(c, _custom[i].$2, tx('İngilizce (boşsa AI çevirir)')),
                             ],
                           ),
                         ),
@@ -306,15 +307,15 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
                   TextButton.icon(
                     onPressed: () => setState(() => _custom.add((TextEditingController(), TextEditingController()))),
                     icon: Icon(Icons.add_rounded, color: c.ink),
-                    label: Text('Soru ekle', style: c.text(13.5, weight: FontWeight.w700)),
+                    label: Text(tx('Soru ekle'), style: c.text(13.5, weight: FontWeight.w700)),
                   ),
-                panelSection(c, 'AI sesli mülakat'),
-                panelSwitch(c, 'Başvuruda AI mülakat', _aiInterview, (v) => setState(() => _aiInterview = v), hint: 'Aday başvurudan sonra sesli soruları yanıtlar'),
+                panelSection(c, tx('AI sesli mülakat')),
+                panelSwitch(c, tx('Başvuruda AI mülakat'), _aiInterview, (v) => setState(() => _aiInterview = v), hint: tx('Aday başvurudan sonra sesli soruları yanıtlar')),
                 if (_aiInterview) ...[
                   for (var i = 0; i < _interview.length; i++)
                     Row(
                       children: [
-                        Expanded(child: panelField(c, _interview[i], 'Question ${i + 1} (EN)')),
+                        Expanded(child: panelField(c, _interview[i], tx('Question {0} (EN)', [i + 1]))),
                         IconButton(
                           onPressed: () => setState(() => _interview.removeAt(i).dispose()),
                           icon: Icon(Icons.close_rounded, color: c.muted),
@@ -325,16 +326,16 @@ class _KariyerPositionEditorState extends State<KariyerPositionEditor> {
                     TextButton.icon(
                       onPressed: () => setState(() => _interview.add(TextEditingController())),
                       icon: Icon(Icons.add_rounded, color: c.ink),
-                      label: Text('Mülakat sorusu ekle', style: c.text(13.5, weight: FontWeight.w700)),
+                      label: Text(tx('Mülakat sorusu ekle'), style: c.text(13.5, weight: FontWeight.w700)),
                     ),
-                  Text('Boş bırakırsan iş tanımından otomatik sorular üretilir.', style: c.text(11.5, color: c.muted)),
+                  Text(tx('Boş bırakırsan iş tanımından otomatik sorular üretilir.'), style: c.text(11.5, color: c.muted)),
                 ],
-                panelSection(c, 'Gelişmiş'),
-                panelField(c, _f['slug']!, 'İlan adresi (boşsa addan üretilir)', icon: Icons.link_rounded),
-                panelField(c, _f['sort_order']!, 'Sıra', icon: Icons.sort_rounded, type: TextInputType.number),
+                panelSection(c, tx('Gelişmiş')),
+                panelField(c, _f['slug']!, tx('İlan adresi (boşsa addan üretilir)'), icon: Icons.link_rounded),
+                panelField(c, _f['sort_order']!, tx('Sıra'), icon: Icons.sort_rounded, type: TextInputType.number),
                 if (_error != null) ...[const SizedBox(height: 6), c.errorBox(_error!)],
                 const SizedBox(height: 16),
-                c.primaryButton('Kaydet', busy: _busy, onPressed: _save),
+                c.primaryButton(tx('Kaydet'), busy: _busy, onPressed: _save),
               ],
             ),
     );

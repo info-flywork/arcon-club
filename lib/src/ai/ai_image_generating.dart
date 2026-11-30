@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../i18n/i18n.dart';
 
 /// ChatGPT / DALL·E tarzı "Görsel oluşturuluyor" kartı: nokta ızgarası + yüzde.
 class AiImageGeneratingCard extends StatefulWidget {
@@ -49,7 +50,7 @@ class _AiImageGeneratingCardState extends State<AiImageGeneratingCard> with Tick
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Görsel oluşturuluyor', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: label, height: 1.2)),
+            Text(tx('Görsel oluşturuluyor'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: label, height: 1.2)),
             const SizedBox(height: 12),
             SizedBox(
               width: widget.size,

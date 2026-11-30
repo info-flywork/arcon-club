@@ -5,10 +5,10 @@ import '../api/api_client.dart';
 import '../auth/session_controller.dart';
 import '../talk/talk_theme.dart';
 import 'todo_api.dart';
-import 'todo_board_screen.dart';
 import 'todo_models.dart';
 import 'todo_theme.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 /// Kart detayı (Trello kart penceresi): liste seçimi, tamamlandı dairesi, başlık,
 /// üye, etiket, bitiş tarihi, açıklama, yorumlar ve etkinlik.
@@ -117,7 +117,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                'Listeye taşı',
+                tx('Listeye taşı'),
                 style: todoText(15, FontWeight.w700, c.ink),
               ),
             ),
@@ -147,16 +147,59 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     if (s != null) await _setStatus(s);
   }
 
+  /// Web gibi çoklu üye: seçilenlerin hepsi gider (yalnız assignee_id göndermek diğerlerini silerdi).
   Future<void> _pickMember() async {
-    final p = await showModalBottomSheet<TodoPerson>(
+    final ids = await showModalBottomSheet<List<int>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: TodoColors.of(context).sheetBg,
       showDragHandle: true,
-      builder: (ctx) =>
-          _PeoplePicker(people: widget.boot.people, selected: _t.assigneeId),
+      builder: (ctx) => _PeoplePicker(people: widget.boot.people, selected: _t.assigneeIds),
     );
-    if (p != null) await _update({'assignee_id': p.id});
+    if (ids == null) return;
+    if (ids.isEmpty) {
+      _toast(tx('En az bir üye seç.'));
+      return;
+    }
+    if (ids.length == _t.assigneeIds.length && ids.toSet().containsAll(_t.assigneeIds)) return;
+    await _update({'assignee_ids': ids, 'assignee_id': ids.first});
+  }
+
+  /// Öncelik (web: Normal / Öncelikli / Acil).
+  Future<void> _pickPriority() async {
+    final c = TodoColors.of(context);
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: c.sheetBg,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(tx('Öncelik'), style: todoText(15, FontWeight.w700, c.ink)),
+            ),
+            for (final e in todoPriorities.entries)
+              ListTile(
+                leading: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: TodoColors.priority(e.key) ?? c.chip,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.fieldBorder),
+                  ),
+                ),
+                title: Text(e.value, style: todoText(15, FontWeight.w600, c.ink)),
+                trailing: e.key == _t.priority ? Icon(Icons.check_rounded, color: c.ink) : null,
+                onTap: () => Navigator.pop(ctx, e.key),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (v != null && v != _t.priority) await _update({'priority': v});
   }
 
   Future<void> _pickLabel() async {
@@ -180,7 +223,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               Text(
-                'Etiketler',
+                tx('Departman'),
                 style: todoText(15, FontWeight.w700, c.ink),
                 textAlign: TextAlign.center,
               ),
@@ -223,28 +266,12 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                     ),
                   ),
                 ),
-              const SizedBox(height: 6),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(ctx, '\u0000new'),
-                child: const Text('Yeni etiket oluştur'),
-              ),
             ],
           ),
         ),
       ),
     );
-    if (v == null) return;
-    if (v == '\u0000new') {
-      if (!mounted) return;
-      final name = await showTodoTextPrompt(
-        context,
-        title: 'Yeni etiket',
-        hint: 'Etiket adı',
-      );
-      if (name != null && name.trim().isNotEmpty)
-        await _update({'tag': name.trim()});
-      return;
-    }
+    if (v == null || v == _t.tag) return;
     await _update({'tag': v});
   }
 
@@ -256,9 +283,9 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
       firstDate: DateTime(now.year - 2),
       lastDate: DateTime(now.year + 5),
       locale: const Locale('tr'),
-      helpText: 'Bitiş tarihi',
-      cancelText: 'Vazgeç',
-      confirmText: 'Kaydet',
+      helpText: tx('Bitiş tarihi'),
+      cancelText: tx('Vazgeç'),
+      confirmText: tx('Kaydet'),
     ).catchError((_) => null);
     if (d != null) await _update({'due_date': todoIsoDate(d)});
   }
@@ -271,19 +298,19 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kart silinsin mi?'),
-        content: const Text('Kart ve yorumları kalıcı olarak silinir.'),
+        title: Text(tx('Kart silinsin mi?')),
+        content: Text(tx('Kart ve yorumları kalıcı olarak silinir.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Vazgeç'),
+            child: Text(tx('Vazgeç')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFC9372C),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sil'),
+            child: Text(tx('Sil')),
           ),
         ],
       ),
@@ -313,19 +340,48 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     }
   }
 
+  Future<void> _editComment(TodoComment cm) async {
+    final ctrl = TextEditingController(text: cm.body);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tx('Yorumu düzenle')),
+        content: TextField(controller: ctrl, autofocus: true, minLines: 2, maxLines: 8, maxLength: 4000),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(tx('Kaydet'))),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    final body = v?.trim() ?? '';
+    if (body.isEmpty || body == cm.body.trim()) return;
+    try {
+      await widget.api.updateComment(cm.id, body);
+      await _fetch();
+    } on ArconApiException catch (e) {
+      _toast(e.message);
+    }
+  }
+
+  /// Karttaki üyeler (assignees yoksa tek atanan).
+  List<TodoAssignee> _members() => _t.assignees.isNotEmpty
+      ? _t.assignees
+      : [if (_t.assigneeId != null) TodoAssignee(id: _t.assigneeId!, name: _t.assigneeName)];
+
   Future<void> _deleteComment(TodoComment cm) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yorum silinsin mi?'),
+        title: Text(tx('Yorum silinsin mi?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Vazgeç'),
+            child: Text(tx('Vazgeç')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sil'),
+            child: Text(tx('Sil')),
           ),
         ],
       ),
@@ -362,7 +418,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                       const SizedBox(height: 18),
                       _meta(c),
                       const SizedBox(height: 26),
-                      _section(c, Icons.notes_rounded, 'Açıklama'),
+                      _section(c, Icons.notes_rounded, tx('Açıklama')),
                       const SizedBox(height: 10),
                       _description(c),
                       const SizedBox(height: 28),
@@ -372,7 +428,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                             child: _section(
                               c,
                               Icons.chat_outlined,
-                              'Yorumlar ve etkinlik',
+                              tx('Yorumlar ve etkinlik'),
                             ),
                           ),
                           OutlinedButton(
@@ -387,8 +443,8 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                             ),
                             child: Text(
                               _showDetails
-                                  ? 'Detayları gizle'
-                                  : 'Detayları göster',
+                                  ? tx('Detayları gizle')
+                                  : tx('Detayları göster'),
                             ),
                           ),
                         ],
@@ -444,13 +500,13 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
             PopupMenuItem(
               value: 'scope',
               child: Text(
-                _t.scope == 'team' ? 'Kişisel karta çevir' : 'Ekip kartı yap',
+                _t.scope == 'team' ? tx('Kişisel karta çevir') : tx('Ekip kartı yap'),
               ),
             ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'delete',
               child: Text(
-                'Kartı sil',
+                tx('Kartı sil'),
                 style: TextStyle(color: Color(0xFFC9372C)),
               ),
             ),
@@ -540,21 +596,31 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            label('Üyeler'),
+            label(tx('Üyeler')),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (_t.assigneeId != null) ...[
+                for (final a in _members().take(5)) ...[
                   GestureDetector(
                     onTap: _pickMember,
-                    child: TodoAvatar(
-                      name: _t.assigneeName,
-                      seed: _t.assigneeName,
-                      size: 36,
+                    child: Tooltip(
+                      message: a.name,
+                      child: TodoAvatar(name: a.name, seed: a.name, size: 36, url: a.avatarUrl),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
                 ],
+                if (_members().length > 5) ...[
+                  Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: c.chip, shape: BoxShape.circle),
+                    child: Text('+${_members().length - 5}', style: todoText(12.5, FontWeight.w700, c.muted)),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                const SizedBox(width: 2),
                 plus(_pickMember),
               ],
             ),
@@ -564,7 +630,40 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            label('Etiketler'),
+            label(tx('Öncelik')),
+            InkWell(
+              onTap: _pickPriority,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: TodoColors.priority(_t.priority) ?? c.chip,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      todoPriorities[_t.priority] ?? tx('Normal'),
+                      style: todoText(14.5, FontWeight.w600, TodoColors.priority(_t.priority) != null ? Colors.white : c.ink),
+                    ),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 20,
+                      color: TodoColors.priority(_t.priority) != null ? Colors.white : c.ink,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            label(tx('Departman')),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -600,7 +699,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            label('Bitiş Tarihi'),
+            label(tx('Bitiş Tarihi')),
             InkWell(
               onTap: _pickDue,
               borderRadius: BorderRadius.circular(6),
@@ -616,7 +715,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _t.dueDate == null ? 'Tarih ekle' : todoDate(_t.dueDate!),
+                      _t.dueDate == null ? tx('Tarih ekle') : todoDate(_t.dueDate!),
                       style: todoText(14.5, FontWeight.w500, c.ink),
                     ),
                     if (_t.isOverdue) ...[
@@ -633,7 +732,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
-                          'Tarihi geçmiş',
+                          tx('Tarihi geçmiş'),
                           style: todoText(
                             12.5,
                             FontWeight.w600,
@@ -655,7 +754,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
-                          'Tamamlandı',
+                          tx('Tamamlandı'),
                           style: todoText(
                             12.5,
                             FontWeight.w600,
@@ -682,7 +781,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                   minimumSize: const Size(0, 28),
                 ),
                 child: Text(
-                  'Tarihi kaldır',
+                  tx('Tarihi kaldır'),
                   style: todoText(12.5, FontWeight.w500, c.muted),
                 ),
               ),
@@ -692,7 +791,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            label('Görünürlük'),
+            label(tx('Görünürlük')),
             InkWell(
               onTap: _pickScope,
               borderRadius: BorderRadius.circular(6),
@@ -715,7 +814,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      _t.scope == 'team' ? 'Ekip' : 'Kişisel',
+                      _t.scope == 'team' ? tx('Ekip') : tx('Kişisel'),
                       style: todoText(14.5, FontWeight.w500, c.ink),
                     ),
                   ],
@@ -754,7 +853,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
               border: empty ? Border.all(color: c.fieldBorder) : null,
             ),
             child: Text(
-              empty ? 'Daha ayrıntılı bir açıklama ekleyin…' : _t.description,
+              empty ? tx('Daha ayrıntılı bir açıklama ekleyin…') : _t.description,
               style: todoText(
                 14.5,
                 FontWeight.w400,
@@ -781,7 +880,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
               filled: true,
               fillColor: c.field,
               hintText:
-                  'Daha ayrıntılı bir açıklama ekleyin… (@kullanıcı ile etiketle)',
+                  tx('Daha ayrıntılı bir açıklama ekleyin… (@kullanıcı ile etiketle)'),
               hintStyle: todoText(14.5, FontWeight.w400, c.muted),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
@@ -789,6 +888,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
               ),
             ),
           ),
+          TodoMentionSuggestions(controller: _desc, people: widget.boot.people),
           const SizedBox(height: 8),
           Row(
             children: [
@@ -804,7 +904,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                child: const Text('Kaydet'),
+                child: Text(tx('Kaydet')),
               ),
               const SizedBox(width: 8),
               TextButton(
@@ -812,7 +912,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                   _editingDesc = false;
                   _desc.text = _t.description;
                 }),
-                child: Text('Vazgeç', style: TextStyle(color: c.ink)),
+                child: Text(tx('Vazgeç'), style: TextStyle(color: c.ink)),
               ),
             ],
           ),
@@ -821,7 +921,15 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     );
   }
 
-  Widget _commentBox(TodoColors c) => Row(
+  Widget _commentBox(TodoColors c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TodoMentionSuggestions(controller: _comment, people: widget.boot.people),
+      _commentRow(c),
+    ],
+  );
+
+  Widget _commentRow(TodoColors c) => Row(
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
       Expanded(
@@ -834,7 +942,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           decoration: InputDecoration(
             filled: true,
             fillColor: c.field,
-            hintText: 'Yorum yaz…',
+            hintText: tx('Yorum yaz… (@ ile kişi etiketle)'),
             hintStyle: todoText(14.5, FontWeight.w400, c.muted),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
@@ -883,7 +991,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TodoAvatar(name: cm.name, seed: cm.name, size: 34),
+              TodoAvatar(name: cm.name, seed: cm.name, size: 34, url: cm.avatarUrl),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -914,7 +1022,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                     const SizedBox(height: 6),
                     GestureDetector(
                       onLongPress: cm.userId == me
-                          ? () => _deleteComment(cm)
+                          ? () => _editComment(cm)
                           : null,
                       child: Container(
                         width: double.infinity,
@@ -931,20 +1039,26 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                       ),
                     ),
                     if (cm.userId == me)
-                      TextButton(
-                        onPressed: () => _deleteComment(cm),
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(0, 26),
-                        ),
-                        child: Text(
-                          'Sil',
-                          style: todoText(12.5, FontWeight.w500, c.muted)
-                              .copyWith(
-                                decoration: TextDecoration.underline,
-                                decorationColor: c.muted,
+                      Row(
+                        children: [
+                          for (final (label, fn) in [(tx('Düzenle'), () => _editComment(cm)), (tx('Sil'), () => _deleteComment(cm))]) ...[
+                            TextButton(
+                              onPressed: fn,
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 26),
                               ),
-                        ),
+                              child: Text(
+                                label,
+                                style: todoText(12.5, FontWeight.w500, c.muted).copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: c.muted,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                        ],
                       ),
                   ],
                 ),
@@ -974,7 +1088,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
                           ),
                           TextSpan(
                             text:
-                                ' bu kartı ${_statusName('todo')} listesine ekledi',
+                                tx(' bu kartı {0} listesine ekledi', [_statusName('todo')]),
                             style: todoText(14.5, FontWeight.w400, c.ink),
                           ),
                         ],
@@ -1002,7 +1116,7 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     ];
     if (items.isEmpty) {
       return [
-        Text('Henüz yorum yok.', style: todoText(14, FontWeight.w400, c.muted)),
+        Text(tx('Henüz yorum yok. İlk yorumu sen yaz.'), style: todoText(14, FontWeight.w400, c.muted)),
       ];
     }
     return items;
@@ -1012,13 +1126,14 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
     for (final p in widget.boot.people) {
       if (p.id == _t.createdBy) return p.name;
     }
-    return widget.boot.meId == _t.createdBy ? widget.boot.meName : 'Biri';
+    return widget.boot.meId == _t.createdBy ? widget.boot.meName : tx('Biri');
   }
 
   /// @kullanıcı etiketleri hap içinde (web/Trello gibi).
   Widget _mentionText(String body, TodoColors c) {
     final spans = <InlineSpan>[];
-    final re = RegExp(r'@[\wçğıöşüÇĞİÖŞÜ.\-]+');
+    // Sunucu (arcon_todo_extract_mention_ids) yalnız @[A-Za-z0-9._-] tanır
+    final re = RegExp(r'@[A-Za-z0-9._\-]+');
     var last = 0;
     for (final m in re.allMatches(body)) {
       if (m.start > last)
@@ -1054,14 +1169,16 @@ class _TodoCardScreenState extends State<TodoCardScreen> {
 class _PeoplePicker extends StatefulWidget {
   const _PeoplePicker({required this.people, required this.selected});
   final List<TodoPerson> people;
-  final int? selected;
+  final List<int> selected;
 
   @override
   State<_PeoplePicker> createState() => _PeoplePickerState();
 }
 
+/// Web üye seçici gibi: aramalı, çoklu seçim; "Tamam" ile seçilenler döner.
 class _PeoplePickerState extends State<_PeoplePicker> {
   String _q = '';
+  late final List<int> _sel = [...widget.selected];
 
   @override
   Widget build(BuildContext context) {
@@ -1074,20 +1191,34 @@ class _PeoplePickerState extends State<_PeoplePicker> {
               p.name.toLowerCase().contains(q) ||
               p.department.toLowerCase().contains(q),
         )
-        .toList();
+        .toList()
+      // Açılıştaki üyeler üstte (seçerken liste zıplamasın)
+      ..sort((a, b) => (widget.selected.contains(b.id) ? 1 : 0) - (widget.selected.contains(a.id) ? 1 : 0));
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.75,
         child: Column(
           children: [
-            Text('Üyeler', style: todoText(15, FontWeight.w700, c.ink)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(child: Text(tx('Üyeler · {0} seçili', [_sel.length]), style: todoText(15, FontWeight.w700, c.ink))),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, _sel),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF0C66E4)),
+                    child: Text(tx('Tamam')),
+                  ),
+                ],
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: TextField(
                 autofocus: false,
                 onChanged: (v) => setState(() => _q = v),
                 decoration: InputDecoration(
-                  hintText: 'Üyelerde ara',
+                  hintText: tx('Üyelerde ara'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
                   filled: true,
@@ -1100,33 +1231,126 @@ class _PeoplePickerState extends State<_PeoplePicker> {
               ),
             ),
             Expanded(
-              child: ListView.builder(
-                itemCount: list.length,
-                itemBuilder: (ctx, i) {
-                  final p = list[i];
-                  return ListTile(
-                    leading: TodoAvatar(name: p.name, seed: p.name, size: 34),
-                    title: Text(
-                      p.name,
-                      style: todoText(15, FontWeight.w600, c.ink),
-                    ),
-                    subtitle: p.department.isEmpty
-                        ? null
-                        : Text(
-                            p.department,
-                            style: todoText(12.5, FontWeight.w400, c.muted),
+              child: list.isEmpty
+                  ? Center(child: Text(tx('Kişi bulunamadı'), style: todoText(14, FontWeight.w400, c.muted)))
+                  : ListView.builder(
+                      itemCount: list.length,
+                      itemBuilder: (ctx, i) {
+                        final p = list[i];
+                        final on = _sel.contains(p.id);
+                        return ListTile(
+                          leading: TodoAvatar(name: p.name, seed: p.name, size: 34, url: p.avatarUrl),
+                          title: Text(p.name, style: todoText(15, FontWeight.w600, c.ink)),
+                          subtitle: p.department.isEmpty
+                              ? null
+                              : Text(p.department, style: todoText(12.5, FontWeight.w400, c.muted)),
+                          trailing: Icon(
+                            on ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                            color: on ? const Color(0xFF0C66E4) : c.muted,
                           ),
-                    trailing: p.id == widget.selected
-                        ? Icon(Icons.check_rounded, color: c.ink)
-                        : null,
-                    onTap: () => Navigator.pop(context, p),
-                  );
-                },
-              ),
+                          onTap: () => setState(() => on ? _sel.remove(p.id) : _sel.add(p.id)),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// @etiket önerisi (web mention açılır listesi): imleçten önce "@ab" yazılınca eşleşen kişiler;
+/// dokununca sunucunun tanıdığı biçimde "@kullanici " eklenir.
+class TodoMentionSuggestions extends StatefulWidget {
+  const TodoMentionSuggestions({super.key, required this.controller, required this.people});
+  final TextEditingController controller;
+  final List<TodoPerson> people;
+
+  @override
+  State<TodoMentionSuggestions> createState() => _TodoMentionSuggestionsState();
+}
+
+class _TodoMentionSuggestionsState extends State<TodoMentionSuggestions> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// İmleçten önceki "@…" parçası (yoksa null).
+  ({int start, String q})? _token() {
+    final v = widget.controller.value;
+    final cur = v.selection.baseOffset;
+    if (cur < 0 || cur > v.text.length) return null;
+    final before = v.text.substring(0, cur);
+    final m = RegExp(r'(^|\s)@([^\s@]{0,30})$').firstMatch(before);
+    if (m == null) return null;
+    return (start: cur - m.group(2)!.length - 1, q: m.group(2)!.toLowerCase());
+  }
+
+  void _pick(TodoPerson p, int start) {
+    final v = widget.controller.value;
+    final cur = v.selection.baseOffset;
+    final ins = '@${p.handle} ';
+    final text = v.text.replaceRange(start, cur, ins);
+    widget.controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: start + ins.length));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tok = _token();
+    if (tok == null) return const SizedBox.shrink();
+    final c = TodoColors.of(context);
+    final list = widget.people
+        .where((p) => p.handle.isNotEmpty)
+        .where((p) => tok.q.isEmpty || p.name.toLowerCase().contains(tok.q) || p.username.toLowerCase().contains(tok.q))
+        .take(5)
+        .toList();
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        color: c.field,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: c.fieldBorder),
+      ),
+      child: list.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(tx('Kişi bulunamadı'), style: todoText(13.5, FontWeight.w400, c.muted)),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final p in list)
+                  InkWell(
+                    onTap: () => _pick(p, tok.start),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Row(
+                        children: [
+                          TodoAvatar(name: p.name, seed: p.name, size: 28, url: p.avatarUrl),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: todoText(14, FontWeight.w600, c.ink)),
+                          ),
+                          Text('@${p.handle}', style: todoText(12.5, FontWeight.w400, c.muted)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }

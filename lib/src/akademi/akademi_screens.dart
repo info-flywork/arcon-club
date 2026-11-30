@@ -14,6 +14,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 List<String> _strs(Object? v) => ((v as List?) ?? const []).map((e) => '$e').where((e) => e.trim().isNotEmpty).toList();
@@ -116,7 +117,14 @@ IconData _catIcon(String cat) => switch (cat) {
 /// ARCON ACADEMY — webdeki ai-akademi.php (Kasım 2026): Ana Sayfa (arama, haftanın eğitimi, devam et, rozetler,
 /// kategoriler), Yol haritam, İlerleme (+ sertifikalar), Liderlik.
 class AkademiHomeScreen extends StatefulWidget {
-  const AkademiHomeScreen({super.key, required this.session, required this.config, required this.onOpenPath, this.initialTab = 0});
+  const AkademiHomeScreen({
+    super.key,
+    required this.session,
+    required this.config,
+    required this.onOpenPath,
+    this.initialTab = 0,
+    this.initialTrack,
+  });
 
   final SessionController session;
   final ArconAppConfig config;
@@ -126,6 +134,10 @@ class AkademiHomeScreen extends StatefulWidget {
 
   /// 0 Ana Sayfa · 1 Yol haritam · 2 İlerleme · 3 Liderlik (profildeki "İlerleme" / "Liderlik" satırları).
   final int initialTab;
+
+  /// Webdeki kategori bağlantıları (ai-akademi?cat=ai, #akComingClub …): club | connect | ai | brand | welcome.
+  /// Eğitimi varsa katalog o kategoriyle açılır, yoksa "Hazırlanıyor" penceresi gösterilir.
+  final String? initialTrack;
 
   @override
   State<AkademiHomeScreen> createState() => _AkademiHomeScreenState();
@@ -153,6 +165,11 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
   String _path = 'genel';
   Map<String, dynamic>? _certs;
   String? _certBusy;
+
+  /// Kategori kartları (webdeki "Kategoriler"): key, label, image, count, live, soon{title, lead, items}
+  List<Map<String, dynamic>> _tracks = const [];
+  final _catalogKey = GlobalKey();
+  bool _initialTrackDone = false;
 
   @override
   void initState() {
@@ -229,22 +246,22 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                   decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
                   child: Column(
                     children: [
-                      Text(trUpper('Doğrulama kodu'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+                      Text(trUpper(tx('Doğrulama kodu')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
                       const SizedBox(height: 4),
                       SelectableText('${r['code'] ?? ''}', style: c.text(18, weight: FontWeight.w800, spacing: 1.5)),
                       if (r['revoked'] == true) ...[
                         const SizedBox(height: 6),
-                        Text('Bu sertifika geri alınmış.', style: c.text(12.5, color: c.danger)),
+                        Text(tx('Bu sertifika geri alınmış.'), style: c.text(12.5, color: c.danger)),
                       ],
                     ],
                   ),
                 ),
                 const SizedBox(height: 14),
                 if (url.isNotEmpty) ...[
-                  c.primaryButton('Doğrulama sayfasını aç', busy: false, onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)),
+                  c.primaryButton(tx('Doğrulama sayfasını aç'), busy: false, onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
-                    onPressed: () => SharePlus.instance.share(ShareParams(text: '${r['label']} — Arcon Academy sertifikam: $url')),
+                    onPressed: () => SharePlus.instance.share(ShareParams(text: tx('{0} — Arcon Academy sertifikam: {1}', [r['label'], url]))),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: c.ink,
                       side: BorderSide(color: c.line),
@@ -252,7 +269,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.ios_share_rounded, size: 18),
-                    label: Text('Paylaş', style: c.text(14, weight: FontWeight.w700)),
+                    label: Text(tx('Paylaş'), style: c.text(14, weight: FontWeight.w700)),
                   ),
                 ],
               ],
@@ -289,8 +306,215 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
           (id: '${x['id']}', label: '${x['label']}', desc: '${x['desc'] ?? ''}', slugs: _strs(x['slugs'])),
       ];
       if (j['path'] is String && '${j['path']}'.isNotEmpty) _path = '${j['path']}';
+      _tracks = ((j['tracks'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+    });
+    _applyInitialTrack();
+  }
+
+  void _applyInitialTrack() {
+    final key = widget.initialTrack;
+    if (_initialTrackDone || key == null || key.isEmpty) return;
+    final t = _tracks.where((x) => x['key'] == key).firstOrNull;
+    if (t == null && _tracks.isNotEmpty) {
+      _initialTrackDone = true;
+      return;
+    }
+    if (t == null) {
+      // Eski sunucu: kategori kartları yok, yalnızca filtre
+      if (_cats.any((x) => x.key == key)) setState(() => _cat = key);
+      return;
+    }
+    _initialTrackDone = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openTrack(t);
     });
   }
+
+  /// Kategori kartı: eğitimi varsa katalogda o kategori, yoksa "Hazırlanıyor" penceresi (web ak-soon).
+  void _openTrack(Map<String, dynamic> t) {
+    if (t['live'] == true) {
+      setState(() {
+        _tab = 0;
+        _cat = '${t['key']}';
+        _query = '';
+        _search.clear();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _catalogKey.currentContext;
+        if (ctx != null) Scrollable.ensureVisible(ctx, duration: Motion.of(context, Motion.normal), curve: Curves.easeOutCubic);
+      });
+      return;
+    }
+    final soon = ((t['soon'] as Map?) ?? const {}).cast<String, dynamic>();
+    final items = ((soon['items'] as List?) ?? const []).map((e) => '$e').toList();
+    final hasAi = _tracks.any((x) => x['key'] == 'ai' && x['live'] == true);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final c = ArconMono.of(ctx);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: CachedNetworkImage(
+                      imageUrl: '${t['image']}',
+                      memCacheWidth: 900,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      errorWidget: (_, _, _) => ColoredBox(color: c.field),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(6)),
+                      child: Text(trUpper(tx('Hazırlanıyor')), style: c.text(10, weight: FontWeight.w800, color: c.bg, spacing: 0.8)),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('${t['label']}', style: c.text(12.5, weight: FontWeight.w700, color: c.muted))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('${soon['title'] ?? t['label']}', style: c.text(21, weight: FontWeight.w800, height: 1.25)),
+                if ('${soon['lead'] ?? ''}'.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('${soon['lead']}', style: c.text(14, color: c.muted, height: 1.45)),
+                ],
+                if (items.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(tx('İçinde neler olacak?'), style: c.text(13.5, weight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  for (final it in items)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(Icons.check_rounded, size: 17, color: c.ink)),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(it, style: c.text(14, height: 1.4))),
+                        ],
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 12),
+                Text(
+                  tx('Eğitimler hazır olduğunda bu kart açılacak; ilk sen başlayabileceksin.'),
+                  style: c.text(12.5, color: c.faint, height: 1.4),
+                ),
+                const SizedBox(height: 16),
+                c.primaryButton(tx('Anladım'), busy: false, onPressed: () => Navigator.pop(ctx)),
+                if (hasAi) ...[
+                  const SizedBox(height: 4),
+                  Center(
+                    child: TextButton(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        final ai = _tracks.firstWhere((x) => x['key'] == 'ai');
+                        _openTrack(ai);
+                      },
+                      style: TextButton.styleFrom(foregroundColor: c.ink),
+                      child: Text(tx('AI eğitimlerine göz at'), style: c.text(14, weight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Webdeki "Kategoriler" şeridi: dikey görselli kartlar (eğitimi olmayanlarda "Hazırlanıyor").
+  Widget _trackStrip(ArconMono c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(trUpper(tx('Kategoriler')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 204,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          itemCount: _tracks.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (_, i) {
+            final t = _tracks[i];
+            final live = t['live'] == true;
+            final n = _i(t['count']);
+            return PressScale(
+              child: GestureDetector(
+                onTap: () => _openTrack(t),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: SizedBox(
+                    width: 136,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        CachedNetworkImage(
+                          imageUrl: '${t['image']}',
+                          memCacheWidth: 420,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => ColoredBox(color: c.field),
+                          errorWidget: (_, _, _) => ColoredBox(color: c.ink),
+                        ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: [0.45, 1],
+                              colors: [Colors.transparent, Color(0xCC000000)],
+                            ),
+                          ),
+                        ),
+                        if (!live)
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(6)),
+                              child: Text(
+                                trUpper(tx('Hazırlanıyor')),
+                                style: c.text(8.5, weight: FontWeight.w800, color: Colors.white, spacing: 0.6),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          left: 10,
+                          right: 10,
+                          bottom: 10,
+                          child: Text(
+                            live && n > 0 ? '${t['label']} · $n' : '${t['label']}',
+                            maxLines: 3,
+                            style: c.text(13, weight: FontWeight.w800, color: Colors.white, height: 1.25),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  );
 
   Future<void> _load({bool force = false}) async {
     try {
@@ -300,7 +524,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_modules == null && serverLacksApi(e)) {
-        openWebFallback(context, session: widget.session, config: widget.config, title: 'ARCON ACADEMY', path: 'ai-akademi');
+        openWebFallback(context, session: widget.session, config: widget.config, title: tx('ARCON ACADEMY'), path: 'ai-akademi');
         return;
       }
       setState(() => _error = e.message);
@@ -344,12 +568,12 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Geri',
+                      tooltip: tx('Geri'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back_rounded, color: c.ink),
                     ),
                     Text.rich(
-                      TextSpan(children: [const TextSpan(text: 'ARCON '), TextSpan(text: 'ACADEMY', style: TextStyle(color: c.ink))]),
+                      TextSpan(children: [const TextSpan(text: 'ARCON '), TextSpan(text: tx('ACADEMY'), style: TextStyle(color: c.ink))]),
                       style: c.text(19, weight: FontWeight.w800, spacing: 0.4),
                     ),
                     const Spacer(),
@@ -362,7 +586,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                           children: [
                             Icon(Icons.local_fire_department_outlined, size: 16, color: c.ink),
                             const SizedBox(width: 4),
-                            Text('$streakWeeks hafta', style: c.text(12, weight: FontWeight.w700)),
+                            Text(tx('{0} hafta', [streakWeeks]), style: c.text(12, weight: FontWeight.w700)),
                           ],
                         ),
                       ),
@@ -413,7 +637,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
       margin: const EdgeInsets.fromLTRB(20, 4, 20, 8),
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(13), border: Border.all(color: c.line)),
-      child: Row(children: [seg(0, 'Ana Sayfa'), seg(1, 'Yol haritam'), seg(2, 'İlerleme'), seg(3, 'Liderlik')]),
+      child: Row(children: [seg(0, tx('Ana Sayfa')), seg(1, tx('Yol haritam')), seg(2, tx('İlerleme')), seg(3, tx('Liderlik'))]),
     );
   }
 
@@ -433,9 +657,9 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$_done / $_total eğitim', style: c.text(24, weight: FontWeight.w800, color: fg, spacing: -0.6)),
+          Text(tx('{0} / {1} eğitim', [_done, _total]), style: c.text(24, weight: FontWeight.w800, color: fg, spacing: -0.6)),
           const SizedBox(height: 2),
-          Text('tamamlandı', style: c.text(13, color: fg.withValues(alpha: 0.65))),
+          Text(tx('tamamlandı'), style: c.text(13, color: fg.withValues(alpha: 0.65))),
           const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
@@ -448,7 +672,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  met ? 'Bu haftanın hedefi tamam ($weekDone/$goal)' : 'Bu hafta $goal modül hedefi · $weekDone tamamlandı',
+                  met ? tx('Bu haftanın hedefi tamam ({0}/{1})', [weekDone, goal]) : tx('Bu hafta {0} modül hedefi · {1} tamamlandı', [goal, weekDone]),
                   style: c.text(12.5, weight: FontWeight.w600, color: fg.withValues(alpha: 0.8)),
                 ),
               ),
@@ -461,7 +685,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                 Icon(Icons.leaderboard_outlined, size: 16, color: fg.withValues(alpha: 0.8)),
                 const SizedBox(width: 6),
                 Text(
-                  'Liderlikte ${_i(_home!['rank'])}. sıradasın · ${_i(_home!['ranked'])} kişi',
+                  tx('Liderlikte {0}. sıradasın · {1} kişi', [_i(_home!['rank']), _i(_home!['ranked'])]),
                   style: c.text(12.5, weight: FontWeight.w600, color: fg.withValues(alpha: 0.8)),
                 ),
               ],
@@ -504,11 +728,12 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
             style: c.text(15, weight: FontWeight.w500),
             cursorColor: c.ink,
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-            decoration: c.input('Eğitim ara', Icons.search_rounded),
+            decoration: c.input(tx('Eğitim ara'), Icons.search_rounded),
             onChanged: (v) => setState(() => _query = v.trim()),
           ),
           const SizedBox(height: 14),
           if (q.isEmpty && featured != null) ...[_featuredCard(c, featured), const SizedBox(height: 14)],
+          if (q.isEmpty && _tracks.isNotEmpty) ...[_trackStrip(c), const SizedBox(height: 16)],
           if (q.isEmpty && cont.isNotEmpty) ...[_continueCard(c, cont), const SizedBox(height: 14)],
           if (q.isEmpty) _hero(c),
           if (q.isEmpty && ((_home?['badges'] as List?)?.isNotEmpty ?? false)) ...[const SizedBox(height: 12), _badges(c)],
@@ -526,7 +751,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(trUpper('Günün ipucu'), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                        Text(trUpper(tx('Günün ipucu')), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                         if ('${_tip!['title']}'.isNotEmpty) Text('${_tip!['title']}', style: c.text(14, weight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text('${_tip!['body']}', style: c.text(13, color: c.muted, height: 1.45)),
@@ -537,7 +762,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 18),
+          SizedBox(key: _catalogKey, height: 18),
           SizedBox(
             height: 38,
             child: ListView(
@@ -567,7 +792,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
           if (visible.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 40),
-              child: Center(child: Text(q.isNotEmpty ? '"$_query" için eğitim bulunamadı' : 'Bu kategoride eğitim yok', style: c.text(14, color: c.muted))),
+              child: Center(child: Text(q.isNotEmpty ? tx('"{0}" için eğitim bulunamadı', [_query]) : tx('Bu kategoride eğitim yok'), style: c.text(14, color: c.muted))),
             )
           else
             for (final m in visible) ...[const SizedBox(height: 10), _moduleCard(c, m)],
@@ -598,7 +823,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(trUpper('Haftanın eğitimi'), style: c.text(10.5, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
+                      Text(trUpper(tx('Haftanın eğitimi')), style: c.text(10.5, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
                       const SizedBox(height: 4),
                       Text(m.name, style: c.text(19, weight: FontWeight.w800, spacing: -0.3)),
                       if (m.tagline.isNotEmpty) ...[
@@ -606,7 +831,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                         Text(m.tagline, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(13, color: c.muted, height: 1.4)),
                       ],
                       const SizedBox(height: 10),
-                      Text(m.progress.seen ? 'Devam et →' : 'Başla →', style: c.text(13.5, weight: FontWeight.w800)),
+                      Text(m.progress.seen ? tx('Devam et →') : tx('Başla →'), style: c.text(13.5, weight: FontWeight.w800)),
                     ],
                   ),
                 ),
@@ -623,7 +848,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(trUpper('Kaldığın yerden devam et'), style: c.text(10.5, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
+            Text(trUpper(tx('Kaldığın yerden devam et')), style: c.text(10.5, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
             for (final it in items)
               InkWell(
                 onTap: () {
@@ -714,7 +939,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: EdgeInsets.fromLTRB(20, 6, 20, 24 + pad.bottom),
         children: [
-          Text('Rolüne uygun öğrenme yolunu seç; eğitimler sırayla önüne gelsin.', style: c.text(13.5, color: c.muted, height: 1.4)),
+          Text(tx('Rolüne uygun öğrenme yolunu seç; eğitimler sırayla önüne gelsin.'), style: c.text(13.5, color: c.muted, height: 1.4)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
@@ -739,7 +964,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
             const SizedBox(height: 14),
             if (cur.desc.isNotEmpty) Text(cur.desc, style: c.text(14, height: 1.45)),
             const SizedBox(height: 10),
-            Text('$done / ${list.length} eğitim tamamlandı', style: c.text(12.5, weight: FontWeight.w700, color: c.muted)),
+            Text(tx('{0} / {1} eğitim tamamlandı', [done, list.length]), style: c.text(12.5, weight: FontWeight.w700, color: c.muted)),
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(99),
@@ -773,9 +998,9 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                     Text(label, style: c.text(14.5, weight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     if (earned)
-                      Text(scope != null ? 'Tamamlandı · sertifikanı görüntüle' : 'Tamamlandı', style: c.text(12.5, color: c.muted))
+                      Text(scope != null ? tx('Tamamlandı · sertifikanı görüntüle') : tx('Tamamlandı'), style: c.text(12.5, color: c.muted))
                     else ...[
-                      Text('$d / $t modül', style: c.text(12.5, color: c.muted)),
+                      Text(tx('{0} / {1} modül', [d, t]), style: c.text(12.5, color: c.muted)),
                       const SizedBox(height: 5),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(99),
@@ -791,7 +1016,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                     : TextButton(
                         onPressed: () => _openCert(scope),
                         style: TextButton.styleFrom(foregroundColor: c.ink),
-                        child: Text('Gör', style: c.text(13, weight: FontWeight.w800)),
+                        child: Text(tx('Gör'), style: c.text(13, weight: FontWeight.w800)),
                       ),
             ],
           ),
@@ -802,14 +1027,14 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
         const SizedBox(height: 18),
         Row(
           children: [
-            Text(trUpper('Sertifikalar'), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Sertifikalar')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(width: 10),
             Expanded(child: Container(height: 1, color: c.line)),
           ],
         ),
         for (final g in groups)
           tile('${g['label']}', _i(g['done']), _i(g['total']), g['earned'] == true, g['verifiable'] == true ? '${g['key']}' : null),
-        tile('Akademi Mezuniyeti', _i(master['done']), _i(master['total']), master['earned'] == true, 'master'),
+        tile(tx('Akademi Mezuniyeti'), _i(master['done']), _i(master['total']), master['earned'] == true, 'master'),
       ],
     );
   }
@@ -878,10 +1103,10 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
                         spacing: 4,
                         runSpacing: 4,
                         children: [
-                          _chip(c, m.hasVideo ? 'Video' : 'Rehber', icon: m.hasVideo ? Icons.play_arrow_rounded : Icons.menu_book_outlined),
-                          if (m.hasQuiz) _chip(c, 'Test', icon: Icons.quiz_outlined),
-                          if (m.required) _chip(c, 'Zorunlu', strong: true),
-                          _chip(c, '~${m.minutes} dk'),
+                          _chip(c, m.hasVideo ? tx('Video') : tx('Rehber'), icon: m.hasVideo ? Icons.play_arrow_rounded : Icons.menu_book_outlined),
+                          if (m.hasQuiz) _chip(c, tx('Test'), icon: Icons.quiz_outlined),
+                          if (m.required) _chip(c, tx('Zorunlu'), strong: true),
+                          _chip(c, tx('~{0} dk', [m.minutes])),
                         ],
                       ),
                       if (!p.completed && p.ratio > 0) ...[
@@ -942,9 +1167,9 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
         children: [
           _hero(c),
           _certSection(c),
-          section('Devam eden', inProgress),
-          section('Tamamlanan', done),
-          section('Başlanmamış', todo),
+          section(tx('Devam eden'), inProgress),
+          section(tx('Tamamlanan'), done),
+          section(tx('Başlanmamış'), todo),
         ],
       ),
     );
@@ -983,7 +1208,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                r['is_me'] == true ? '${r['name']} (sen)' : '${r['name']}',
+                r['is_me'] == true ? tx('{0} (sen)', [r['name']]) : '${r['name']}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: c.text(14.5, weight: FontWeight.w700, color: highlight ? c.bg : c.ink),
@@ -993,7 +1218,7 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text('${r['completed']}/$total', style: c.text(13.5, weight: FontWeight.w800, color: highlight ? c.bg : c.ink)),
-                Text('test %${r['quiz_pct']}', style: c.text(11, color: highlight ? c.bg.withValues(alpha: 0.7) : c.muted)),
+                Text(tx('test %{0}', [r['quiz_pct']]), style: c.text(11, color: highlight ? c.bg.withValues(alpha: 0.7) : c.muted)),
               ],
             ),
           ],
@@ -1009,17 +1234,17 @@ class _AkademiHomeScreenState extends State<AkademiHomeScreen> {
         padding: EdgeInsets.fromLTRB(20, 6, 20, 24 + pad.bottom),
         children: [
           if (me != null) ...[
-            Text(trUpper('Senin sıran'), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Senin sıran')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(height: 8),
             row(me, highlight: true),
             const SizedBox(height: 10),
           ],
-          Text('${trUpper('Liderlik')}  ${_i(b['count'])} kişi', style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+          Text(tx('{0}  {1} kişi', [trUpper(tx('Liderlik')), _i(b['count'])]), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
           const SizedBox(height: 8),
           if (rows.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 30),
-              child: Center(child: Text('Henüz tamamlanan eğitim yok', style: c.text(14, color: c.muted))),
+              child: Center(child: Text(tx('Henüz tamamlanan eğitim yok'), style: c.text(14, color: c.muted))),
             )
           else
             for (final r in rows) row(r),
@@ -1088,7 +1313,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_d == null && serverLacksApi(e)) {
-        openWebFallback(context, session: widget.session, config: widget.config, title: 'ARCON ACADEMY', path: 'ai-akademi_detay.php?m=${widget.slug}');
+        openWebFallback(context, session: widget.session, config: widget.config, title: tx('ARCON ACADEMY'), path: 'ai-akademi_detay.php?m=${widget.slug}');
         return;
       }
       setState(() => _error = e.message);
@@ -1174,7 +1399,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
       if (mounted) {
         setState(() => _noteStatus = '${r['status']}');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_noteAsTip ? 'Notun kaydedildi, ipucu önerin onaya gönderildi' : 'Notun kaydedildi')),
+          SnackBar(content: Text(_noteAsTip ? tx('Notun kaydedildi, ipucu önerin onaya gönderildi') : tx('Notun kaydedildi'))),
         );
       }
     } on ArconApiException catch (e) {
@@ -1189,7 +1414,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
     if (_taskSending) return;
     final t = _task.text.trim();
     if (t.length < 20) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Görevi biraz daha anlat (en az 20 karakter)')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx('Görevi biraz daha anlat (en az 20 karakter)'))));
       return;
     }
     setState(() => _taskSending = true);
@@ -1274,10 +1499,10 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        _pill(c, Icons.schedule_rounded, '~${m.minutes} dk'),
-                        if (m.hasQuiz) _pill(c, Icons.quiz_outlined, '${d.quiz.length} soruluk test'),
-                        if (m.required) _pill(c, Icons.priority_high_rounded, 'Zorunlu', strong: true),
-                        if (_completed) _pill(c, Icons.check_rounded, 'Tamamlandı', strong: true),
+                        _pill(c, Icons.schedule_rounded, tx('~{0} dk', [m.minutes])),
+                        if (m.hasQuiz) _pill(c, Icons.quiz_outlined, tx('{0} soruluk test', [d.quiz.length])),
+                        if (m.required) _pill(c, Icons.priority_high_rounded, tx('Zorunlu'), strong: true),
+                        if (_completed) _pill(c, Icons.check_rounded, tx('Tamamlandı'), strong: true),
                       ],
                     ),
                     if (m.progress.outdated && !_completed) ...[
@@ -1291,7 +1516,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'İçerik güncellendi. Eğitimi yeniden tamamlaman gerekiyor.',
+                                tx('İçerik güncellendi. Eğitimi yeniden tamamlaman gerekiyor.'),
                                 style: c.text(13, weight: FontWeight.w600, height: 1.4),
                               ),
                             ),
@@ -1299,20 +1524,20 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                         ),
                       ),
                     ],
-                    if (d.when.isNotEmpty) _section(c, 'Öğrenecekleriniz', [for (final w in d.when) _bullet(c, w)]),
-                    _section(c, 'Nasıl kullanılır?', [
+                    if (d.when.isNotEmpty) _section(c, tx('Öğrenecekleriniz'), [for (final w in d.when) _bullet(c, w)]),
+                    _section(c, tx('Nasıl kullanılır?'), [
                       for (var i = 0; i < d.steps.length; i++) _step(c, i + 1, d.steps[i]),
-                      if (d.steps.isEmpty) Text('Modülü aç, rehberdeki adımları izle ve sonucu kaydet.', style: c.text(14.5, color: c.muted)),
+                      if (d.steps.isEmpty) Text(tx('Modülü aç, rehberdeki adımları izle ve sonucu kaydet.'), style: c.text(14.5, color: c.muted)),
                     ]),
-                    if (d.purpose.isNotEmpty) _section(c, 'Açıklama', [Text(d.purpose, style: c.text(15, height: 1.6))]),
-                    if (d.tips.isNotEmpty) _section(c, 'İpuçları', [for (final t in d.tips) _bullet(c, t, icon: Icons.lightbulb_outline_rounded)]),
+                    if (d.purpose.isNotEmpty) _section(c, tx('Açıklama'), [Text(d.purpose, style: c.text(15, height: 1.6))]),
+                    if (d.tips.isNotEmpty) _section(c, tx('İpuçları'), [for (final t in d.tips) _bullet(c, t, icon: Icons.lightbulb_outline_rounded)]),
                     if (m.hasQuiz && d.quiz.isNotEmpty) _quizCard(c, d),
                     _noteCard(c, d),
                     _taskCard(c, d),
                     const SizedBox(height: 22),
                     if (!m.hasQuiz)
                       c.primaryButton(
-                        _completed ? 'Tamamlandı · geri al' : 'Tamamlandı olarak işaretle',
+                        _completed ? tx('Tamamlandı · geri al') : tx('Tamamlandı olarak işaretle'),
                         busy: _busy,
                         onPressed: () => _setCompleted(!_completed),
                       ),
@@ -1327,11 +1552,11 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                        label: Text('Modüle git', style: c.text(14.5, weight: FontWeight.w700)),
+                        label: Text(tx('Modüle git'), style: c.text(14.5, weight: FontWeight.w700)),
                       ),
                     ],
                     if (d.next.isNotEmpty)
-                      _section(c, 'Sıradaki eğitimler', [
+                      _section(c, tx('Sıradaki eğitimler'), [
                         for (final n in d.next)
                           InkWell(
                             onTap: () => Navigator.of(context).pushReplacement(
@@ -1353,7 +1578,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                                       ],
                                     ),
                                   ),
-                                  Text('~${n.minutes} dk', style: c.text(12, color: c.muted)),
+                                  Text(tx('~{0} dk', [n.minutes]), style: c.text(12, color: c.muted)),
                                   const SizedBox(width: 4),
                                   Icon(Icons.chevron_right_rounded, color: c.faint),
                                 ],
@@ -1426,7 +1651,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
                           const SizedBox(width: 8),
                           Text(_fmt(v.value.duration), style: const TextStyle(color: Colors.white, fontSize: 11.5)),
                           PopupMenuButton<double>(
-                            tooltip: 'Hız',
+                            tooltip: tx('Hız'),
                             icon: Text('${v.value.playbackSpeed}x', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                             onSelected: v.setPlaybackSpeed,
                             itemBuilder: (_) => [for (final s in const [0.75, 1.0, 1.25, 1.5, 2.0]) PopupMenuItem(value: s, child: Text('${s}x'))],
@@ -1451,7 +1676,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
           children: [
             Icon(Icons.menu_book_outlined, color: c.muted),
             const SizedBox(width: 10),
-            Text(m.hasVideo ? 'Video yakında' : 'Bu eğitim rehber olarak hazırlandı', style: c.text(13.5, color: c.muted)),
+            Text(m.hasVideo ? tx('Video yakında') : tx('Bu eğitim rehber olarak hazırlandı'), style: c.text(13.5, color: c.muted)),
           ],
         ),
       );
@@ -1543,22 +1768,22 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
   Widget _quizCard(ArconMono c, AkModuleDetail d) => _card(
         c,
         icon: Icons.quiz_outlined,
-        title: 'Test',
+        title: tx('Test'),
         sub: _completed
-            ? 'Testi geçtin; istersen tekrar çözebilirsin.'
-            : '${d.quiz.length} soru · geçmek için en az ${(d.quiz.length * 0.6).ceil()} doğru. Geçince eğitim tamamlanır.',
-        children: [c.primaryButton(_completed ? 'Tekrar çöz' : 'Teste başla', busy: false, onPressed: _startQuiz)],
+            ? tx('Testi geçtin; istersen tekrar çözebilirsin.')
+            : tx('{0} soru · geçmek için en az {1} doğru. Geçince eğitim tamamlanır.', [d.quiz.length, (d.quiz.length * 0.6).ceil()]),
+        children: [c.primaryButton(_completed ? tx('Tekrar çöz') : tx('Teste başla'), busy: false, onPressed: _startQuiz)],
       );
 
   Widget _noteCard(ArconMono c, AkModuleDetail d) => _card(
         c,
         icon: Icons.sticky_note_2_outlined,
-        title: 'Notlarım',
+        title: tx('Notlarım'),
         sub: _noteStatus == 'pending'
-            ? 'İpucu önerin onay bekliyor.'
+            ? tx('İpucu önerin onay bekliyor.')
             : _noteStatus == 'approved'
-                ? 'İpucun onaylandı ve herkese görünüyor.'
-                : 'Yalnızca sen görürsün; istersen ipucu olarak öner.',
+                ? tx('İpucun onaylandı ve herkese görünüyor.')
+                : tx('Yalnızca sen görürsün; istersen ipucu olarak öner.'),
         children: [
           TextField(
             controller: _note,
@@ -1569,20 +1794,20 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             style: c.text(14.5, height: 1.45),
             cursorColor: c.ink,
-            decoration: c.input('Bu eğitimle ilgili notun…', null).copyWith(fillColor: c.bg),
+            decoration: c.input(tx('Bu eğitimle ilgili notun…'), null).copyWith(fillColor: c.bg),
           ),
           Row(
             children: [
               Switch.adaptive(value: _noteAsTip, activeTrackColor: c.ink, onChanged: (v) => setState(() => _noteAsTip = v)),
               const SizedBox(width: 6),
-              Expanded(child: Text('İpucu olarak öner (onaydan sonra herkes görür)', style: c.text(12.5, color: c.muted))),
+              Expanded(child: Text(tx('İpucu olarak öner (onaydan sonra herkes görür)'), style: c.text(12.5, color: c.muted))),
             ],
           ),
           const SizedBox(height: 6),
-          c.primaryButton('Notu kaydet', busy: _noteSaving, onPressed: _saveNote),
+          c.primaryButton(tx('Notu kaydet'), busy: _noteSaving, onPressed: _saveNote),
           if (d.communityTips.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text(trUpper('Topluluk ipuçları'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Topluluk ipuçları')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             for (final t in d.communityTips)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -1606,16 +1831,16 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
     final a = d.assignment;
     final status = '${a?['status'] ?? ''}';
     final label = switch (status) {
-      'approved' => 'Onaylandı',
-      'rejected' => 'Tekrar dene',
-      'pending' => 'İncelemede',
+      'approved' => tx('Onaylandı'),
+      'rejected' => tx('Tekrar dene'),
+      'pending' => tx('İncelemede'),
       _ => '',
     };
     return _card(
       c,
       icon: Icons.assignment_outlined,
-      title: 'Pratik görev',
-      sub: 'Öğrendiğini gerçek bir işte dene ve ne yaptığını kısaca anlat. Onaylanan görev sertifika seviyeni yükseltir.',
+      title: tx('Pratik görev'),
+      sub: tx('Öğrendiğini gerçek bir işte dene ve ne yaptığını kısaca anlat. Onaylanan görev sertifika seviyeni yükseltir.'),
       children: [
         if (a != null) ...[
           Container(
@@ -1626,7 +1851,7 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
               children: [
                 Row(
                   children: [
-                    Text(trUpper('Son gönderim'), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                    Text(trUpper(tx('Son gönderim')), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                     const Spacer(),
                     if (label.isNotEmpty)
                       Container(
@@ -1657,10 +1882,10 @@ class _AkademiModuleScreenState extends State<AkademiModuleScreen> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             style: c.text(14.5, height: 1.45),
             cursorColor: c.ink,
-            decoration: c.input('Ne yaptın, sonuç ne oldu? (en az 20 karakter)', null).copyWith(fillColor: c.bg),
+            decoration: c.input(tx('Ne yaptın, sonuç ne oldu? (en az 20 karakter)'), null).copyWith(fillColor: c.bg),
           ),
           const SizedBox(height: 6),
-          c.primaryButton('Görevi gönder', busy: _taskSending, onPressed: _sendTask),
+          c.primaryButton(tx('Görevi gönder'), busy: _taskSending, onPressed: _sendTask),
         ],
       ],
     );
@@ -1718,7 +1943,7 @@ class _QuizScreenState extends State<_QuizScreen> {
                     onPressed: () => Navigator.of(context).pop(_result?['passed'] == true),
                     icon: Icon(Icons.close_rounded, color: c.ink),
                   ),
-                  Expanded(child: Text('${widget.title} · Test', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(16, weight: FontWeight.w800))),
+                  Expanded(child: Text(tx('{0} · Test', [widget.title]), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(16, weight: FontWeight.w800))),
                   if (_result == null) Text('${_index + 1}/${widget.quiz.length}', style: c.text(13, weight: FontWeight.w700, color: c.muted)),
                 ],
               ),
@@ -1768,7 +1993,7 @@ class _QuizScreenState extends State<_QuizScreen> {
                       child: Opacity(
                         opacity: _answers[_index] == null ? 0.4 : 1,
                         child: c.primaryButton(
-                          _index == widget.quiz.length - 1 ? 'Gönder' : 'Sonraki',
+                          _index == widget.quiz.length - 1 ? tx('Gönder') : tx('Sonraki'),
                           busy: _sending,
                           onPressed: () {
                             if (_answers[_index] == null) return;
@@ -1849,10 +2074,10 @@ class _QuizScreenState extends State<_QuizScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        Text(passed ? 'Tebrikler, geçtin!' : 'Az kaldı', style: c.text(28, weight: FontWeight.w800, spacing: -0.8)),
+        Text(passed ? tx('Tebrikler, geçtin!') : tx('Az kaldı'), style: c.text(28, weight: FontWeight.w800, spacing: -0.8)),
         const SizedBox(height: 6),
         Text(
-          '${r['correct']} / ${r['total']} doğru · geçme sınırı ${r['pass']}.${passed ? ' Eğitim tamamlandı olarak işaretlendi.' : ' Tekrar deneyebilirsin.'}',
+          tx('{0} / {1} doğru · geçme sınırı {2}.{3}', [r['correct'], r['total'], r['pass'], passed ? tx(' Eğitim tamamlandı olarak işaretlendi.') : tx(' Tekrar deneyebilirsin.')]),
           style: c.text(14.5, color: c.muted, height: 1.5),
         ),
         const SizedBox(height: 22),
@@ -1875,7 +2100,7 @@ class _QuizScreenState extends State<_QuizScreen> {
                 if (results[i]['correct'] != true) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Doğru cevap: ${widget.quiz[i].options.elementAtOrNull(_i(results[i]['correct_index'])) ?? '-'}',
+                    tx('Doğru cevap: {0}', [widget.quiz[i].options.elementAtOrNull(_i(results[i]['correct_index'])) ?? '-']),
                     style: c.text(13, weight: FontWeight.w600),
                   ),
                   if ('${results[i]['explanation'] ?? ''}'.isNotEmpty) ...[
@@ -1887,7 +2112,7 @@ class _QuizScreenState extends State<_QuizScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        c.primaryButton(passed ? 'Eğitime dön' : 'Tekrar dene', busy: false, onPressed: () {
+        c.primaryButton(passed ? tx('Eğitime dön') : tx('Tekrar dene'), busy: false, onPressed: () {
           if (passed) {
             Navigator.of(context).pop(true);
           } else {

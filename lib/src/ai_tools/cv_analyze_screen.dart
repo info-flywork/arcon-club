@@ -12,6 +12,7 @@ import '../config.dart';
 import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 String _s(Object? v) => v == null ? '' : '$v';
@@ -69,7 +70,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
     final files = await FilePicker.pickFiles();
     if (!mounted || files.isEmpty) return;
     if (!_okExt(files.first) || files.first.path == null) {
-      _toast('İş ilanı PDF ya da DOCX olmalı');
+      _toast(tx('İş ilanı PDF ya da DOCX olmalı'));
       return;
     }
     setState(() => _job = files.first);
@@ -79,7 +80,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
     final files = await FilePicker.pickFiles();
     if (!mounted || files.isEmpty) return;
     final ok = files.where((f) => _okExt(f) && f.path != null).toList();
-    if (ok.length < files.length) _toast('Yalnızca PDF ve DOCX dosyaları eklendi');
+    if (ok.length < files.length) _toast(tx('Yalnızca PDF ve DOCX dosyaları eklendi'));
     setState(() {
       for (final f in ok) {
         if (_cvs.length < 20 && !_cvs.any((c) => c.file.name == f.name)) _cvs.add(_Cv(f));
@@ -106,7 +107,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
       _compare = null;
       _compareError = null;
     });
-    final title = 'İş ilanı: ${job.name}';
+    final title = tx('İş ilanı: {0}', [job.name]);
     for (var i = 0; i < _cvs.length; i++) {
       final cv = _cvs[i];
       if (cv.state == _St.done) continue;
@@ -208,7 +209,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                       TextButton.icon(
                         onPressed: _reset,
                         icon: Icon(Icons.refresh_rounded, color: c.ink, size: 19),
-                        label: Text('Yeni analiz', style: c.text(13.5, weight: FontWeight.w700)),
+                        label: Text(tx('Yeni analiz'), style: c.text(13.5, weight: FontWeight.w700)),
                       ),
                   ],
                 ),
@@ -218,10 +219,10 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                   padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
                   children: [
                     if (!_started) ...[
-                      Text('CV analizi', style: c.text(26, weight: FontWeight.w800, spacing: -0.7)),
+                      Text(tx('CV analizi'), style: c.text(26, weight: FontWeight.w800, spacing: -0.7)),
                       const SizedBox(height: 6),
                       Text(
-                        'İş ilanını ve aday CV’lerini yükle; her aday için puanlı değerlendirme raporu, birden fazla adayda karşılaştırmalı özet hazırlayayım.',
+                        tx('İş ilanını ve aday CV’lerini yükle; her aday için puanlı değerlendirme raporu, birden fazla adayda karşılaştırmalı özet hazırlayayım.'),
                         style: c.text(14, color: c.muted, height: 1.5),
                       ),
                       const SizedBox(height: 20),
@@ -229,17 +230,17 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                     _step(
                       c,
                       n: 1,
-                      title: 'İş ilanı / görev tanımı',
+                      title: tx('İş ilanı / görev tanımı'),
                       done: _job != null,
                       child: _job == null
-                          ? _pickButton(c, Icons.upload_file_rounded, 'İş ilanını seç (PDF / DOCX)', _pickJob)
+                          ? _pickButton(c, Icons.upload_file_rounded, tx('İş ilanını seç (PDF / DOCX)'), _pickJob)
                           : _fileRow(c, _job!.name, onRemove: _started ? null : () => setState(() => _job = null)),
                     ),
                     const SizedBox(height: 12),
                     _step(
                       c,
                       n: 2,
-                      title: _cvs.isEmpty ? 'Aday CV’leri' : 'Aday CV’leri · ${_cvs.length}',
+                      title: _cvs.isEmpty ? tx('Aday CV’leri') : tx('Aday CV’leri · {0}', [_cvs.length]),
                       done: _cvs.isNotEmpty,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -247,7 +248,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                           for (final cv in (_started ? sorted : _cvs)) _cvRow(c, cv),
                           if (!_started) ...[
                             if (_cvs.isNotEmpty) const SizedBox(height: 4),
-                            _pickButton(c, Icons.person_add_alt_1_outlined, _cvs.isEmpty ? 'CV seç (birden fazla seçebilirsin)' : 'CV ekle', _pickCvs),
+                            _pickButton(c, Icons.person_add_alt_1_outlined, _cvs.isEmpty ? tx('CV seç (birden fazla seçebilirsin)') : tx('CV ekle'), _pickCvs),
                           ],
                         ],
                       ),
@@ -257,7 +258,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                       Opacity(
                         opacity: _job != null && _cvs.isNotEmpty ? 1 : 0.4,
                         child: c.primaryButton(
-                          _cvs.length > 1 ? '${_cvs.length} adayı analiz et' : 'Analizi başlat',
+                          _cvs.length > 1 ? tx('{0} adayı analiz et', [_cvs.length]) : tx('Analizi başlat'),
                           busy: false,
                           onPressed: _start,
                         ),
@@ -356,9 +357,9 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                 if (cv.state == _St.done && _s(cv.result?['recommendation']).isNotEmpty)
                   Text(_s(cv.result!['recommendation']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.muted))
                 else if (cv.state == _St.failed)
-                  Text(cv.error ?? 'Analiz yapılamadı', maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.danger))
+                  Text(cv.error ?? tx('Analiz yapılamadı'), maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.danger))
                 else if (cv.state == _St.running)
-                  Text('Analiz ediliyor…', style: c.text(12, color: c.muted))
+                  Text(tx('Analiz ediliyor…'), style: c.text(12, color: c.muted))
                 else if (cv.state == _St.done)
                   Text(cv.file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.muted)),
               ],
@@ -389,7 +390,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text('$done / ${_cvs.length} aday tamamlandı · her CV yaklaşık 1 dakika sürer', style: c.text(12.5, color: c.muted)),
+          Text(tx('{0} / {1} aday tamamlandı · her CV yaklaşık 1 dakika sürer', [done, _cvs.length]), style: c.text(12.5, color: c.muted)),
         ],
       );
 
@@ -397,12 +398,12 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
     final failed = _cvs.where((x) => x.state == _St.failed).length;
     return [
       Text(
-        failed > 0 ? '$done aday analiz edildi, $failed CV okunamadı.' : '$done aday analiz edildi. Raporu görmek için adaya dokun.',
+        failed > 0 ? tx('{0} aday analiz edildi, {1} CV okunamadı.', [done, failed]) : tx('{0} aday analiz edildi. Raporu görmek için adaya dokun.', [done]),
         style: c.text(13, color: c.muted),
       ),
       if (failed > 0) ...[
         const SizedBox(height: 10),
-        _pickButton(c, Icons.refresh_rounded, 'Okunamayanları tekrar dene', _start),
+        _pickButton(c, Icons.refresh_rounded, tx('Okunamayanları tekrar dene'), _start),
       ],
     ];
   }
@@ -420,14 +421,14 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(trUpper('Karşılaştırmalı özet'), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
+          Text(trUpper(tx('Karşılaştırmalı özet')), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
           const SizedBox(height: 4),
           if (_comparing)
             Row(
               children: [
                 SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: fg)),
                 const SizedBox(width: 10),
-                Text('Adaylar karşılaştırılıyor…', style: c.text(15, weight: FontWeight.w700, color: fg)),
+                Text(tx('Adaylar karşılaştırılıyor…'), style: c.text(15, weight: FontWeight.w700, color: fg)),
               ],
             )
           else if (_compareError != null) ...[
@@ -435,10 +436,10 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
             const SizedBox(height: 10),
             TextButton(
               onPressed: () => _runCompare(_cvs.where((x) => x.state == _St.done).toList()),
-              child: Text('Tekrar dene', style: c.text(14, weight: FontWeight.w700, color: fg)),
+              child: Text(tx('Tekrar dene'), style: c.text(14, weight: FontWeight.w700, color: fg)),
             ),
           ] else ...[
-            Text(_s(r?['position_title']).isEmpty ? 'Aday sıralaması' : _s(r!['position_title']), style: c.text(20, weight: FontWeight.w800, color: fg, spacing: -0.4)),
+            Text(_s(r?['position_title']).isEmpty ? tx('Aday sıralaması') : _s(r!['position_title']), style: c.text(20, weight: FontWeight.w800, color: fg, spacing: -0.4)),
             const SizedBox(height: 12),
             for (var i = 0; i < ranking.length; i++)
               Padding(
@@ -460,7 +461,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
               ),
             if (shortlist.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('Kısa liste: ${shortlist.join(', ')}', style: c.text(13, color: fg.withValues(alpha: 0.8), height: 1.45)),
+              Text(tx('Kısa liste: {0}', [shortlist.join(', ')]), style: c.text(13, color: fg.withValues(alpha: 0.8), height: 1.45)),
             ],
             if (_s(concl['closing']).isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -477,7 +478,7 @@ class _CvAnalyzeScreenState extends State<CvAnalyzeScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: Text('Genel özet PDF', style: c.text(14, weight: FontWeight.w700, color: fg)),
+                label: Text(tx('Genel özet PDF'), style: c.text(14, weight: FontWeight.w700, color: fg)),
               ),
             ],
           ],
@@ -586,7 +587,7 @@ class _CvReportScreen extends StatelessWidget {
               child: Row(
                 children: [
                   IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
-                  Expanded(child: Text('Aday raporu', style: c.text(17, weight: FontWeight.w800))),
+                  Expanded(child: Text(tx('Aday raporu'), style: c.text(17, weight: FontWeight.w800))),
                 ],
               ),
             ),
@@ -638,10 +639,10 @@ class _CvReportScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   if (r['report_url'] != null)
-                    c.primaryButton('PDF raporu aç', busy: false, onPressed: () => onOpen(r['report_url'] as String?)),
+                    c.primaryButton(tx('PDF raporu aç'), busy: false, onPressed: () => onOpen(r['report_url'] as String?)),
                   for (final p in _strs(fin['summary'])) Padding(padding: const EdgeInsets.only(top: 14), child: Text(p, style: c.text(14.5, height: 1.55))),
                   if (((hiring['criteria'] as List?) ?? const []).isNotEmpty)
-                    section('İşe uygunluk', [
+                    section(tx('İşe uygunluk'), [
                       for (final k in (hiring['criteria'] as List).whereType<Map>())
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -664,10 +665,10 @@ class _CvReportScreen extends StatelessWidget {
                         ),
                     ]),
                   if (_strs(a['general_evaluation']).isNotEmpty)
-                    section('Genel değerlendirme', [for (final p in _strs(a['general_evaluation'])) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(p, style: c.text(14, height: 1.55)))]),
+                    section(tx('Genel değerlendirme'), [for (final p in _strs(a['general_evaluation'])) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(p, style: c.text(14, height: 1.55)))]),
                   if (swot.isNotEmpty)
                     section('SWOT', [
-                      for (final (key, label) in const [('strengths', 'Güçlü yönler'), ('weaknesses', 'Zayıf yönler'), ('opportunities', 'Fırsatlar'), ('threats', 'Tehditler')])
+                      for (final (key, label) in [('strengths', tx('Güçlü yönler')), ('weaknesses', tx('Zayıf yönler')), ('opportunities', tx('Fırsatlar')), ('threats', tx('Tehditler'))])
                         if (_strs(swot[key]).isNotEmpty)
                           box(Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -679,7 +680,7 @@ class _CvReportScreen extends StatelessWidget {
                           )),
                     ]),
                   if (((gap['rows'] as List?) ?? const []).isNotEmpty)
-                    section('Beklenti karşılama${_s(gap['overall_gap_level']).isEmpty ? '' : ' · açık seviyesi ${_s(gap['overall_gap_level'])}'}', [
+                    section(tx('Beklenti karşılama{0}', [_s(gap['overall_gap_level']).isEmpty ? '' : tx(' · açık seviyesi {0}', [_s(gap['overall_gap_level'])])]), [
                       for (final g in (gap['rows'] as List).whereType<Map>())
                         box(Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -698,7 +699,7 @@ class _CvReportScreen extends StatelessWidget {
                         )),
                     ]),
                   if (((a['competency'] as List?) ?? const []).isNotEmpty)
-                    section('Yetkinlikler', [
+                    section(tx('Yetkinlikler'), [
                       for (final k in (a['competency'] as List).whereType<Map>())
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -711,7 +712,7 @@ class _CvReportScreen extends StatelessWidget {
                         ),
                     ]),
                   if (((a['risk_analysis'] as List?) ?? const []).isNotEmpty)
-                    section('Riskler', [
+                    section(tx('Riskler'), [
                       for (final k in (a['risk_analysis'] as List).whereType<Map>())
                         box(Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,7 +728,7 @@ class _CvReportScreen extends StatelessWidget {
                           ],
                         )),
                     ]),
-                  if (_strs(a['interview_focus']).isNotEmpty) section('Mülakatta sorulacaklar', [bullets(_strs(a['interview_focus']))]),
+                  if (_strs(a['interview_focus']).isNotEmpty) section(tx('Mülakatta sorulacaklar'), [bullets(_strs(a['interview_focus']))]),
                   if (r['cv_url'] != null) ...[
                     const SizedBox(height: 22),
                     OutlinedButton.icon(
@@ -739,7 +740,7 @@ class _CvReportScreen extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: const Icon(Icons.description_outlined, size: 18),
-                      label: Text('Adayın CV’si', style: c.text(14, weight: FontWeight.w700)),
+                      label: Text(tx('Adayın CV’si'), style: c.text(14, weight: FontWeight.w700)),
                     ),
                   ],
                 ],

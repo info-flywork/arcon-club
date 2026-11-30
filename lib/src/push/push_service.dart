@@ -14,6 +14,7 @@ import '../auth/token_store.dart';
 import '../config.dart';
 import '../talk/talk_api.dart';
 import 'incoming_callkit.dart';
+import '../i18n/i18n.dart';
 
 /// Ekran kapalıyken WhatsApp benzeri tam ekran gelen arama.
 @pragma('vm:entry-point')
@@ -33,7 +34,7 @@ Future<void> arconPushBackgroundHandler(RemoteMessage message) async {
   final callId = int.tryParse('${message.data['call_id'] ?? ''}') ?? 0;
   final channelId = int.tryParse('${message.data['channel_id'] ?? ''}') ?? 0;
   if (callId <= 0) return;
-  final name = (message.data['caller'] ?? message.data['title'] ?? message.notification?.title ?? 'ARCONNECT').toString();
+  final name = (message.data['caller'] ?? message.data['title'] ?? message.notification?.title ?? tx('ARCONNECT')).toString();
   // Uygulama kapalıyken bu işleyici bitince Android arka plan motorunu kapatır; o zaman "Reddet"
   // olayını kimse duymaz ve arayan çalmaya devam eder. Arama cevaplanana / reddedilene / süresi
   // dolana kadar beklenir (reddi ArconCallkit.listen sunucuya bildirir).
@@ -203,7 +204,7 @@ class PushService {
       final fm = FirebaseMessaging.instance;
       final perm = await fm.requestPermission(alert: true, badge: true, sound: true);
       if (perm.authorizationStatus == AuthorizationStatus.denied) {
-        lastError = 'bildirim izni reddedildi';
+        lastError = tx('bildirim izni reddedildi');
         return;
       }
       // Uygulama açıkken bildirimi LocalNotifier gösteriyor; iOS push'u ayrıca göstermesin
@@ -223,7 +224,7 @@ class PushService {
         if (initial != null) _handleTap(initial);
       }
     } catch (e) {
-      lastError = 'başlatılamadı: $e';
+      lastError = tx('başlatılamadı: {0}', [e]);
       debugPrint('[push] başlatılamadı: $e');
     }
   }
@@ -258,10 +259,10 @@ class PushService {
       if (token != null) {
         await _register(token, appVersion);
       } else {
-        lastError = 'FCM token boş';
+        lastError = tx('FCM token boş');
       }
     } catch (e) {
-      lastError = 'FCM token: $e';
+      lastError = tx('FCM token: {0}', [e]);
       debugPrint('[push] FCM token: $e');
     }
   }
@@ -287,7 +288,7 @@ class PushService {
     lastToken = token;
     final s = _session;
     if (s == null || s.user == null) {
-      lastError = 'oturum yokken token geldi';
+      lastError = tx('oturum yokken token geldi');
       return;
     }
     try {
@@ -298,7 +299,7 @@ class PushService {
       );
       lastError = '';
     } catch (e) {
-      lastError = 'cihaz kaydı: $e';
+      lastError = tx('cihaz kaydı: {0}', [e]);
       debugPrint('[push] cihaz kaydı başarısız: $e');
     }
   }
@@ -310,12 +311,12 @@ class PushService {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       final t = await FirebaseMessaging.instance.getToken();
       if (t == null) {
-        lastError = 'FCM token alınamadı';
+        lastError = tx('FCM token alınamadı');
         return;
       }
       await _register(t, _appVersion);
     } catch (e) {
-      lastError = 'FCM: $e';
+      lastError = tx('FCM: {0}', [e]);
     }
   }
 

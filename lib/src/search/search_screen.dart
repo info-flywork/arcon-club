@@ -16,9 +16,9 @@ import '../api/api_client.dart';
 import '../auth/session_controller.dart';
 import '../config.dart';
 import '../ui/mono.dart';
-import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 /// Bilgi bankası kaydı (form, şablon, nasıl yapılır).
 class KbEntry {
@@ -96,22 +96,22 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   static const _recentKey = 'arcon-search-recent';
-  static const _examples = ['İzin formunu nasıl alırım?', 'Harcama formu', 'IT destek talebi', 'ArconMag', 'AI Akademi'];
+  static List<String> get _examples => [tx('İzin formunu nasıl alırım?'), tx('Harcama formu'), tx('IT destek talebi'), tx('ArconMag'), tx('AI Akademi')];
 
   final _q = TextEditingController();
   final _focus = FocusNode();
   final _follow = TextEditingController();
   Timer? _debounce;
   String _cat = 'all';
-  List<({String key, String label})> _cats = const [
-    (key: 'all', label: 'Tümü'),
-    (key: 'kb', label: 'Bilgi Bankası'),
-    (key: 'magazine', label: 'ArconMag'),
-    (key: 'people', label: 'Kişiler'),
-    (key: 'modules', label: 'Modüller'),
-    (key: 'events', label: 'Etkinlik'),
-    (key: 'locations', label: 'Departman'),
-    (key: 'topics', label: 'Konular'),
+  List<({String key, String label})> _cats = [
+    (key: 'all', label: tx('Tümü')),
+    (key: 'kb', label: tx('Bilgi Bankası')),
+    (key: 'magazine', label: tx('ArconMag')),
+    (key: 'people', label: tx('Kişiler')),
+    (key: 'modules', label: tx('Modüller')),
+    (key: 'events', label: tx('Etkinlik')),
+    (key: 'locations', label: tx('Departman')),
+    (key: 'topics', label: tx('Konular')),
   ];
   List<SearchHit>? _hits;
   bool _loading = false;
@@ -188,7 +188,7 @@ class _SearchScreenState extends State<SearchScreen> {
           context,
           session: widget.session,
           config: widget.config,
-          title: 'ARCON SEARCH',
+          title: tx('ARCON SEARCH'),
           path: 'arcon-search-demo?q=${Uri.encodeQueryComponent(q)}',
         );
         return;
@@ -247,12 +247,12 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               ListTile(
                 leading: Icon(Icons.photo_camera_outlined, color: c.ink),
-                title: Text('Fotoğraf çek', style: c.text(15)),
+                title: Text(tx('Fotoğraf çek'), style: c.text(15)),
                 onTap: () => Navigator.pop(ctx, ImageSource.camera),
               ),
               ListTile(
                 leading: Icon(Icons.photo_library_outlined, color: c.ink),
-                title: Text('Galeriden seç', style: c.text(15)),
+                title: Text(tx('Galeriden seç'), style: c.text(15)),
                 onTap: () => Navigator.pop(ctx, ImageSource.gallery),
               ),
               const SizedBox(height: 8),
@@ -332,89 +332,20 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Geri',
+                      tooltip: tx('Geri'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back_rounded, color: c.ink),
                     ),
-                    Expanded(
-                      child: TextField(
-                        controller: _q,
-                        focusNode: _focus,
-                        autofocus: true,
-                        onChanged: _onChanged,
-                        onSubmitted: _submit,
-                        textInputAction: TextInputAction.search,
-                        style: c.text(15, weight: FontWeight.w500),
-                        cursorColor: c.ink,
-                        keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-                        decoration: c.input(
-                          'Arcon’da ara ya da sor…',
-                          Icons.search_rounded,
-                          suffix: AnimatedSwitcher(
-                            duration: Motion.of(context, Motion.fast),
-                            child: q.isEmpty
-                                ? const SizedBox.shrink(key: ValueKey('e'))
-                                : IconButton(
-                                    key: const ValueKey('x'),
-                                    icon: Icon(Icons.close_rounded, size: 18, color: c.muted),
-                                    onPressed: () {
-                                      _q.clear();
-                                      setState(() {
-                                        _hits = null;
-                                        _turns.clear();
-                                      });
-                                      _focus.requestFocus();
-                                    },
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Görselle sor',
-                      onPressed: _pickImage,
-                      icon: Icon(Icons.image_search_rounded, color: c.ink),
-                    ),
+                    Expanded(child: _searchBar(c, q)),
                   ],
                 ),
               ),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
-                  children: [
-                    for (final cat in _cats) ...[
-                      GestureDetector(
-                        onTap: () {
-                          setState(() => _cat = cat.key);
-                          if (q.length >= 2) _run(q);
-                        },
-                        child: AnimatedContainer(
-                          duration: Motion.of(context, Motion.fast),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: _cat == cat.key ? c.ink : c.bg,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: _cat == cat.key ? c.ink : c.line),
-                          ),
-                          child: Text(
-                            trUpper(cat.label),
-                            style: c.text(11, weight: FontWeight.w700, color: _cat == cat.key ? c.bg : c.ink, spacing: 0.4),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                  ],
-                ),
-              ),
-              Divider(height: 1, thickness: 1, color: c.line),
+              // Google gibi: süzgeç sekmeleri yalnız arama yapılınca (boş ekranda işe yaramıyor)
+              if (_hits != null || _turns.isNotEmpty) _tabs(c, q),
               Expanded(child: _body(c, q, pad.bottom)),
             ],
           ),
@@ -449,7 +380,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 Icon(Icons.search_off_rounded, size: 36, color: c.faint),
                 const SizedBox(height: 8),
                 Text(
-                  _turns.isEmpty ? '"$q" için sonuç yok. Aratırsan AI özetiyle cevaplamayı dener.' : '"$q" için liste sonucu yok',
+                  _turns.isEmpty ? tx('"{0}" için sonuç yok. Aratırsan AI özetiyle cevaplamayı dener.', [q]) : tx('"{0}" için liste sonucu yok', [q]),
                   textAlign: TextAlign.center,
                   style: c.text(14, color: c.muted),
                 ),
@@ -458,106 +389,251 @@ class _SearchScreenState extends State<SearchScreen> {
           )
         else if (hits != null) ...[
           Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 4),
-            child: Text('${trUpper('Sonuçlar')}  ${hits.length}', style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4)),
+            padding: const EdgeInsets.only(top: 12, bottom: 2),
+            child: Text(tx('Yaklaşık {0} sonuç', [hits.length]), style: c.text(12.5, color: c.faint)),
           ),
-          // Web gibi tek liste, alaka sırası (bilgi bankası en üstte)
-          for (final h in hits) _hitRow(c, h),
+          // Web gibi tek liste, alaka sırası (bilgi bankası en üstte); Google gibi ince ayraçlı
+          for (var i = 0; i < hits.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
+            _hitRow(c, hits[i]),
+          ],
         ],
       ],
     );
   }
 
-  Widget _emptyState(ArconMono c, double bottom) => ListView(
-    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-    padding: EdgeInsets.fromLTRB(20, 18, 20, 24 + bottom),
-    children: [
-      Text('Formu, kişiyi, haberi ya da bir işin nasıl yapılacağını sor; cevabı kaynaklarıyla birlikte getirelim.', style: c.text(14, color: c.muted, height: 1.45)),
-      const SizedBox(height: 18),
-      if (_recent.isNotEmpty) ...[
-        Row(
-          children: [
-            Text('SON ARAMALAR', style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4)),
-            const Spacer(),
-            GestureDetector(
-              onTap: _clearRecent,
-              child: Text('Temizle', style: c.text(12, weight: FontWeight.w600, color: c.muted)),
+  /// Google arama çubuğu: hap biçimi, hafif gölge; solda büyüteç, sağda temizle + görselle ara (Lens gibi).
+  Widget _searchBar(ArconMono c, String q) => Container(
+    height: 50,
+    decoration: BoxDecoration(
+      color: c.dark ? c.field : c.bg,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: c.dark ? c.line : const Color(0x14000000)),
+      boxShadow: c.dark ? null : const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 1))],
+    ),
+    child: Row(
+      children: [
+        const SizedBox(width: 16),
+        Icon(Icons.search_rounded, size: 22, color: c.muted),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _q,
+            focusNode: _focus,
+            autofocus: true,
+            onChanged: _onChanged,
+            onSubmitted: _submit,
+            textInputAction: TextInputAction.search,
+            style: c.text(16, weight: FontWeight.w500),
+            cursorColor: c.ink,
+            keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
+            decoration: InputDecoration(
+              isCollapsed: true,
+              border: InputBorder.none,
+              hintText: tx('Arcon’da ara ya da sor'),
+              hintStyle: c.text(16, color: c.faint),
             ),
-          ],
+          ),
         ),
-        const SizedBox(height: 6),
-        for (final r in _recent)
+        if (q.isNotEmpty)
+          IconButton(
+            tooltip: tx('Temizle'),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, size: 20, color: c.muted),
+            onPressed: () {
+              _q.clear();
+              setState(() {
+                _hits = null;
+                _turns.clear();
+              });
+              _focus.requestFocus();
+            },
+          ),
+        if (q.isNotEmpty) Container(width: 1, height: 22, color: c.line),
+        IconButton(
+          tooltip: tx('Görselle sor'),
+          onPressed: _pickImage,
+          icon: Icon(Icons.center_focus_weak_rounded, size: 22, color: c.ink),
+        ),
+        const SizedBox(width: 4),
+      ],
+    ),
+  );
+
+  /// Google sekmeleri: düz yazı, seçilinin altında kalın çizgi.
+  Widget _tabs(ArconMono c, String q) => Container(
+    height: 44,
+    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line))),
+    child: ListView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      children: [
+        for (final cat in _cats)
           InkWell(
-            onTap: () => _pick(r),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                children: [
-                  Icon(Icons.history_rounded, size: 19, color: c.faint),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(r, style: c.text(14.5))),
-                  Icon(Icons.north_west_rounded, size: 16, color: c.faint),
-                ],
+            onTap: () {
+              setState(() => _cat = cat.key);
+              if (q.length >= 2) _run(q);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: _cat == cat.key ? c.ink : Colors.transparent, width: 3)),
+              ),
+              child: Text(
+                cat.label,
+                style: c.text(14, weight: _cat == cat.key ? FontWeight.w700 : FontWeight.w500, color: _cat == cat.key ? c.ink : c.muted),
               ),
             ),
           ),
-        const SizedBox(height: 22),
       ],
-      Text('ÖRNEKLER', style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4)),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
+    ),
+  );
+
+  /// Google öneri satırı: solda ikon, metin, sağda kutuya taşıma oku.
+  Widget _suggestRow(ArconMono c, IconData icon, String text, {VoidCallback? onLongPress}) => InkWell(
+    onTap: () => _pick(text),
+    onLongPress: onLongPress,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 13, 8, 13),
+      child: Row(
         children: [
-          for (final s in _examples)
-            GestureDetector(
-              onTap: () => _pick(s),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line)),
-                child: Text(s, style: c.text(13, weight: FontWeight.w600)),
+          Icon(icon, size: 21, color: c.muted),
+          const SizedBox(width: 18),
+          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(15.5))),
+          IconButton(
+            tooltip: tx('Kutuya al'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              _q.text = '$text ';
+              _q.selection = TextSelection.collapsed(offset: _q.text.length);
+              _focus.requestFocus();
+              _onChanged(_q.text);
+            },
+            icon: Icon(Icons.north_west_rounded, size: 18, color: c.faint),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _emptyState(ArconMono c, double bottom) => ListView(
+    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    padding: EdgeInsets.fromLTRB(0, 8, 0, 24 + bottom),
+    children: [
+      if (_recent.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+          child: Row(
+            children: [
+              Text(tx('Son aramalar'), style: c.text(13.5, weight: FontWeight.w700, color: c.muted)),
+              const Spacer(),
+              TextButton(
+                onPressed: _clearRecent,
+                style: TextButton.styleFrom(foregroundColor: c.muted),
+                child: Text(tx('Tümünü sil'), style: c.text(13, weight: FontWeight.w600, color: c.muted)),
+              ),
+            ],
+          ),
+        ),
+        for (final r in _recent) _suggestRow(c, Icons.history_rounded, r),
+        const SizedBox(height: 8),
+      ],
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+        child: Text(tx('Sık sorulanlar'), style: c.text(13.5, weight: FontWeight.w700, color: c.muted)),
+      ),
+      for (final s in _examples) _suggestRow(c, Icons.trending_up_rounded, s),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        child: Row(
+          children: [
+            Icon(Icons.auto_awesome_rounded, size: 16, color: c.faint),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                tx('Aratınca AI özeti, cevabı bilgi bankası ve ARCON sayfalarındaki kaynaklarıyla getirir.'),
+                style: c.text(12.5, color: c.faint, height: 1.4),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     ],
   );
 
+  /// Google sonuç kartı: kaynak satırı (yuvarlak ikon + kategori), büyük başlık, 2 satır özet; görsel sağda.
   Widget _hitRow(ArconMono c, SearchHit h) => InkWell(
     onTap: () => _open(h),
     child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: h.image.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: h.image,
-                      memCacheWidth: 160,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, _, _) => ColoredBox(color: c.ink, child: Icon(_icon(h.cat), size: 20, color: c.bg)),
-                    )
-                  : ColoredBox(color: c.ink, child: Icon(_icon(h.cat), size: 20, color: c.bg)),
-            ),
-          ),
-          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(trUpper(_catLabel(h.cat)), style: c.text(9.5, weight: FontWeight.w700, color: c.muted, spacing: 1)),
-                const SizedBox(height: 2),
-                Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w700, height: 1.3)),
-                if (h.blurb.isNotEmpty) Text(h.blurb, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12.5, color: c.muted)),
+                Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(color: c.field, shape: BoxShape.circle, border: Border.all(color: c.line)),
+                      child: Icon(_icon(h.cat), size: 14, color: c.ink),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_catLabel(h.cat), style: c.text(12.5, weight: FontWeight.w600)),
+                          Text(
+                            h.kb != null ? (h.kb!.category.isNotEmpty ? h.kb!.category : tx('Bilgi Bankası')) : tx('arcon › {0}', [h.path.split('?').first]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: c.text(11.5, color: c.faint),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w600, height: 1.3)),
+                if (h.blurb.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(h.blurb, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(13.5, color: c.muted, height: 1.4)),
+                ],
+                if (h.kb?.fileName.isNotEmpty ?? false) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.attach_file_rounded, size: 15, color: c.muted),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(h.kb!.fileName, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12.5, weight: FontWeight.w600, color: c.muted)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
-          if (h.kb?.fileName.isNotEmpty ?? false) ...[const SizedBox(width: 6), Icon(Icons.attach_file_rounded, size: 18, color: c.muted)],
-          Icon(Icons.chevron_right_rounded, color: c.faint),
+          if (h.image.isNotEmpty) ...[
+            const SizedBox(width: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: CachedNetworkImage(
+                imageUrl: h.image,
+                width: 84,
+                height: 84,
+                memCacheWidth: 260,
+                fit: BoxFit.cover,
+                errorWidget: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
         ],
       ),
     ),
@@ -577,7 +653,7 @@ class _SearchScreenState extends State<SearchScreen> {
             children: [
               Icon(Icons.auto_awesome_rounded, size: 18, color: c.ink),
               const SizedBox(width: 6),
-              Text(trUpper('AI özeti'), style: c.text(11, weight: FontWeight.w800, spacing: 1.3)),
+              Text(trUpper(tx('AI özeti')), style: c.text(11, weight: FontWeight.w800, spacing: 1.3)),
             ],
           ),
           for (var i = 0; i < _turns.length; i++) ...[
@@ -601,7 +677,7 @@ class _SearchScreenState extends State<SearchScreen> {
           if (!last.loading && last.error == null) ...[
             if (last.related.isNotEmpty) ...[
               const SizedBox(height: 14),
-              Text(trUpper('İlgili sorular'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+              Text(trUpper(tx('İlgili sorular')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
               for (final r in last.related)
                 InkWell(
                   onTap: () => _ask(r),
@@ -623,7 +699,7 @@ class _SearchScreenState extends State<SearchScreen> {
               style: c.text(14),
               cursorColor: c.ink,
               keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-              decoration: c.input('Devam sorusu sor', Icons.subdirectory_arrow_right_rounded),
+              decoration: c.input(tx('Devam sorusu sor'), Icons.subdirectory_arrow_right_rounded),
               onSubmitted: (v) {
                 final t = v.trim();
                 if (t.isEmpty) return;
@@ -643,7 +719,7 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)),
           const SizedBox(width: 10),
-          Expanded(child: Text('Bilgi bankası ve ARCON sayfalarına bakılıyor…', style: c.text(13.5, color: c.muted))),
+          Expanded(child: Text(tx('Bilgi bankası ve ARCON sayfalarına bakılıyor…'), style: c.text(13.5, color: c.muted))),
         ],
       );
     }
@@ -723,7 +799,7 @@ class _KbEntryScreenState extends State<KbEntryScreen> {
       final f = File('${dir.path}/$safe');
       await f.writeAsBytes(bytes);
       final r = await OpenFilex.open(f.path);
-      if (r.type != ResultType.done) messenger.showSnackBar(SnackBar(content: Text('Dosya açılamadı: ${r.message}')));
+      if (r.type != ResultType.done) messenger.showSnackBar(SnackBar(content: Text(tx('Dosya açılamadı: {0}', [r.message]))));
     } on ArconApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -742,7 +818,7 @@ class _KbEntryScreenState extends State<KbEntryScreen> {
         foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('Bilgi Bankası', style: c.text(17, weight: FontWeight.w800)),
+        title: Text(tx('Bilgi Bankası'), style: c.text(17, weight: FontWeight.w800)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
@@ -762,7 +838,7 @@ class _KbEntryScreenState extends State<KbEntryScreen> {
             ),
           const SizedBox(height: 20),
           if (k.fileName.isNotEmpty && k.filePath.isNotEmpty)
-            c.primaryButton(_downloading ? 'İndiriliyor…' : 'Dosyayı aç · ${k.fileName}', busy: _downloading, onPressed: _openFile),
+            c.primaryButton(_downloading ? tx('İndiriliyor…') : tx('Dosyayı aç · {0}', [k.fileName]), busy: _downloading, onPressed: _openFile),
           if (k.linkUrl.isNotEmpty) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
@@ -774,7 +850,7 @@ class _KbEntryScreenState extends State<KbEntryScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(k.linkLabel.isNotEmpty ? k.linkLabel : 'Bağlantıyı aç', style: c.text(14.5, weight: FontWeight.w700)),
+              label: Text(k.linkLabel.isNotEmpty ? k.linkLabel : tx('Bağlantıyı aç'), style: c.text(14.5, weight: FontWeight.w700)),
             ),
           ],
         ],

@@ -9,6 +9,7 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'mag_models.dart';
+import '../i18n/i18n.dart';
 
 /// Webdeki ArconMag ana sayfasının yeni bölümleri (arcon-mag.php, Kasım 2026):
 /// tanıtım slider'ı, markalardan haberler, İçeriden, zaman makinesi, Bu Ayın Sorusu.
@@ -225,7 +226,7 @@ class MagBrandNewsStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MagSectionHead('Markalardan haberler', action: 'Tümünü gör', onAction: onAll),
+        MagSectionHead(tx('Markalardan haberler'), action: tx('Tümünü gör'), onAction: onAll),
         SizedBox(
           height: 236,
           child: ListView.separated(
@@ -322,7 +323,7 @@ class _MagBrandNewsScreenState extends State<MagBrandNewsScreen> {
         foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('Marka Haberleri', style: c.text(18, weight: FontWeight.w800)),
+        title: Text(tx('Marka Haberleri'), style: c.text(18, weight: FontWeight.w800)),
       ),
       body: Column(
         children: [
@@ -333,7 +334,7 @@ class _MagBrandNewsScreenState extends State<MagBrandNewsScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 children: [
-                  _chip(c, 'Tümü', null, _brand == null),
+                  _chip(c, tx('Tümü'), null, _brand == null),
                   for (final b in _brands) _chip(c, '${b.name}  ${b.count}', b.name, _brand == b.name),
                 ],
               ),
@@ -351,7 +352,7 @@ class _MagBrandNewsScreenState extends State<MagBrandNewsScreen> {
                             children: [
                               const SizedBox(height: 120),
                               Text(
-                                'Henüz haber toplanmadı. Birkaç dakika sonra tekrar bak.',
+                                tx('Henüz haber toplanmadı. Birkaç dakika sonra tekrar bak.'),
                                 textAlign: TextAlign.center,
                                 style: c.text(14, color: c.muted),
                               ),
@@ -484,7 +485,7 @@ class _MagBrandItemScreenState extends State<MagBrandItemScreen> {
           Text(n.title, style: c.text(22, weight: FontWeight.w800, height: 1.25, spacing: -0.3)),
           if (n.translated && n.titleOrig.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('Otomatik çeviri · Orijinal başlık: ${n.titleOrig}', style: c.text(12, color: c.faint, height: 1.35)),
+            Text(tx('Otomatik çeviri · Orijinal başlık: {0}', [n.titleOrig]), style: c.text(12, color: c.faint, height: 1.35)),
           ],
           const SizedBox(height: 8),
           Text('${n.source}${n.ago.isNotEmpty ? ' · ${n.ago}' : ''}', style: c.text(12.5, color: c.muted)),
@@ -502,16 +503,16 @@ class _MagBrandItemScreenState extends State<MagBrandItemScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Bu, haberin kaynağında paylaşılan kısa özetidir. Haberin tamamı ${n.source} sitesinde.',
+                  tx('Bu, haberin kaynağında paylaşılan kısa özetidir. Haberin tamamı {0} sitesinde.', [n.source]),
                   style: c.text(13, color: c.muted, height: 1.4),
                 ),
                 const SizedBox(height: 12),
-                c.primaryButton('Haberin tamamını oku', busy: false, onPressed: _openSource),
+                c.primaryButton(tx('Haberin tamamını oku'), busy: false, onPressed: _openSource),
               ],
             ),
           ),
           if (_more.isNotEmpty) ...[
-            MagSectionHead('Diğer ${n.brand} haberleri'),
+            MagSectionHead(tx('Diğer {0} haberleri', [n.brand])),
             for (final m in _more)
               _BrandNewsRow(
                 item: m,
@@ -587,7 +588,7 @@ class MagLoopStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        MagSectionHead('İçeriden', action: 'Tümünü gör', onAction: onAll),
+        MagSectionHead(tx('İçeriden'), action: tx('Tümünü gör'), onAction: onAll),
         SizedBox(
           height: 300,
           child: ListView.separated(
@@ -643,7 +644,7 @@ class _MagLoopScreenState extends State<MagLoopScreen> {
         foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('İçeriden', style: c.text(18, weight: FontWeight.w800)),
+        title: Text(tx('İçeriden'), style: c.text(18, weight: FontWeight.w800)),
       ),
       body: items == null
           ? (_error == null
@@ -691,7 +692,7 @@ class MagTimeMachineSection extends StatelessWidget {
               child: p.coverUrl.isEmpty
                   ? ColoredBox(
                       color: c.line,
-                      child: Center(child: Text('Arşiv', style: c.text(12, color: c.muted))),
+                      child: Center(child: Text(tx('Arşiv'), style: c.text(12, color: c.muted))),
                     )
                   : CachedNetworkImage(imageUrl: p.coverUrl, memCacheWidth: 400, fit: BoxFit.cover),
             ),
@@ -715,14 +716,14 @@ class MagTimeMachineSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const MagSectionHead('Zaman makinesi'),
+        MagSectionHead(tx('Zaman makinesi')),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          child: Text('Arşivden bugüne: bir yıl önce bugün ve birkaç sayı önceki kapak.', style: c.text(13, color: c.muted)),
+          child: Text(tx('Arşivden bugüne: bir yıl önce bugün ve birkaç sayı önceki kapak.'), style: c.text(13, color: c.muted)),
         ),
         if (tm.issuePost != null)
-          card(tm.issuePost!, '${tm.issueAgo} sayı önce · Kapak', () => onIssue(tm.issueWeek)),
-        for (final p in tm.onThisDay.take(3)) card(p, 'Bir yıl önce bugün', () => onOpen(p)),
+          card(tm.issuePost!, tx('{0} sayı önce · Kapak', [tm.issueAgo]), () => onIssue(tm.issueWeek)),
+        for (final p in tm.onThisDay.take(3)) card(p, tx('Bir yıl önce bugün'), () => onOpen(p)),
       ],
     );
   }
@@ -770,16 +771,16 @@ class _MagPollCardState extends State<MagPollCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(trUpper(multi ? 'Bu Ayın Soruları' : 'Bu Ayın Sorusu'), style: c.text(11, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
+          Text(trUpper(multi ? tx('Bu Ayın Soruları') : tx('Bu Ayın Sorusu')), style: c.text(11, weight: FontWeight.w800, color: c.muted, spacing: 1.3)),
           for (var qi = 0; qi < polls.length; qi++) ...[
             const SizedBox(height: 12),
-            if (multi) Text('Soru ${qi + 1}', style: c.text(11.5, weight: FontWeight.w700, color: c.faint)),
+            if (multi) Text(tx('Soru {0}', [qi + 1]), style: c.text(11.5, weight: FontWeight.w700, color: c.faint)),
             Text(polls[qi].question, style: c.text(17, weight: FontWeight.w800, height: 1.3)),
             const SizedBox(height: 10),
             for (final o in polls[qi].options) _option(c, polls[qi], o),
             const SizedBox(height: 4),
             Text(
-              polls[qi].voted ? '${polls[qi].total} oy · Oyunu verdin' : '${polls[qi].total} oy',
+              polls[qi].voted ? tx('{0} oy · Oyunu verdin', [polls[qi].total]) : '${polls[qi].total} oy',
               style: c.text(12, color: c.muted),
             ),
           ],

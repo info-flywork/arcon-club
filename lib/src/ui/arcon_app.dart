@@ -13,7 +13,9 @@ import '../push/local_notifier.dart';
 import '../push/push_prefs.dart';
 import '../push/push_service.dart';
 import 'external_app.dart';
+import '../i18n/i18n.dart';
 import 'home_screen.dart';
+import 'locale_scope.dart';
 import 'login_screen.dart';
 import 'theme.dart';
 import 'theme_scope.dart';
@@ -33,6 +35,7 @@ class ArconApp extends StatefulWidget {
 
 class _ArconAppState extends State<ArconApp> {
   final _theme = ArconThemeController();
+  final _locale = ArconLocaleController();
   final _nav = GlobalKey<NavigatorState>();
   SessionStatus? _lastStatus;
 
@@ -54,6 +57,12 @@ class _ArconAppState extends State<ArconApp> {
   void initState() {
     super.initState();
     ArconCallkit.enabled = widget.config.calls;
+    // Dil: telefonda kayıtlı seçim splash sırasında yüklenir; seçim hesaba yazılır
+    _locale.load();
+    _locale.onSave = (code) async {
+      if (_session.status == SessionStatus.signedIn) await _session.api.saveLang(code);
+    };
+    AppLang.notifier.addListener(_onLang);
     Future.delayed(_minSplash, () {
       if (mounted) setState(() => _splashMinDone = true);
     });
@@ -62,6 +71,14 @@ class _ArconAppState extends State<ArconApp> {
     }
     _session.addListener(_onSession);
     PushService.onOpenTalk = _openTalkFromPush;
+  }
+
+  /// Dil değişti: açık ekranlar kapanır, uygulama yeni dille baştan kurulur
+  /// (ekranlarda önceden hesaplanmış metinler eski dilde kalmasın), dile bağlı önbellek silinir.
+  void _onLang() {
+    _nav.currentState?.popUntil((r) => r.isFirst);
+    _session.api.cache.clear();
+    if (mounted) setState(() {});
   }
 
   /// Çıkış (uygulamadan, webdeki "Çıkış Yap"tan veya oturum süresi dolunca):
@@ -74,6 +91,8 @@ class _ArconAppState extends State<ArconApp> {
       LocalNotifier.stop();
     }
     if (s == SessionStatus.signedIn && _lastStatus != SessionStatus.signedIn) {
+      // Hesapta kayıtlı dil (web ile aynı) bu telefondakinden farklıysa onu kullan
+      _locale.applyAccount(_session.user?.lang);
       // Bildirimler: profildeki anahtar (varsayılan açık); kapatıldıysa bu cihaz bildirim almaz
       PushPrefs.enabled().then((on) {
         if (on && _session.status == SessionStatus.signedIn) {
@@ -99,13 +118,17 @@ class _ArconAppState extends State<ArconApp> {
 
   @override
   void dispose() {
+    AppLang.notifier.removeListener(_onLang);
     _session.removeListener(_onSession);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return ArconThemeScope(
+    final lang = AppLang.code;
+    return ArconLocaleScope(
+      controller: _locale,
+      child: ArconThemeScope(
       controller: _theme,
       child: ValueListenableBuilder<ThemeMode>(
         valueListenable: _theme,
@@ -119,11 +142,13 @@ class _ArconAppState extends State<ArconApp> {
           // Tema geçişi anında olsun: varsayılan 200 ms'lik ara renk animasyonu her karede
           // tüm uygulamayı yeniden kurar, koyu temaya geçerken takılmaya yol açıyordu.
           themeAnimationDuration: Duration.zero,
-          // Tarih seçici vb. sistem metinleri Türkçe
-          locale: const Locale('tr'),
+          // Tarih seçici vb. sistem metinleri de uygulama dilinde
+          locale: Locale(lang),
           supportedLocales: const [Locale('tr'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          home: ListenableBuilder(
+          home: KeyedSubtree(
+            key: ValueKey(lang),
+            child: ListenableBuilder(
             listenable: _session,
             builder: (context, _) => switch (_session.status) {
               _ when !_splashMinDone => const _Splash(),
@@ -138,7 +163,9 @@ class _ArconAppState extends State<ArconApp> {
               ),
             },
           ),
+          ),
         ),
+      ),
       ),
     );
   }
@@ -196,7 +223,7 @@ class _SplashState extends State<_Splash> with SingleTickerProviderStateMixin {
                   child: child,
                 ),
                 child: Semantics(
-                  label: 'ARCON CLUB',
+                  label: tx('ARCON CLUB'),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../api/api_cache.dart';
 import '../api/api_client.dart';
 import 'talk_models.dart';
+import '../i18n/i18n.dart';
 
 /// ARCONNECT web API'si (`arcon_talk_api?action=…`). Web ile aynı uç nokta, aynı veritabanı;
 /// mobilde kimlik çerez yerine Bearer token.
@@ -37,7 +38,7 @@ class TalkApi {
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } on FormatException {
-      throw ArconApiException('bad_response', 'Sunucudan beklenmeyen yanıt.', status: res.statusCode);
+      throw ArconApiException('bad_response', tx('Sunucudan beklenmeyen yanıt.'), status: res.statusCode);
     }
     if (res.statusCode >= 400 || j['ok'] != true) {
       final e = j['error'];
@@ -53,7 +54,7 @@ class TalkApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('network', 'Bağlantı yok. Tekrar deneniyor…');
+      throw ArconApiException('network', tx('Bağlantı yok. Tekrar deneniyor…'));
     }
   }
 
@@ -65,7 +66,7 @@ class TalkApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('network', 'Bağlantı yok. Tekrar deneniyor…');
+      throw ArconApiException('network', tx('Bağlantı yok. Tekrar deneniyor…'));
     }
   }
 
@@ -312,7 +313,7 @@ class TalkApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('upload', 'Yükleme tamamlanamadı.');
+      throw ArconApiException('upload', tx('Yükleme tamamlanamadı.'));
     } finally {
       client.close();
     }

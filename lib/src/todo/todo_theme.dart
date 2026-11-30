@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../talk/talk_theme.dart';
 import '../ui/theme.dart';
+import '../i18n/i18n.dart';
 
 /// Trello pano görünümü renkleri (açık / koyu).
 class TodoColors {
@@ -80,24 +82,32 @@ class TodoColors {
   static Color statusAccent(String status) => switch (status) {
     'doing' => const Color(0xFF579DFF),
     'review' => const Color(0xFFFEA362),
+    'revise' => const Color(0xFFA78BFA),
     'done' => const Color(0xFF4BCE97),
     _ => const Color(0xFF8C9BAB),
   };
+
+  /// Öncelik rengi (web .todo-card__label--priority / --urgent).
+  static Color? priority(String p) => switch (p) {
+    'priority' => const Color(0xFFFF9F1A),
+    'urgent' => const Color(0xFFEB5A46),
+    _ => null,
+  };
 }
 
-const _months = [
-  'Oca',
-  'Şub',
-  'Mar',
-  'Nis',
+List<String> get _months => [
+  tx('Oca'),
+  tx('Şub'),
+  tx('Mar'),
+  tx('Nis'),
   'May',
   'Haz',
-  'Tem',
-  'Ağu',
-  'Eyl',
-  'Eki',
-  'Kas',
-  'Ara',
+  tx('Tem'),
+  tx('Ağu'),
+  tx('Eyl'),
+  tx('Eki'),
+  tx('Kas'),
+  tx('Ara'),
 ];
 String todoDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 String todoIsoDate(DateTime d) =>
@@ -106,35 +116,52 @@ String todoIsoDate(DateTime d) =>
 TextStyle todoText(double size, FontWeight w, Color c, {double? height}) =>
     TextStyle(fontFamily: arconFontFamily, fontSize: size, fontWeight: w, color: c, height: height);
 
-/// Kişi baş harfli yuvarlak avatar (ARCONNECT ile aynı renk mantığı).
+/// Kişi avatarı: profil fotoğrafı (web avatar_path) ya da baş harfli yuvarlak (ARCONNECT renk mantığı).
 class TodoAvatar extends StatelessWidget {
   const TodoAvatar({
     super.key,
     required this.name,
     required this.seed,
     this.size = 28,
+    this.url,
   });
   final String name;
   final Object? seed;
   final double size;
+  final String? url;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: talkAvatarColor(seed),
-      shape: BoxShape.circle,
-    ),
-    child: Text(
-      talkInitials(name),
-      style: TextStyle(
-        fontFamily: arconFontFamily,
-        color: Colors.white,
-        fontSize: size * 0.4,
-        fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final initials = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: talkAvatarColor(seed),
+        shape: BoxShape.circle,
       ),
-    ),
-  );
+      child: Text(
+        talkInitials(name),
+        style: TextStyle(
+          fontFamily: arconFontFamily,
+          color: Colors.white,
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+    final u = url;
+    if (u == null || u.isEmpty) return initials;
+    return ClipOval(
+      child: CachedNetworkImage(
+        imageUrl: u,
+        width: size,
+        height: size,
+        memCacheWidth: (size * 3).round(),
+        fit: BoxFit.cover,
+        placeholder: (_, _) => initials,
+        errorWidget: (_, _, _) => initials, // web: foto yüklenmezse baş harf
+      ),
+    );
+  }
 }

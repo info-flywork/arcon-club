@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
@@ -8,12 +9,13 @@ import '../../api/api_client.dart';
 import '../../api/models.dart';
 import '../../auth/session_controller.dart';
 import '../../config.dart';
+import '../../i18n/i18n.dart';
 import '../../push/push_prefs.dart';
 import '../../push/push_service.dart';
-import '../../talk/talk_ai_screen.dart';
 import '../mono.dart';
 import '../skeleton.dart';
 import '../external_app.dart';
+import '../locale_scope.dart';
 import '../theme_scope.dart';
 import 'club_common.dart';
 
@@ -66,11 +68,11 @@ class ClubProfileState extends State<ClubProfile> {
         final go = await showCupertinoDialog<bool>(
           context: context,
           builder: (ctx) => CupertinoAlertDialog(
-            title: const Text('Bildirim izni kapalı'),
-            content: const Text('Bildirim alabilmek için telefonun ayarlarından ARCON CLUB için bildirimlere izin ver.'),
+            title: Text(tx('Bildirim izni kapalı')),
+            content: Text(tx('Bildirim alabilmek için telefonun ayarlarından ARCON CLUB için bildirimlere izin ver.')),
             actions: [
-              CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-              CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Ayarları aç')),
+              CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+              CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Ayarları aç'))),
             ],
           ),
         );
@@ -113,16 +115,16 @@ class ClubProfileState extends State<ClubProfile> {
       context: context,
       builder: (ctx) => CupertinoActionSheet(
         actions: [
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: const Text('Fotoğraf çek')),
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: const Text('Galeriden seç')),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: Text(tx('Fotoğraf çek'))),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: Text(tx('Galeriden seç'))),
           if (user.avatarUrl != null)
             CupertinoActionSheetAction(
               isDestructiveAction: true,
               onPressed: () => Navigator.pop(ctx, 'remove'),
-              child: const Text('Fotoğrafı kaldır'),
+              child: Text(tx('Fotoğrafı kaldır')),
             ),
         ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
       ),
     );
     if (choice == null || !mounted) return;
@@ -143,7 +145,7 @@ class ClubProfileState extends State<ClubProfile> {
         await _s.api.uploadAvatar(file.path);
       }
       await _s.refreshMe();
-      if (mounted) clubToast(context, file == null ? 'Fotoğraf kaldırıldı' : 'Fotoğraf güncellendi');
+      if (mounted) clubToast(context, file == null ? tx('Fotoğraf kaldırıldı') : tx('Fotoğraf güncellendi'));
     } on ArconApiException catch (e) {
       if (mounted) clubToast(context, e.message, error: true);
     } finally {
@@ -156,30 +158,30 @@ class ClubProfileState extends State<ClubProfile> {
     if (user == null) return;
     final ok = await showClubSheet<bool>(
       context,
-      title: 'Bilgilerini düzenle',
+      title: tx('Bilgilerini düzenle'),
       builder: (ctx) => _InfoForm(session: _s, user: user),
     );
-    if (ok == true && mounted) clubToast(context, 'Profilin güncellendi');
+    if (ok == true && mounted) clubToast(context, tx('Profilin güncellendi'));
   }
 
   Future<void> _changePassword() async {
     final ok = await showClubSheet<bool>(
       context,
-      title: 'Şifre değiştir',
+      title: tx('Şifre değiştir'),
       builder: (ctx) => _PasswordForm(session: _s),
     );
-    if (ok == true && mounted) clubToast(context, 'Şifren değiştirildi');
+    if (ok == true && mounted) clubToast(context, tx('Şifren değiştirildi'));
   }
 
   Future<void> _logout() async {
     final yes = await showCupertinoDialog<bool>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('Çıkış yapılsın mı?'),
-        content: const Text('Bu cihazdaki oturumun kapanır.'),
+        title: Text(tx('Çıkış yapılsın mı?')),
+        content: Text(tx('Bu cihazdaki oturumun kapanır.')),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Çıkış yap')),
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Çıkış yap'))),
         ],
       ),
     );
@@ -190,11 +192,11 @@ class ClubProfileState extends State<ClubProfile> {
     final yes = await showCupertinoDialog<bool>(
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
-        title: const Text('Hesap silinsin mi?'),
-        content: const Text('Hesabın ve ilişkili verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.'),
+        title: Text(tx('Hesap silinsin mi?')),
+        content: Text(tx('Hesabın ve ilişkili verilerin kalıcı olarak silinir. Bu işlem geri alınamaz.')),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Sil'))),
         ],
       ),
     );
@@ -234,7 +236,7 @@ class ClubProfileState extends State<ClubProfile> {
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: EdgeInsets.fromLTRB(20, pad.top + 14, 20, 28 + pad.bottom),
         children: [
-          Text('Profil', style: c.text(30, weight: FontWeight.w800, height: 1.15, spacing: -1)),
+          Text(tx('Profil'), style: c.text(30, weight: FontWeight.w800, height: 1.15, spacing: -1)),
           const SizedBox(height: 18),
           _header(c, user),
           if (!_loaded && (_s.user?.isBeta ?? false)) ...[
@@ -242,27 +244,34 @@ class ClubProfileState extends State<ClubProfile> {
             const Shimmer(child: SkeletonBox(width: double.infinity, height: 150, radius: 18)),
           ] else if (_academy != null) ...[
             const SizedBox(height: 24),
-            const ClubSectionTitle('ARCON Academy'),
+            ClubSectionTitle(tx('ARCON Academy')),
             const SizedBox(height: 12),
             _academyCard(c, _academy!),
           ],
           const SizedBox(height: 24),
-          const ClubSectionTitle('Ayarlar'),
+          ClubSectionTitle(tx('Ayarlar')),
           const SizedBox(height: 12),
           _group(c, [
-            _row(c, Icons.badge_outlined, 'Bilgilerini düzenle', sub: 'Kullanıcı adı ve e-posta', onTap: _editInfo),
-            _row(c, Icons.lock_outline_rounded, 'Şifre değiştir', sub: 'En az 8 karakter', onTap: _changePassword),
+            _row(c, Icons.badge_outlined, tx('Bilgilerini düzenle'), sub: tx('Kullanıcı adı ve e-posta'), onTap: _editInfo),
+            _row(c, Icons.lock_outline_rounded, tx('Şifre değiştir'), sub: tx('En az 8 karakter'), onTap: _changePassword),
             _row(
               c,
               c.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-              'Koyu tema',
+              tx('Koyu tema'),
               trailing: CupertinoSwitch(value: theme.isDark(context), activeTrackColor: c.ink, onChanged: (v) => theme.setDark(v)),
             ),
             _row(
               c,
+              Iconsax.language_square_copy,
+              tx('Dil'),
+              sub: tx('Web ile aynı dil kullanılır'),
+              trailing: _langSwitch(c),
+            ),
+            _row(
+              c,
               (_pushOn ?? true) ? Iconsax.notification_copy : Iconsax.notification_bing_copy,
-              'Bildirimler',
-              sub: 'Anket, haber, mesaj ve asistan bildirimleri',
+              tx('Bildirimler'),
+              sub: tx('Anket, haber, mesaj ve asistan bildirimleri'),
               trailing: CupertinoSwitch(
                 value: _pushOn ?? true,
                 activeTrackColor: c.ink,
@@ -272,19 +281,20 @@ class ClubProfileState extends State<ClubProfile> {
           ]),
           for (final sec in menu) ...[
             const SizedBox(height: 24),
-            ClubSectionTitle(sec.section.isEmpty ? 'Diğer' : sec.section),
+            ClubSectionTitle(sec.section.isEmpty ? tx('Diğer') : tx(sec.section)),
             const SizedBox(height: 12),
             _group(c, [
               for (final it in sec.items)
-                _row(c, _menuIcon(it), it.title, sub: it.subtitle.isEmpty ? null : it.subtitle, onTap: () => _openPath(it)),
+                // Menü sunucudan Türkçe gelir (ikon seçimi Türkçe başlığa bakar); ekranda çevrilir
+                _row(c, _menuIcon(it), tx(it.title), sub: it.subtitle.isEmpty ? null : tx(it.subtitle), onTap: () => _openPath(it)),
             ]),
           ],
           const SizedBox(height: 24),
           _otherProducts(c),
           const SizedBox(height: 24),
           _group(c, [
-            _row(c, Icons.logout_rounded, 'Çıkış yap', danger: true, onTap: _logout),
-            _row(c, Icons.delete_outline_rounded, 'Hesabı sil', danger: true, onTap: _deleteAccount),
+            _row(c, Icons.logout_rounded, tx('Çıkış yap'), danger: true, onTap: _logout),
+            _row(c, Icons.delete_outline_rounded, tx('Hesabı sil'), danger: true, onTap: _deleteAccount),
           ]),
           const SizedBox(height: 18),
           Center(
@@ -395,7 +405,7 @@ class ClubProfileState extends State<ClubProfile> {
                     runSpacing: 6,
                     children: [
                       if ((user?.roleName ?? '').isNotEmpty) _chip(c, fg, trUpper(clubRoleLabel(user!.roleName))),
-                      if ((user?.isAdmin ?? false) && !clubRoleLabel(user!.roleName).contains('Yönetici')) _chip(c, fg, 'YÖNETİCİ'),
+                      if ((user?.isAdmin ?? false) && !clubRoleLabel(user!.roleName).contains('Yönetici')) _chip(c, fg, tx('YÖNETİCİ')),
                     ],
                   ),
                 ],
@@ -434,8 +444,8 @@ class ClubProfileState extends State<ClubProfile> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${a.done} / ${a.total} modül', style: c.text(16, weight: FontWeight.w800)),
-                    Text(a.master ? 'Tüm modülleri tamamladın' : 'Tamamlanan eğitimler', style: c.text(12, color: c.muted)),
+                    Text(tx('{0} / {1} modül', [a.done, a.total]), style: c.text(16, weight: FontWeight.w800)),
+                    Text(a.master ? tx('Tüm modülleri tamamladın') : tx('Tamamlanan eğitimler'), style: c.text(12, color: c.muted)),
                   ],
                 ),
               ),
@@ -444,7 +454,7 @@ class ClubProfileState extends State<ClubProfile> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text('${a.streak}', style: c.text(20, weight: FontWeight.w800, height: 1)),
-                    Text('hafta seri', style: c.text(10.5, color: c.muted)),
+                    Text(tx('hafta seri'), style: c.text(10.5, color: c.muted)),
                   ],
                 ),
             ],
@@ -463,17 +473,17 @@ class ClubProfileState extends State<ClubProfile> {
   // WhatsApp'taki "Meta'nın diğer ürünleri" gibi. Ürünler sunucunun bu kişiye açtığı modüllerden gelir
   // (yetkisi olmayan görmez); ARCONNECT ayrı uygulama olarak açılır, diğerleri Club içinde.
 
-  static const _productKeys = ['arconnect', 'ai_hub', 'people', 'todo', 'mag', 'akademi', 'idea', 'feedback', 'skor', 'search'];
+  static const _productKeys = ['arconnect'];
 
   static IconData _productIcon(String key) => clubFeatureIcon(key); // club_common: Iconsax
 
   /// "ARCON PEOPLE" → "People", "ARCONNECT" ve "ARCON AI" olduğu gibi
   static String _productName(ArconModule m) {
-    if (m.key == 'arconnect') return 'ARCONNECT';
-    if (m.key == 'ai_hub') return 'ARCON AI';
+    if (m.key == 'arconnect') return tx('ARCONNECT');
+    if (m.key == 'ai_hub') return tx('ARCON AI');
     final t = m.title.replaceFirst(RegExp(r'^ARCON\s+', caseSensitive: false), '').trim();
     if (t.isEmpty) return m.title;
-    if (t.toUpperCase() == 'TO-DO') return 'To-Do';
+    if (t.toUpperCase() == 'TO-DO') return tx('To-Do');
     return t[0].toUpperCase() + t.substring(1).toLowerCase();
   }
 
@@ -485,7 +495,7 @@ class ClubProfileState extends State<ClubProfile> {
           byKey[k]!
         else if (k == 'arconnect')
           // Sunucu göndermese de ARCONNECT her zaman (ayrı uygulama)
-          const ArconModule(key: 'arconnect', title: 'ARCONNECT', group: 'main', icon: 'chat', render: 'external', path: 'arconnect', url: ''),
+          ArconModule(key: 'arconnect', title: tx('ARCONNECT'), group: 'main', icon: 'chat', render: 'external', path: 'arconnect', url: ''),
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     return Container(
@@ -500,7 +510,7 @@ class ClubProfileState extends State<ClubProfile> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text("Arcon'un diğer ürünleri", style: c.text(14.5, weight: FontWeight.w600, color: c.ink)),
+            child: Text(tx("Arcon'un diğer ürünleri"), style: c.text(14.5, weight: FontWeight.w600, color: c.ink)),
           ),
           const SizedBox(height: 14),
           // Yana kaymaz: satır satır, telefonda 4 sütun (geniş ekranda daha fazla)
@@ -528,34 +538,14 @@ class ClubProfileState extends State<ClubProfile> {
     );
   }
 
-  void _openProduct(ArconModule m) {
-    if (m.key == 'arconnect') {
-      openExternalApp(m.external ?? ExternalApp.arconnect);
-      return;
-    }
-    // "ARCON AI" ürünü → sohbet ekranı (ai_hub web paneli değil)
-    if (m.key == 'ai_hub') {
-      final ai = _s.modules.where((x) => x.key == 'arcon_ai' || x.tool == 'new_chatbot' || x.path.toLowerCase().contains('arcon-ai')).firstOrNull;
-      if (ai != null) {
-        clubOpen(context, session: _s, config: widget.config, key: ai.key, title: ai.title);
-      } else {
-        Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => TalkAiScreen(api: _s.api, name: _s.user?.username ?? ''),
-        ));
-      }
-      return;
-    }
-    clubOpen(context, session: _s, config: widget.config, key: m.key, title: m.title);
-  }
-
   Widget _productTile(ArconMono c, ArconModule m) {
     final name = _productName(m);
     return Semantics(
       button: true,
-      label: m.key == 'arconnect' ? '$name uygulamasını aç' : '$name aç',
+      label: tx('{0} uygulamasını aç', [name]),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => _openProduct(m),
+        onTap: () => openExternalApp(m.external ?? ExternalApp.arconnect),
         child: SizedBox(
           width: double.infinity,
           child: Column(
@@ -596,6 +586,40 @@ class ClubProfileState extends State<ClubProfile> {
       ],
     ),
   );
+
+  /// TR | EN seçici: seçim hesaba yazılır (web de aynı dile geçer), uygulama yeni dille açılır.
+  Widget _langSwitch(ArconMono c) {
+    final locale = ArconLocaleScope.maybeOf(context);
+    Widget opt(String code, String label) {
+      final sel = AppLang.code == code;
+      return Semantics(
+        button: true,
+        selected: sel,
+        label: code == 'en' ? 'English' : 'Türkçe',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: sel
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  locale?.setLocale(Locale(code));
+                },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: sel ? c.ink : Colors.transparent, borderRadius: BorderRadius.circular(9)),
+            child: Text(label, style: c.text(12.5, weight: FontWeight.w800, spacing: 0.4, color: sel ? c.bg : c.muted)),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [opt('tr', 'TR'), opt('en', 'EN')]),
+    );
+  }
 
   Widget _row(ArconMono c, IconData icon, String title, {String? sub, VoidCallback? onTap, Widget? trailing, bool danger = false}) {
     final color = danger ? c.danger : c.ink;
@@ -676,32 +700,32 @@ class _InfoFormState extends State<_InfoForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_error != null) ...[c.errorBox(_error!), const SizedBox(height: 14)],
-          c.label('Kullanıcı adı'),
+          c.label(tx('Kullanıcı adı')),
           TextFormField(
             controller: _username,
             autocorrect: false,
             style: c.text(15, weight: FontWeight.w500),
             cursorColor: c.ink,
-            decoration: c.input('Kullanıcı adı', Icons.person_outline_rounded),
+            decoration: c.input(tx('Kullanıcı adı'), Icons.person_outline_rounded),
             validator: (v) {
               final t = v?.trim() ?? '';
-              if (t.length < 3 || t.length > 30) return 'Kullanıcı adı 3–30 karakter olmalı';
+              if (t.length < 3 || t.length > 30) return tx('Kullanıcı adı 3–30 karakter olmalı');
               return null;
             },
           ),
           const SizedBox(height: 14),
-          c.label('E-posta'),
+          c.label(tx('E-posta')),
           TextFormField(
             controller: _email,
             autocorrect: false,
             keyboardType: TextInputType.emailAddress,
             style: c.text(15, weight: FontWeight.w500),
             cursorColor: c.ink,
-            decoration: c.input('E-posta', Icons.mail_outline_rounded),
-            validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '') ? null : 'Geçerli bir e-posta girin',
+            decoration: c.input(tx('E-posta'), Icons.mail_outline_rounded),
+            validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '') ? null : tx('Geçerli bir e-posta girin'),
           ),
           const SizedBox(height: 20),
-          c.primaryButton('Kaydet', busy: _busy, onPressed: _save),
+          c.primaryButton(tx('Kaydet'), busy: _busy, onPressed: _save),
         ],
       ),
     );
@@ -777,30 +801,30 @@ class _PasswordFormState extends State<_PasswordForm> {
           if (_error != null) ...[c.errorBox(_error!), const SizedBox(height: 14)],
           field(
             _current,
-            'Mevcut şifre',
+            tx('Mevcut şifre'),
             '••••••••',
-            (v) => (v ?? '').isEmpty ? 'Mevcut şifreni gir' : null,
+            (v) => (v ?? '').isEmpty ? tx('Mevcut şifreni gir') : null,
             hints: const [AutofillHints.password],
           ),
           field(
             _next,
-            'Yeni şifre',
-            'En az 8 karakter',
-            (v) => (v ?? '').length < 8 ? 'Yeni şifre en az 8 karakter olmalı' : null,
+            tx('Yeni şifre'),
+            tx('En az 8 karakter'),
+            (v) => (v ?? '').length < 8 ? tx('Yeni şifre en az 8 karakter olmalı') : null,
             hints: const [AutofillHints.newPassword],
           ),
-          field(_confirm, 'Yeni şifre tekrar', 'Yeni şifreni tekrar yaz', (v) => v != _next.text ? 'Şifreler aynı değil' : null),
+          field(_confirm, tx('Yeni şifre tekrar'), tx('Yeni şifreni tekrar yaz'), (v) => v != _next.text ? tx('Şifreler aynı değil') : null),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () => setState(() => _obscure = !_obscure),
               style: TextButton.styleFrom(foregroundColor: c.muted),
               icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
-              label: Text(_obscure ? 'Şifreleri göster' : 'Şifreleri gizle', style: c.text(13, color: c.muted)),
+              label: Text(_obscure ? tx('Şifreleri göster') : tx('Şifreleri gizle'), style: c.text(13, color: c.muted)),
             ),
           ),
           const SizedBox(height: 8),
-          c.primaryButton('Şifreyi değiştir', busy: _busy, onPressed: _save),
+          c.primaryButton(tx('Şifreyi değiştir'), busy: _busy, onPressed: _save),
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'api/models.dart';
 import 'auth/session_controller.dart';
+import 'i18n/i18n.dart';
 
 /// Bir modülü yerli (Flutter) ekranla açan kurucu. Backend bir modülü
 /// `render: "native"` yaptığında ve burada karşılığı varsa bu ekran açılır;
@@ -51,5 +52,5 @@ class ArconAppConfig {
   /// Talk uygulama görünümüne geçer (mevcut ARCONNECT WebView uygulamasıyla aynı).
   /// Club: işaret yok → sayfalar webin mobil görünümüyle (üst menü, hamburger) birebir açılır.
   String get userAgentSuffix =>
-      appKey == 'arconnect' ? 'ArconConnectApp ArconMobile/$appKey' : 'ArconMobile/$appKey';
+      appKey == 'arconnect' ? tx('ArconConnectApp ArconMobile/{0}', [appKey]) : 'ArconMobile/$appKey';
 }

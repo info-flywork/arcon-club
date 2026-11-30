@@ -14,6 +14,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 /* ============================== Markalar ============================== */
 
@@ -30,21 +31,21 @@ class UtsBrand {
   final String docx;
   final bool multiFile;
 
-  static const all = <UtsBrand>[
+  static List<UtsBrand> get all => <UtsBrand>[
     UtsBrand('dfb', 'DFB', 'dfb', 'dfb', 'dfb.docx'),
-    UtsBrand('dg', 'Dolce & Gabbana', 'dg', 'dg', 'dolce_gabbana.docx'),
-    UtsBrand('dior', 'Dior', 'dior', 'dior', 'dior.docx'),
-    UtsBrand('givenchy', 'Givenchy', 'givenchy', 'givenchy', 'givenchy.docx'),
-    UtsBrand('hermes', 'Hermès', 'hermes', 'hermes', 'hermes.docx'),
+    UtsBrand('dg', tx('Dolce & Gabbana'), 'dg', 'dg', 'dolce_gabbana.docx'),
+    UtsBrand('dior', tx('Dior'), 'dior', 'dior', 'dior.docx'),
+    UtsBrand('givenchy', tx('Givenchy'), 'givenchy', 'givenchy', 'givenchy.docx'),
+    UtsBrand('hermes', tx('Hermès'), 'hermes', 'hermes', 'hermes.docx'),
     UtsBrand('lp', 'LP', 'lp', 'lp', 'lp.docx', multiFile: true),
-    UtsBrand('puig', 'Puig', 'puig', 'puig', 'puig.docx'),
-    UtsBrand('sensai', 'Sensai', 'sensai-uts', 'sensai', 'sensai.docx'),
-    UtsBrand('sisley', 'Sisley', 'sisley', 'sisley', 'sisley.docx'),
+    UtsBrand('puig', tx('Puig'), 'puig', 'puig', 'puig.docx'),
+    UtsBrand('sensai', tx('Sensai'), 'sensai-uts', 'sensai', 'sensai.docx'),
+    UtsBrand('sisley', tx('Sisley'), 'sisley', 'sisley', 'sisley.docx'),
   ];
 
   static UtsBrand? byFolder(String? f) => f == null ? null : all.where((b) => b.folder == f || b.id == f).firstOrNull;
 
-  String iconPath(bool dark) => 'uts-brands/images/${icon}_${dark ? 'dark' : 'light'}.png';
+  String iconPath(bool dark) => tx('uts-brands/images/{0}_{1}.png', [icon, dark ? 'dark' : 'light']);
 }
 
 /// ÜTS — marka seçimi (webdeki uts-brands hub'ı).
@@ -81,9 +82,9 @@ class UtsBrandHubScreen extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
                   children: [
-                    Text('Marka seç', style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
+                    Text(tx('Marka seç'), style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
                     const SizedBox(height: 6),
-                    Text('Ambalaj PDF’ini yükle; ÜTS bilgilerini çıkarıp markanın Word şablonunu hazırlayayım.', style: c.text(14, color: c.muted, height: 1.5)),
+                    Text(tx('Ambalaj PDF’ini yükle; ÜTS bilgilerini çıkarıp markanın Word şablonunu hazırlayayım.'), style: c.text(14, color: c.muted, height: 1.5)),
                     const SizedBox(height: 18),
                     GridView.count(
                       crossAxisCount: 3,
@@ -253,7 +254,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
     ..showSnackBar(SnackBar(content: Text(m)));
 
   void _fallback() =>
-      openWebFallback(context, session: widget.session, config: widget.config, title: 'ÜTS · ${_b.label}', path: widget.webPath, replace: true);
+      openWebFallback(context, session: widget.session, config: widget.config, title: tx('ÜTS · {0}', [_b.label]), path: widget.webPath, replace: true);
 
   Future<void> _loadConversations() async {
     try {
@@ -322,7 +323,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
     if (!mounted || files.isEmpty) return;
     final pdfs = files.where((f) => f.name.toLowerCase().endsWith('.pdf')).toList();
     if (pdfs.isEmpty) {
-      _toast('Sadece PDF dosyaları yüklenebilir');
+      _toast(tx('Sadece PDF dosyaları yüklenebilir'));
       return;
     }
     setState(() {
@@ -408,14 +409,14 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
               child: Row(
                 children: [
-                  Expanded(child: Text('Geçmiş · ${_b.label}', style: c.text(18, weight: FontWeight.w800))),
+                  Expanded(child: Text(tx('Geçmiş · {0}', [_b.label]), style: c.text(18, weight: FontWeight.w800))),
                   TextButton.icon(
                     onPressed: () {
                       Navigator.of(ctx).pop();
                       _newChat();
                     },
                     icon: Icon(Icons.add_rounded, color: c.ink),
-                    label: Text('Yeni', style: c.text(14, weight: FontWeight.w700)),
+                    label: Text(tx('Yeni'), style: c.text(14, weight: FontWeight.w700)),
                   ),
                 ],
               ),
@@ -423,7 +424,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
             if (_conversations.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-                child: Text('Henüz sohbet yok.', textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
+                child: Text(tx('Henüz sohbet yok.'), textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
               )
             else
               Flexible(
@@ -448,7 +449,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
       selected: _conversationId == id,
       selectedTileColor: c.field,
       leading: Icon(Icons.description_outlined, color: c.muted, size: 20),
-      title: Text(title.isEmpty ? 'Sohbet #$id' : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
+      title: Text(title.isEmpty ? tx('Sohbet #{0}', [id]) : title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
       subtitle: at == null ? null : Text(_fmtDate(at), style: c.text(12, color: c.muted)),
       onTap: () {
         before?.call();
@@ -479,13 +480,13 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
                     UtsBrandLogo(session: widget.session, brand: _b, size: 28),
                     const SizedBox(width: 10),
-                    Expanded(child: Text('ÜTS · ${_b.label}', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w800))),
+                    Expanded(child: Text(tx('ÜTS · {0}', [_b.label]), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w800))),
                     IconButton(
-                      tooltip: 'Yeni sohbet',
+                      tooltip: tx('Yeni sohbet'),
                       onPressed: _conversationId == null ? null : _newChat,
                       icon: Icon(Icons.edit_square, size: 21, color: _conversationId == null ? c.faint : c.ink),
                     ),
-                    IconButton(tooltip: 'Geçmiş', onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
+                    IconButton(tooltip: tx('Geçmiş'), onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
                   ],
                 ),
               ),
@@ -522,23 +523,23 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
         children: [
           Center(child: UtsBrandLogo(session: widget.session, brand: _b, size: 84)),
           const SizedBox(height: 16),
-          Text('${_b.label} ÜTS', textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
+          Text(tx('{0} ÜTS', [_b.label]), textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
           const SizedBox(height: 8),
           Text(
             _b.multiFile
-                ? 'Ambalaj PDF’lerini yükle; ÜTS bilgilerini çıkarıp ${_b.docx} dosyasını hazırlayayım. Sonra düzeltmeleri yazarak isteyebilirsin.'
-                : 'Ambalaj PDF’ini yükle; ÜTS bilgilerini çıkarıp ${_b.docx} dosyasını hazırlayayım. Sonra düzeltmeleri yazarak isteyebilirsin.',
+                ? tx('Ambalaj PDF’lerini yükle; ÜTS bilgilerini çıkarıp {0} dosyasını hazırlayayım. Sonra düzeltmeleri yazarak isteyebilirsin.', [_b.docx])
+                : tx('Ambalaj PDF’ini yükle; ÜTS bilgilerini çıkarıp {0} dosyasını hazırlayayım. Sonra düzeltmeleri yazarak isteyebilirsin.', [_b.docx]),
             textAlign: TextAlign.center,
             style: c.text(14.5, color: c.muted, height: 1.5),
           ),
           const SizedBox(height: 22),
-          c.primaryButton(_b.multiFile ? 'PDF’leri seç' : 'PDF seç', busy: false, onPressed: _pick),
+          c.primaryButton(_b.multiFile ? tx('PDF’leri seç') : tx('PDF seç'), busy: false, onPressed: _pick),
           if (_loadingConv) ...[
             const SizedBox(height: 24),
             const SkeletonList(count: 2, leading: false),
           ] else if (_conversations.isNotEmpty) ...[
             const SizedBox(height: 24),
-            Text(trUpper('Son sohbetler'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Son sohbetler')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(height: 4),
             for (final cv in _conversations.take(4)) _convTile(c, cv),
           ],
@@ -551,7 +552,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
           children: [
             SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)),
             const SizedBox(width: 10),
-            Expanded(child: Text('PDF inceleniyor, ÜTS belgesi hazırlanıyor… Bu birkaç dakika sürebilir.', style: c.text(13, color: c.muted))),
+            Expanded(child: Text(tx('PDF inceleniyor, ÜTS belgesi hazırlanıyor… Bu birkaç dakika sürebilir.'), style: c.text(13, color: c.muted))),
           ],
         ),
       );
@@ -599,7 +600,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (m.error)
-                  Text(m.text.isEmpty ? 'Analiz tamamlanamadı, tekrar dener misin?' : m.text, style: c.text(14.5, color: c.danger, height: 1.45))
+                  Text(m.text.isEmpty ? tx('Analiz tamamlanamadı, tekrar dener misin?') : m.text, style: c.text(14.5, color: c.danger, height: 1.45))
                 else if (m.text.isNotEmpty)
                   SelectableText(m.text, style: c.text(15, height: 1.5)),
                 if (m.url != null && m.file) ...[
@@ -682,7 +683,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(tooltip: 'PDF ekle', onPressed: _busy ? null : _pick, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
+              IconButton(tooltip: tx('PDF ekle'), onPressed: _busy ? null : _pick, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -692,7 +693,7 @@ class _UtsChatScreenState extends State<UtsChatScreen> {
                   keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                   style: c.text(15, height: 1.35),
                   cursorColor: c.ink,
-                  decoration: c.input(_conversationId == null ? 'PDF ekle veya not yaz…' : 'Düzeltme yaz (ör. hacmi 100 ml yap)…', null).copyWith(
+                  decoration: c.input(_conversationId == null ? tx('PDF ekle veya not yaz…') : tx('Düzeltme yaz (ör. hacmi 100 ml yap)…'), null).copyWith(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         isDense: true,
                       ),

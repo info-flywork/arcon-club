@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../ui/mono.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 /// Görseli yapay zekâyla değiştirme isteği (görüntüleyicideki araçlardan).
 class ImageGenOpts {
@@ -100,7 +101,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
     loadNetImage(widget.url).then((i) {
       if (mounted) setState(() => _img = i);
     }).catchError((Object _) {
-      if (mounted) setState(() => _error = 'Görsel yüklenemedi.');
+      if (mounted) setState(() => _error = tx('Görsel yüklenemedi.'));
     });
   }
 
@@ -114,15 +115,15 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
   Offset _toImg(Offset p) => (p - _shown.topLeft) * _scale;
 
   String get _title => switch (widget.tool) {
-        MarkTool.select => 'İşaretle',
-        MarkTool.comment => 'Yorum ekle',
-        MarkTool.erase => 'Sil',
+        MarkTool.select => tx('İşaretle'),
+        MarkTool.comment => tx('Yorum ekle'),
+        MarkTool.erase => tx('Sil'),
       };
 
   String get _hint => switch (widget.tool) {
-        MarkTool.select => 'Değişecek yeri çiz, ne yapılacağını aşağıya yaz.',
-        MarkTool.comment => 'Görsele dokun, o noktaya ne yapılacağını yaz.',
-        MarkTool.erase => 'Kaldırmak istediğin alanın üzerinden fırçayla geç.',
+        MarkTool.select => tx('Değişecek yeri çiz, ne yapılacağını aşağıya yaz.'),
+        MarkTool.comment => tx('Görsele dokun, o noktaya ne yapılacağını yaz.'),
+        MarkTool.erase => tx('Kaldırmak istediğin alanın üzerinden fırçayla geç.'),
       };
 
   bool get _canSend => switch (widget.tool) {
@@ -156,11 +157,11 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
               keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
               style: c.text(15),
               cursorColor: c.ink,
-              decoration: c.input('ör. Bu yazıyı kırmızı yap', null),
+              decoration: c.input(tx('ör. Bu yazıyı kırmızı yap'), null),
               onSubmitted: (v) => Navigator.of(ctx).pop(v),
             ),
             const SizedBox(height: 12),
-            c.primaryButton('Ekle', busy: false, onPressed: () => Navigator.of(ctx).pop(ctl.text)),
+            c.primaryButton(tx('Ekle'), busy: false, onPressed: () => Navigator.of(ctx).pop(ctl.text)),
           ],
         ),
       ),
@@ -229,7 +230,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
       switch (widget.tool) {
         case MarkTool.erase:
           opts = ImageGenOpts(
-            prompt: 'Fırçayla işaretlediğim bölgeyi kaldır ve çevresiyle uyumlu şekilde doldur. Geri kalan her şey aynı kalsın.',
+            prompt: tx('Fırçayla işaretlediğim bölgeyi kaldır ve çevresiyle uyumlu şekilde doldur. Geri kalan her şey aynı kalsın.'),
             imageUrl: widget.url,
             mask: await _render(mask: true),
           );
@@ -237,10 +238,10 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
           final saved = _pins.where((p) => p.text.trim().isNotEmpty).toList();
           final lines = [
             for (var i = 0; i < saved.length; i++)
-              '${i + 1}) ${saved[i].text} (soldan %${(saved[i].at.dx / img.width * 100).round()}, üstten %${(saved[i].at.dy / img.height * 100).round()})',
+              tx('{0}) {1} (soldan %{2}, üstten %{3})', [i + 1, saved[i].text, (saved[i].at.dx / img.width * 100).round(), (saved[i].at.dy / img.height * 100).round()]),
           ];
           opts = ImageGenOpts(
-            prompt: 'Görsele numaralı işaretler koydum. Her numaranın olduğu yerde şunu yap:\n${lines.join('\n')}\nBunun dışında hiçbir şeyi değiştirme. Numaralı işaretler sonuçta kalmasın.',
+            prompt: tx('Görsele numaralı işaretler koydum. Her numaranın olduğu yerde şunu yap:\n{0}\nBunun dışında hiçbir şeyi değiştirme. Numaralı işaretler sonuçta kalmasın.', [lines.join('\n')]),
             imageUrl: widget.url,
             file: await _render(mask: false),
             fileName: 'yorumlar.png',
@@ -249,7 +250,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
         case MarkTool.select:
           final note = _note.text.trim();
           opts = ImageGenOpts(
-            prompt: note.isNotEmpty ? note : 'Çizdiğim işaretlere, yazılara ve şekillere uyarak görseli düzenle. İşaretlerin kendisi sonuçta kalmasın.',
+            prompt: note.isNotEmpty ? note : tx('Çizdiğim işaretlere, yazılara ve şekillere uyarak görseli düzenle. İşaretlerin kendisi sonuçta kalmasın.'),
             imageUrl: widget.url,
             file: await _render(mask: false),
             fileName: 'cizim.png',
@@ -260,7 +261,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
     } catch (_) {
       if (mounted) {
         setState(() => _busy = false);
-        toolToast(context, 'Çizim hazırlanamadı');
+        toolToast(context, tx('Çizim hazırlanamadı'));
       }
     }
   }
@@ -347,7 +348,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
                     keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                     style: c.text(15),
                     cursorColor: c.ink,
-                    decoration: c.input('Düzenlemeyi açıkla (ör. işaretli şişeyi maviye boya)', null),
+                    decoration: c.input(tx('Düzenlemeyi açıkla (ör. işaretli şişeyi maviye boya)'), null),
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -367,7 +368,7 @@ class _ImageMarkScreenState extends State<ImageMarkScreen> {
                     ),
                   const SizedBox(height: 6),
                 ],
-                Opacity(opacity: _canSend ? 1 : 0.4, child: c.primaryButton('Yapay zekâyla uygula', busy: _busy, onPressed: _send)),
+                Opacity(opacity: _canSend ? 1 : 0.4, child: c.primaryButton(tx('Yapay zekâyla uygula'), busy: _busy, onPressed: _send)),
               ],
             ),
           ),
@@ -490,17 +491,17 @@ class _EdState {
     ..layers = [for (final l in layers) l.copy()];
 }
 
-const _fonts = [('sans', 'Modern', null), ('serif', 'Klasik', 'Georgia'), ('mono', 'Daktilo', 'Courier'), ('display', 'Afiş', 'Impact')];
-const _aspects = [(0.0, 'Orijinal'), (1.0, '1:1'), (4 / 5, '4:5'), (9 / 16, '9:16'), (16 / 9, '16:9'), (3 / 2, '3:2'), (4 / 3, '4:3'), (2 / 3, '2:3')];
-const _platforms = [
-  ('Instagram gönderi', 1080, 1080),
-  ('Instagram dikey', 1080, 1350),
-  ('Hikâye / Reels', 1080, 1920),
-  ('LinkedIn gönderi', 1200, 627),
-  ('LinkedIn kapak', 1584, 396),
-  ('E-posta başlığı', 600, 200),
-  ('Web banner', 1920, 600),
-  ('X gönderi', 1600, 900),
+List<(String, String, String?)> get _fonts => [('sans', tx('Modern'), null), ('serif', tx('Klasik'), 'Georgia'), ('mono', tx('Daktilo'), 'Courier'), ('display', tx('Afiş'), 'Impact')];
+List<(double, String)> get _aspects => [(0.0, tx('Orijinal')), (1.0, '1:1'), (4 / 5, '4:5'), (9 / 16, '9:16'), (16 / 9, '16:9'), (3 / 2, '3:2'), (4 / 3, '4:3'), (2 / 3, '2:3')];
+List<(String, int, int)> get _platforms => [
+  (tx('Instagram gönderi'), 1080, 1080),
+  (tx('Instagram dikey'), 1080, 1350),
+  (tx('Hikâye / Reels'), 1080, 1920),
+  (tx('LinkedIn gönderi'), 1200, 627),
+  (tx('LinkedIn kapak'), 1584, 396),
+  (tx('E-posta başlığı'), 600, 200),
+  (tx('Web banner'), 1920, 600),
+  (tx('X gönderi'), 1600, 900),
 ];
 const _swatches = [Color(0xFFFFFFFF), Color(0xFF0D0D0D), Color(0xFF1F2A44), Color(0xFFE02E2A), Color(0xFFF59E0B), Color(0xFF10B981), Color(0xFF3B82F6)];
 
@@ -643,7 +644,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
     loadNetImage(widget.url).then((i) {
       if (mounted) setState(() => _img = i);
     }).catchError((Object _) {
-      if (mounted) setState(() => _error = 'Görsel yüklenemedi.');
+      if (mounted) setState(() => _error = tx('Görsel yüklenemedi.'));
     });
   }
 
@@ -684,10 +685,10 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
   void _addText(String k) {
     _snap();
     final l = switch (k) {
-      'title' => _Layer.text(text: 'Başlığını yaz', fs: 0.09, y: 0.14),
-      'body' => _Layer.text(text: 'Kısa açıklama metni', fs: 0.045, y: 0.8, bold: false),
+      'title' => _Layer.text(text: tx('Başlığını yaz'), fs: 0.09, y: 0.14),
+      'body' => _Layer.text(text: tx('Kısa açıklama metni'), fs: 0.045, y: 0.8, bold: false),
       'price' => _Layer.text(text: '₺1.299', fs: 0.075, x: 0.8, y: 0.84, bg: 'box', bgColor: const Color(0xFFE02E2A), shadow: false),
-      _ => _Layer.text(text: '%30 indirim · Sadece bu hafta', fs: 0.048, y: 0.9, bg: 'band', shadow: false, upper: true),
+      _ => _Layer.text(text: tx('%30 indirim · Sadece bu hafta'), fs: 0.048, y: 0.9, bg: 'band', shadow: false, upper: true),
     };
     setState(() => _st.layers.add(l));
     _select(l);
@@ -702,7 +703,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
       setState(() => _st.layers.add(l));
       _select(l);
     } catch (_) {
-      if (mounted) toolToast(context, 'Logo yüklenemedi');
+      if (mounted) toolToast(context, tx('Logo yüklenemedi'));
     }
   }
 
@@ -720,14 +721,14 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
   String _summary() {
     final st = _st;
     final parts = <String>[
-      if (st.aspect > 0) 'kırpıldı (${_aspects.firstWhere((a) => a.$1 == st.aspect, orElse: () => (0, '')).$2})' else if (st.zoom > 1.01) 'kırpıldı',
-      if (st.b != 0) 'parlaklık ${st.b > 0 ? '+' : ''}${st.b.round()}',
+      if (st.aspect > 0) tx('kırpıldı ({0})', [_aspects.firstWhere((a) => a.$1 == st.aspect, orElse: () => (0, '')).$2]) else if (st.zoom > 1.01) tx('kırpıldı'),
+      if (st.b != 0) tx('parlaklık {0}{1}', [st.b > 0 ? '+' : '', st.b.round()]),
       if (st.c != 0) 'kontrast ${st.c > 0 ? '+' : ''}${st.c.round()}',
       if (st.s != 0 && !st.gray) 'doygunluk ${st.s > 0 ? '+' : ''}${st.s.round()}',
       if (st.gray) 'siyah-beyaz',
-      for (final l in st.layers) l.isLogo ? 'logo eklendi' : '"${l.text}" yazısı eklendi',
+      for (final l in st.layers) l.isLogo ? tx('logo eklendi') : tx('"{0}" yazısı eklendi', [l.text]),
     ];
-    return parts.isEmpty ? 'Görsel düzenlendi' : 'Düzenlendi: ${parts.join(', ')}';
+    return parts.isEmpty ? tx('Görsel düzenlendi') : tx('Düzenlendi: {0}', [parts.join(', ')]);
   }
 
   /// Son hâli istenen boyutta çizer (platform boyutunda kenarlar kırpılır).
@@ -759,7 +760,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
     } catch (e) {
       if (mounted) {
         setState(() => _busy = false);
-        toolToast(context, e is Exception ? e.toString().replaceFirst('Exception: ', '') : 'Kaydedilemedi');
+        toolToast(context, e is Exception ? e.toString().replaceFirst('Exception: ', '') : tx('Kaydedilemedi'));
       }
     }
   }
@@ -770,7 +771,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
     setState(() => _busy = true);
     try {
       final bytes = await _export(w: p.$2, h: p.$3);
-      if (mounted) await toolShareBytes(context, bytes, 'arcon-gorsel-${p.$2}x${p.$3}.png');
+      if (mounted) await toolShareBytes(context, bytes, tx('arcon-gorsel-{0}x{1}.png', [p.$2, p.$3]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -781,11 +782,11 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
     return await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Değişiklikler silinsin mi?'),
-            content: const Text('Kaydetmeden çıkarsan düzenlemeler kaybolur.'),
+            title: Text(tx('Değişiklikler silinsin mi?')),
+            content: Text(tx('Kaydetmeden çıkarsan düzenlemeler kaybolur.')),
             actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-              TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Çık')),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tx('Çık'))),
             ],
           ),
         ) ??
@@ -809,7 +810,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
           backgroundColor: c.bg,
           foregroundColor: c.ink,
           elevation: 0,
-          title: Text('Düzenle', style: c.text(17, weight: FontWeight.w800)),
+          title: Text(tx('Düzenle'), style: c.text(17, weight: FontWeight.w800)),
           actions: [
             IconButton(onPressed: _undo.isEmpty ? null : _undoLast, icon: Icon(Icons.undo_rounded, color: _undo.isEmpty ? c.faint : c.ink)),
             Padding(
@@ -819,7 +820,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
                 style: FilledButton.styleFrom(backgroundColor: c.ink, foregroundColor: c.bg, disabledBackgroundColor: c.line),
                 child: _busy && _tab != 3
                     ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.bg))
-                    : Text('Sohbete kaydet', style: c.text(13.5, weight: FontWeight.w700, color: _dirty ? c.bg : c.faint)),
+                    : Text(tx('Sohbete kaydet'), style: c.text(13.5, weight: FontWeight.w700, color: _dirty ? c.bg : c.faint)),
               ),
             ),
           ],
@@ -904,7 +905,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
         decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line), bottom: BorderSide(color: c.line))),
         child: Row(
           children: [
-            for (final (i, label, icon) in [(0, 'Kırp', Icons.crop_rounded), (1, 'Ayarlar', Icons.tune_rounded), (2, 'Yazı & Logo', Icons.text_fields_rounded), (3, 'Boyutlar', Icons.aspect_ratio_rounded)])
+            for (final (i, label, icon) in [(0, tx('Kırp'), Icons.crop_rounded), (1, tx('Ayarlar'), Icons.tune_rounded), (2, tx('Yazı & Logo'), Icons.text_fields_rounded), (3, tx('Boyutlar'), Icons.aspect_ratio_rounded)])
               Expanded(
                 child: InkWell(
                   onTap: () => setState(() {
@@ -939,7 +940,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
   Widget _wrap(List<Widget> ch) => Wrap(spacing: 6, runSpacing: 6, children: ch);
 
   List<Widget> _cropPane(ArconMono c) => [
-        Text('Oran seç; görseli iki parmakla yakınlaştırıp kaydırarak çerçevele.', style: c.text(12, color: c.muted)),
+        Text(tx('Oran seç; görseli iki parmakla yakınlaştırıp kaydırarak çerçevele.'), style: c.text(12, color: c.muted)),
         const SizedBox(height: 10),
         _wrap([
           for (final (r, label) in _aspects)
@@ -964,7 +965,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
                 _st.cx = _st.cy = 0.5;
               });
             },
-            child: Text('Kırpmayı sıfırla', style: c.text(13, weight: FontWeight.w700)),
+            child: Text(tx('Kırpmayı sıfırla'), style: c.text(13, weight: FontWeight.w700)),
           ),
         ),
       ];
@@ -990,11 +991,11 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
   List<Widget> _adjustPane(ArconMono c) => [
         _wrap([
           for (final (label, b, ct, s, g) in [
-            ('Doğal', 0.0, 0.0, 0.0, false),
-            ('Canlı', 5.0, 15.0, 30.0, false),
-            ('Sıcak', 8.0, 5.0, 15.0, false),
-            ('Yumuşak', 10.0, -15.0, -10.0, false),
-            ('Siyah-beyaz', 0.0, 10.0, 0.0, true),
+            (tx('Doğal'), 0.0, 0.0, 0.0, false),
+            (tx('Canlı'), 5.0, 15.0, 30.0, false),
+            (tx('Sıcak'), 8.0, 5.0, 15.0, false),
+            (tx('Yumuşak'), 10.0, -15.0, -10.0, false),
+            (tx('Siyah-beyaz'), 0.0, 10.0, 0.0, true),
           ])
             _chip(c, label, _st.b == b && _st.c == ct && _st.s == s && _st.gray == g, () {
               _snap();
@@ -1008,24 +1009,24 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
             }),
         ]),
         const SizedBox(height: 6),
-        _slider(c, 'Parlaklık', _st.b, (v) => _st.b = v),
-        _slider(c, 'Kontrast', _st.c, (v) => _st.c = v),
-        _slider(c, 'Doygunluk', _st.s, (v) => _st.s = v),
+        _slider(c, tx('Parlaklık'), _st.b, (v) => _st.b = v),
+        _slider(c, tx('Kontrast'), _st.c, (v) => _st.c = v),
+        _slider(c, tx('Doygunluk'), _st.s, (v) => _st.s = v),
       ];
 
   List<Widget> _textPane(ArconMono c) {
     final sel = _sel;
     return [
       _wrap([
-        _chip(c, '+ Başlık', false, () => _addText('title')),
-        _chip(c, '+ Metin', false, () => _addText('body')),
-        _chip(c, '+ Fiyat etiketi', false, () => _addText('price')),
-        _chip(c, '+ Kampanya bandı', false, () => _addText('band')),
+        _chip(c, tx('+ Başlık'), false, () => _addText('title')),
+        _chip(c, tx('+ Metin'), false, () => _addText('body')),
+        _chip(c, tx('+ Fiyat etiketi'), false, () => _addText('price')),
+        _chip(c, tx('+ Kampanya bandı'), false, () => _addText('band')),
         for (final (name, url) in widget.logoUrls) _chip(c, '+ $name', false, () => _addLogo(url)),
-        _chip(c, '+ Kendi logon', false, _addOwnLogo),
+        _chip(c, tx('+ Kendi logon'), false, _addOwnLogo),
       ]),
       if (sel == null)
-        Padding(padding: const EdgeInsets.only(top: 10), child: Text('Bir katmana dokunarak seç; sürükleyerek taşı, iki parmakla büyüt.', style: c.text(12, color: c.muted)))
+        Padding(padding: const EdgeInsets.only(top: 10), child: Text(tx('Bir katmana dokunarak seç; sürükleyerek taşı, iki parmakla büyüt.'), style: c.text(12, color: c.muted)))
       else ...[
         const SizedBox(height: 12),
         if (!sel.isLogo) ...[
@@ -1038,19 +1039,19 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             style: c.text(15),
             cursorColor: c.ink,
-            decoration: c.input('Yazı', null),
+            decoration: c.input(tx('Yazı'), null),
           ),
           const SizedBox(height: 8),
           _wrap([
             for (final (k, n, _) in _fonts) _chip(c, n, sel.font == k, () => setState(() => sel.font = k)),
-            _chip(c, 'Kalın', sel.bold, () => setState(() => sel.bold = !sel.bold)),
-            _chip(c, 'BÜYÜK HARF', sel.upper, () => setState(() => sel.upper = !sel.upper)),
-            _chip(c, 'Gölge', sel.shadow, () => setState(() => sel.shadow = !sel.shadow)),
+            _chip(c, tx('Kalın'), sel.bold, () => setState(() => sel.bold = !sel.bold)),
+            _chip(c, tx('BÜYÜK HARF'), sel.upper, () => setState(() => sel.upper = !sel.upper)),
+            _chip(c, tx('Gölge'), sel.shadow, () => setState(() => sel.shadow = !sel.shadow)),
           ]),
           const SizedBox(height: 8),
           Row(
             children: [
-              Text('Renk', style: c.text(12.5, weight: FontWeight.w600)),
+              Text(tx('Renk'), style: c.text(12.5, weight: FontWeight.w600)),
               const SizedBox(width: 8),
               for (final col in _swatches)
                 GestureDetector(
@@ -1066,7 +1067,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
           ),
           const SizedBox(height: 8),
           _wrap([
-            for (final (k, n) in [('none', 'Zeminsiz'), ('box', 'Kutu'), ('band', 'Bant')]) _chip(c, n, sel.bg == k, () => setState(() => sel.bg = k)),
+            for (final (k, n) in [('none', tx('Zeminsiz')), ('box', tx('Kutu')), ('band', tx('Bant'))]) _chip(c, n, sel.bg == k, () => setState(() => sel.bg = k)),
             for (final col in _swatches.skip(1).take(4))
               GestureDetector(
                 onTap: () => setState(() {
@@ -1089,7 +1090,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
               });
             },
             icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-            label: Text('Katmanı sil', style: c.text(13, weight: FontWeight.w700, color: c.danger)),
+            label: Text(tx('Katmanı sil'), style: c.text(13, weight: FontWeight.w700, color: c.danger)),
           ),
         ),
       ],
@@ -1097,7 +1098,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
   }
 
   List<Widget> _sizePane(ArconMono c) => [
-        Text('Platform boyutunu seç; görsel o ölçüde kırpılıp paylaşılır.', style: c.text(12, color: c.muted)),
+        Text(tx('Platform boyutunu seç; görsel o ölçüde kırpılıp paylaşılır.'), style: c.text(12, color: c.muted)),
         const SizedBox(height: 10),
         _wrap([
           for (final p in _platforms)
@@ -1113,7 +1114,7 @@ class _ImageManualEditorState extends State<ImageManualEditor> {
         const SizedBox(height: 12),
         Opacity(
           opacity: _platform == null ? 0.4 : 1,
-          child: c.primaryButton(_platform == null ? 'Boyut seç' : '${_platform!.$2}×${_platform!.$3} indir / paylaş', busy: _busy && _tab == 3, onPressed: _sharePlatform),
+          child: c.primaryButton(_platform == null ? tx('Boyut seç') : tx('{0}×{1} indir / paylaş', [_platform!.$2, _platform!.$3]), busy: _busy && _tab == 3, onPressed: _sharePlatform),
         ),
       ];
 }
@@ -1133,10 +1134,10 @@ class _EdPainter extends CustomPainter {
 }
 
 /// Görüntüleyicideki "Yeniden boyutlandır" seçenekleri (webdeki ile aynı).
-const imageResizeChoices = [
-  ('Kare', '1:1', '1024x1024'),
-  ('Dikey', '3:4', '1024x1536'),
-  ('Hikaye', '9:16', '1024x1536'),
-  ('Yatay', '4:3', '1536x1024'),
-  ('Geniş ekran', '16:9', '1536x1024'),
+List<(String, String, String)> get imageResizeChoices => [
+  (tx('Kare'), '1:1', '1024x1024'),
+  (tx('Dikey'), '3:4', '1024x1536'),
+  (tx('Hikaye'), '9:16', '1024x1536'),
+  (tx('Yatay'), '4:3', '1536x1024'),
+  (tx('Geniş ekran'), '16:9', '1536x1024'),
 ];

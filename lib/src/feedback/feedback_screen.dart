@@ -9,6 +9,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
@@ -74,8 +75,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   final _body = TextEditingController();
   final _name = TextEditingController();
   final _dept = TextEditingController();
-  final _contact = TextEditingController();
-  String _category = 'suggestion';
   bool _sending = false;
   bool _sent = false;
   String? _error;
@@ -92,7 +91,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     _body.dispose();
     _name.dispose();
     _dept.dispose();
-    _contact.dispose();
     super.dispose();
   }
 
@@ -141,7 +139,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     }
   }
 
-  String get _title => _idea ? 'ARCON IDEA' : 'ARCON FEEDBACK';
+  String get _title => _idea ? tx('ARCON IDEA') : tx('ARCON FEEDBACK');
 
   Future<void> _submit() async {
     if (_sending || !_form.currentState!.validate()) return;
@@ -156,8 +154,6 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         body: _body.text.trim(),
         name: _name.text.trim(),
         department: _dept.text.trim(),
-        contact: _contact.text.trim(),
-        category: _idea ? null : _category,
       );
       HapticFeedback.mediumImpact();
       if (mounted) setState(() => _sent = true);
@@ -174,11 +170,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
     _body.clear();
     _name.clear();
     _dept.clear();
-    _contact.clear();
     setState(() {
       _sent = false;
       _error = null;
-      _category = 'suggestion';
     });
   }
 
@@ -208,7 +202,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: 'Geri',
+                      tooltip: tx('Geri'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: Icon(Icons.arrow_back_rounded, color: c.ink),
                     ),
@@ -274,8 +268,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       ),
       child: Row(
         children: [
-          tab(0, 'Gönder'),
-          tab(1, 'Gelenler', badge: waiting),
+          tab(0, tx('Gönder')),
+          tab(1, tx('Gelenler'), badge: waiting),
         ],
       ),
     );
@@ -300,24 +294,24 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           ),
           const SizedBox(height: 22),
           Text(
-            _idea ? 'Fikrin bize ulaştı' : 'Geri bildirimin alındı',
+            _idea ? tx('Fikrin bize ulaştı') : tx('Geri bildirimin alındı'),
             style: c.text(28, weight: FontWeight.w800, height: 1.15, spacing: -0.8),
           ),
           const SizedBox(height: 10),
           Text(
             _idea
-                ? 'Paylaştığın için teşekkürler. Fikirlerine önem veriyoruz — değerlendirip gerektiğinde harekete geçeceğiz.'
-                : 'Teşekkürler! Ekibimiz geri bildirimini inceleyecek; iletişim bilgisi bıraktıysan gerekirse sana döneceğiz.',
+                ? tx('Paylaştığın için teşekkürler. Fikirlerine önem veriyoruz — değerlendirip gerektiğinde harekete geçeceğiz.')
+                : tx('Teşekkürler! Ekibimiz geri bildirimini inceleyecek.'),
             style: c.text(14.5, color: c.muted, height: 1.55),
           ),
           const SizedBox(height: 28),
-          c.primaryButton(_idea ? 'Yeni fikir gönder' : 'Yeni geri bildirim', busy: false, onPressed: _reset),
+          c.primaryButton(_idea ? tx('Yeni fikir gönder') : tx('Yeni geri bildirim'), busy: false, onPressed: _reset),
           const SizedBox(height: 10),
           TextButton(
             onPressed: () => Navigator.of(context).maybePop(),
             style: TextButton.styleFrom(foregroundColor: c.muted),
             child: Text(
-              'Geri dön',
+              tx('Geri dön'),
               style: c.text(14, weight: FontWeight.w600, color: c.muted),
             ),
           ),
@@ -331,53 +325,49 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + pad.bottom),
         children: [
           Text(
-            _idea ? 'ARCON CLUB için fikrini paylaş' : 'Arcon AI hakkında görüşünü paylaş',
+            _idea ? tx('ARCON CLUB için fikrini paylaş') : tx('Arcon AI hakkında görüşünü paylaş'),
             style: c.text(26, weight: FontWeight.w800, height: 1.15, spacing: -0.8),
           ),
           const SizedBox(height: 8),
           Text(
             _idea
-                ? 'Yeni özellik ve geliştirme fikirlerini topluyoruz. İstersen anonim kalabilirsin; en iyi fikirlere sürpriz ödüller var.'
-                : 'Hata, şikayet, övgü ya da önerini bırak. İstersen anonim kalabilirsin.',
+                ? tx('Yeni özellik ve geliştirme fikirlerini topluyoruz. İstersen anonim kalabilirsin; en iyi fikirlere sürpriz ödüller var.')
+                : tx('Hata, şikayet, övgü ya da önerini bırak. İstersen anonim kalabilirsin.'),
             style: c.text(14, color: c.muted, height: 1.5),
           ),
           const SizedBox(height: 22),
           if (_error != null) ...[c.errorBox(_error!), const SizedBox(height: 16)],
-          if (!_idea) ...[
-            c.label('Konu'),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final cat in (_categories.isEmpty ? _defaultCategories : _categories))
-                  GestureDetector(
-                    onTap: () => setState(() => _category = cat.key),
-                    child: AnimatedContainer(
-                      duration: Motion.of(context, Motion.fast),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: _category == cat.key ? c.ink : c.field,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: _category == cat.key ? c.ink : c.line),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(_catIcon(cat.key), size: 16, color: _category == cat.key ? c.bg : c.ink),
-                          const SizedBox(width: 6),
-                          Text(
-                            cat.label,
-                            style: c.text(13, weight: FontWeight.w600, color: _category == cat.key ? c.bg : c.ink),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-          ],
-          c.label(_idea ? 'Geliştirme fikrin' : 'Geri bildirimin'),
+          // Web gibi: isim ve departman en başta (isteğe bağlı; boşsa anonim)
+          Row(
+            children: [
+              Text(
+                tx('İSTEĞE BAĞLI'),
+                style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Container(height: 1, color: c.line)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _optField(c, _name, tx('İsim'), Icons.person_outline_rounded)),
+              const SizedBox(width: 10),
+              Expanded(child: _optField(c, _dept, tx('Departman'), Icons.apartment_rounded)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.visibility_off_outlined, size: 15, color: c.faint),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(tx('Boş bırakırsan anonim gönderilir.'), style: c.text(12, color: c.faint)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          c.label(_idea ? tx('Geliştirme fikrin') : tx('Geri bildirimin')),
           TextFormField(
             controller: _body,
             minLines: 5,
@@ -389,53 +379,15 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             cursorColor: c.ink,
             buildCounter: (_, {required currentLength, required isFocused, maxLength}) =>
                 Text('$currentLength / $maxLength', style: c.text(11, color: c.faint)),
-            decoration: c.input(_idea ? 'ARCON CLUB’a hangi özellik eklenmeli? Neden?' : 'Ne oldu? Nerede karşılaştın?', null),
-            validator: (v) => (v?.trim().length ?? 0) < 5 ? 'Biraz daha açar mısın (en az 5 karakter)?' : null,
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Text(
-                'İSTEĞE BAĞLI',
-                style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Container(height: 1, color: c.line)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _optField(c, _dept, 'Departman', Icons.apartment_rounded)),
-              const SizedBox(width: 10),
-              Expanded(child: _optField(c, _name, 'İsim', Icons.person_outline_rounded)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _optField(c, _contact, _idea ? 'İletişim (ödül için)' : 'İletişim', Icons.alternate_email_rounded),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.visibility_off_outlined, size: 15, color: c.faint),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text('Boş bırakırsan anonim gönderilir.', style: c.text(12, color: c.faint)),
-              ),
-            ],
+            decoration: c.input(_idea ? tx('ARCON CLUB’a hangi özellik eklenmeli? Neden?') : tx('Ne oldu? Nerede karşılaştın?'), null),
+            validator: (v) => (v?.trim().length ?? 0) < 5 ? tx('Biraz daha açar mısın (en az 5 karakter)?') : null,
           ),
           const SizedBox(height: 22),
-          c.primaryButton(_idea ? 'Fikrimi gönder' : 'Gönder', busy: _sending, onPressed: _submit),
+          c.primaryButton(_idea ? tx('Fikrimi gönder') : tx('Gönder'), busy: _sending, onPressed: _submit),
         ],
       ),
     );
   }
-
-  static const _defaultCategories = [
-    (key: 'bug', label: 'Hata'),
-    (key: 'complaint', label: 'Şikayet'),
-    (key: 'praise', label: 'Övgü'),
-    (key: 'suggestion', label: 'Öneri'),
-  ];
 
   static IconData _catIcon(String k) => switch (k) {
     'bug' => Icons.bug_report_outlined,
@@ -457,11 +409,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   Widget _inboxView(ArconMono c) {
     final items = _items;
     final pad = MediaQuery.paddingOf(context);
-    final doneLabel = _idea ? 'Tamamlandı' : 'Kapatıldı';
+    final doneLabel = _idea ? tx('Tamamlandı') : tx('Kapatıldı');
     final filters = [
-      ('all', 'Tümü', _counts['all'] ?? 0),
-      ('new', 'Beklemede', _counts['new'] ?? 0),
-      ('read', 'İnceleniyor', _counts['read'] ?? 0),
+      ('all', tx('Tümü'), _counts['all'] ?? 0),
+      ('new', tx('Beklemede'), _counts['new'] ?? 0),
+      ('read', tx('İnceleniyor'), _counts['read'] ?? 0),
       ('archived', doneLabel, _counts['archived'] ?? 0),
     ];
     Widget chip(String label, bool sel, VoidCallback onTap, {int? count}) => GestureDetector(
@@ -516,7 +468,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
                   children: [
-                    for (final cat in [(key: 'all', label: 'Tüm konular'), ..._categories]) ...[
+                    for (final cat in [(key: 'all', label: tx('Tüm konular')), ..._categories]) ...[
                       chip(cat.label, _catFilter == cat.key, () {
                         setState(() {
                           _catFilter = cat.key;
@@ -541,7 +493,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                   children: [
                     Icon(Icons.inbox_outlined, size: 36, color: c.faint),
                     const SizedBox(height: 8),
-                    Text('Bu filtrede kayıt yok', style: c.text(14, color: c.muted)),
+                    Text(tx('Bu filtrede kayıt yok'), style: c.text(14, color: c.muted)),
                   ],
                 ),
               ),
@@ -584,7 +536,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
   static String _date(DateTime? d) {
     if (d == null) return '';
-    const m = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    final m = [tx('Oca'), tx('Şub'), tx('Mar'), tx('Nis'), 'May', 'Haz', tx('Tem'), tx('Ağu'), tx('Eyl'), tx('Eki'), tx('Kas'), tx('Ara')];
     return '${d.day} ${m[d.month - 1]} ${d.year}';
   }
 
@@ -683,7 +635,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: it.contact));
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('İletişim bilgisi kopyalandı')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx('İletişim bilgisi kopyalandı'))));
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),
@@ -717,7 +669,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: Text(it.status == 'read' ? 'Beklemeye al' : 'İnceleniyor', style: c.text(13.5, weight: FontWeight.w700)),
+                    child: Text(it.status == 'read' ? tx('Beklemeye al') : tx('İnceleniyor'), style: c.text(13.5, weight: FontWeight.w700)),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -731,7 +683,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: Text(
-                      it.status == 'archived' ? 'Yeniden aç' : (_idea ? 'Tamamlandı' : 'Kapat'),
+                      it.status == 'archived' ? tx('Yeniden aç') : (_idea ? tx('Tamamlandı') : tx('Kapat')),
                       style: c.text(13.5, weight: FontWeight.w700, color: c.bg),
                     ),
                   ),
@@ -743,7 +695,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               style: TextButton.styleFrom(foregroundColor: c.danger),
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
               label: Text(
-                'Sil',
+                tx('Sil'),
                 style: c.text(13.5, weight: FontWeight.w600, color: c.danger),
               ),
             ),
@@ -756,11 +708,11 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       final yes = await showCupertinoDialog<bool>(
         context: context,
         builder: (ctx) => CupertinoAlertDialog(
-          title: const Text('Kayıt silinsin mi?'),
-          content: const Text('Bu işlem geri alınamaz.'),
+          title: Text(tx('Kayıt silinsin mi?')),
+          content: Text(tx('Bu işlem geri alınamaz.')),
           actions: [
-            CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-            CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+            CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+            CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Sil'))),
           ],
         ),
       );

@@ -7,10 +7,11 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'panel_common.dart';
+import '../i18n/i18n.dart';
 
 List<Map<String, dynamic>> _maps(Object? v) => [for (final e in ((v as List?) ?? const []).whereType<Map>()) e.cast<String, dynamic>()];
 
-const _certLabels = {'ai': 'AI', 'ops': 'Operasyon', 'hr': 'İK', 'vis': 'Görsel', 'data': 'Veri', 'master': 'Master'};
+Map<String, String> get _certLabels => {'ai': 'AI', 'ops': tx('Operasyon'), 'hr': tx('İK'), 'vis': tx('Görsel'), 'data': tx('Veri'), 'master': tx('Master')};
 
 /// ARCON Akademi yönetimi — rapor, moderasyon, sertifikalar, eğitimler (webdeki akademi_admin).
 class AkademiAdminScreen extends StatefulWidget {
@@ -75,8 +76,8 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
             setState(() => _cat = v);
             _load();
           }),
-        panelSection(c, 'Kullanıcı ilerlemesi · $total modül'),
-        if (users.isEmpty) Text('Henüz ilerleme yok.', style: c.text(13, color: c.muted)),
+        panelSection(c, tx('Kullanıcı ilerlemesi · {0} modül', [total])),
+        if (users.isEmpty) Text(tx('Henüz ilerleme yok.'), style: c.text(13, color: c.muted)),
         for (final u in users)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -86,7 +87,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
                 Row(
                   children: [
                     Expanded(child: Text(ps(u['name']), style: c.text(14, weight: FontWeight.w600))),
-                    Text('${u['completed']}/$total tamam · ${u['seen']} görüldü', style: c.text(11.5, color: c.muted)),
+                    Text(tx('{0}/{1} tamam · {2} görüldü', [u['completed'], total, u['seen']]), style: c.text(11.5, color: c.muted)),
                   ],
                 ),
                 const SizedBox(height: 5),
@@ -98,27 +99,27 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
             ),
           ),
         if (mods.isNotEmpty) ...[
-          panelSection(c, 'Modüller'),
+          panelSection(c, tx('Modüller')),
           for (final m in mods)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
                 children: [
                   Expanded(child: Text(ps(m['name']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5))),
-                  Text('${m['completed']} tamam · ${m['seen']} görüldü', style: c.text(11.5, color: c.muted)),
+                  Text(tx('{0} tamam · {1} görüldü', [m['completed'], m['seen']]), style: c.text(11.5, color: c.muted)),
                 ],
               ),
             ),
         ],
         if (hard.isNotEmpty) ...[
-          panelSection(c, 'En çok yanlış yapılan sorular'),
+          panelSection(c, tx('En çok yanlış yapılan sorular')),
           for (final h in hard)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(
                 children: [
-                  Expanded(child: Text('${h['module']} · Soru ${pi(h['index']) + 1}', style: c.text(13.5))),
-                  Text('${h['wrong']} yanlış / ${pi(h['wrong']) + pi(h['correct'])}', style: c.text(11.5, color: c.muted)),
+                  Expanded(child: Text(tx('{0} · Soru {1}', [h['module'], pi(h['index']) + 1]), style: c.text(13.5))),
+                  Text(tx('{0} yanlış / {1}', [h['wrong'], pi(h['wrong']) + pi(h['correct'])]), style: c.text(11.5, color: c.muted)),
                 ],
               ),
             ),
@@ -133,7 +134,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        if (items.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Onay bekleyen içerik yok.', style: c.text(14, color: c.muted)))),
+        if (items.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Onay bekleyen içerik yok.'), style: c.text(14, color: c.muted)))),
         for (final it in items)
           panelCard(
             c,
@@ -142,7 +143,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
               children: [
                 Row(
                   children: [
-                    panelTag(c, it['kind'] == 'tip' ? 'İpucu' : 'Ödev', strong: true),
+                    panelTag(c, it['kind'] == 'tip' ? tx('İpucu') : tx('Ödev'), strong: true),
                     const SizedBox(width: 8),
                     Expanded(child: Text('${it['user']} · ${it['module']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12.5, weight: FontWeight.w700))),
                   ],
@@ -156,17 +157,17 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => _act({'action': 'ak_moderate', 'id': pi(it['id']), 'kind': it['kind'], 'decision': 'reject'}, 'Reddedildi'),
+                        onPressed: () => _act({'action': 'ak_moderate', 'id': pi(it['id']), 'kind': it['kind'], 'decision': 'reject'}, tx('Reddedildi')),
                         style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.line)),
-                        child: Text('Reddet', style: c.text(13.5, weight: FontWeight.w700, color: c.danger)),
+                        child: Text(tx('Reddet'), style: c.text(13.5, weight: FontWeight.w700, color: c.danger)),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton(
-                        onPressed: () => _act({'action': 'ak_moderate', 'id': pi(it['id']), 'kind': it['kind'], 'decision': 'approve'}, 'Onaylandı'),
+                        onPressed: () => _act({'action': 'ak_moderate', 'id': pi(it['id']), 'kind': it['kind'], 'decision': 'approve'}, tx('Onaylandı')),
                         style: FilledButton.styleFrom(backgroundColor: c.ink, foregroundColor: c.bg),
-                        child: Text('Onayla', style: c.text(13.5, weight: FontWeight.w700, color: c.bg)),
+                        child: Text(tx('Onayla'), style: c.text(13.5, weight: FontWeight.w700, color: c.bg)),
                       ),
                     ),
                   ],
@@ -184,7 +185,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        if (certs.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Henüz sertifika yok.', style: c.text(14, color: c.muted)))),
+        if (certs.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Henüz sertifika yok.'), style: c.text(14, color: c.muted)))),
         for (final ct in certs)
           panelCard(
             c,
@@ -204,10 +205,10 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
                 TextButton(
                   onPressed: () async {
                     final revoke = ct['revoked'] != true;
-                    if (revoke && !await pConfirm(context, 'Sertifika iptal edilsin mi?', '${ct['name']} kullanıcısının sertifikası geçersiz sayılacak.', ok: 'İptal et')) return;
-                    await _act({'action': 'ak_cert', 'user_id': pi(ct['user_id']), 'scope': ct['scope'], 'decision': revoke ? 'revoke' : 'restore'}, revoke ? 'Sertifika iptal edildi' : 'Sertifika geri verildi');
+                    if (revoke && !await pConfirm(context, tx('Sertifika iptal edilsin mi?'), tx('{0} kullanıcısının sertifikası geçersiz sayılacak.', [ct['name']]), ok: tx('İptal et'))) return;
+                    await _act({'action': 'ak_cert', 'user_id': pi(ct['user_id']), 'scope': ct['scope'], 'decision': revoke ? 'revoke' : 'restore'}, revoke ? tx('Sertifika iptal edildi') : tx('Sertifika geri verildi'));
                   },
-                  child: Text(ct['revoked'] == true ? 'Geri ver' : 'İptal et', style: c.text(13, weight: FontWeight.w700, color: ct['revoked'] == true ? c.ink : c.danger)),
+                  child: Text(ct['revoked'] == true ? tx('Geri ver') : tx('İptal et'), style: c.text(13, weight: FontWeight.w700, color: ct['revoked'] == true ? c.ink : c.danger)),
                 ),
               ],
             ),
@@ -223,7 +224,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding: EdgeInsets.fromLTRB(20, 4, 20, 96 + MediaQuery.paddingOf(context).bottom),
       children: [
-        if (vids.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Eklenmiş eğitim yok.', style: c.text(14, color: c.muted)))),
+        if (vids.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Eklenmiş eğitim yok.'), style: c.text(14, color: c.muted)))),
         for (final v in vids)
           panelCard(
             c,
@@ -243,7 +244,7 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
                 Switch.adaptive(
                   value: v['active'] == true,
                   activeTrackColor: c.ink,
-                  onChanged: (on) => _act({'action': 'ak_edu_toggle', 'slug': v['slug'], 'on': on}, on ? 'Yayına alındı' : 'Yayından kaldırıldı'),
+                  onChanged: (on) => _act({'action': 'ak_edu_toggle', 'slug': v['slug'], 'on': on}, on ? tx('Yayına alındı') : tx('Yayından kaldırıldı')),
                 ),
               ],
             ),
@@ -268,11 +269,11 @@ class _AkademiAdminScreenState extends State<AkademiAdminScreen> {
     final c = ArconMono.of(context);
     final pending = _maps(_d?['pending']).length;
     return PanelPage(
-      title: 'Akademi yönetimi',
-      tabs: ['Rapor', pending > 0 ? 'Onay ($pending)' : 'Onay', 'Sertifika', 'Eğitimler'],
+      title: tx('Akademi yönetimi'),
+      tabs: [tx('Rapor'), pending > 0 ? tx('Onay ({0})', [pending]) : tx('Onay'), tx('Sertifika'), tx('Eğitimler')],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
-      fab: _tab == 3 && _d != null ? panelFab(c, 'Yeni eğitim', _newEdu) : null,
+      fab: _tab == 3 && _d != null ? panelFab(c, tx('Yeni eğitim'), _newEdu) : null,
       body: _d == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leading: false))
           : RefreshIndicator(color: c.ink, onRefresh: _load, child: [_report, _moderation, _certs, _videos][_tab](c)),
@@ -346,9 +347,9 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Yeni soru', style: c.text(18, weight: FontWeight.w800)),
+                Text(tx('Yeni soru'), style: c.text(18, weight: FontWeight.w800)),
                 const SizedBox(height: 14),
-                panelField(c, text, 'Soru', lines: 2),
+                panelField(c, text, tx('Soru'), lines: 2),
                 for (var i = 0; i < opts.length; i++)
                   Row(
                     children: [
@@ -356,13 +357,13 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
                         onPressed: () => set(() => correct = i),
                         icon: Icon(correct == i ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded, color: correct == i ? c.ink : c.faint),
                       ),
-                      Expanded(child: panelField(c, opts[i], 'Şık ${String.fromCharCode(65 + i)}${i < 2 ? '' : ' (isteğe bağlı)'}')),
+                      Expanded(child: panelField(c, opts[i], tx('Şık {0}{1}', [String.fromCharCode(65 + i), i < 2 ? '' : tx(' (isteğe bağlı)')]))),
                     ],
                   ),
-                Text('Doğru şıkkı soldan işaretle.', style: c.text(11.5, color: c.muted)),
+                Text(tx('Doğru şıkkı soldan işaretle.'), style: c.text(11.5, color: c.muted)),
                 const SizedBox(height: 10),
-                panelField(c, expl, 'Açıklama (isteğe bağlı)', lines: 2),
-                c.primaryButton('Ekle', busy: false, onPressed: () => Navigator.of(ctx).pop(true)),
+                panelField(c, expl, tx('Açıklama (isteğe bağlı)'), lines: 2),
+                c.primaryButton(tx('Ekle'), busy: false, onPressed: () => Navigator.of(ctx).pop(true)),
               ],
             ),
           ),
@@ -377,7 +378,7 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
         'options': [for (final o in opts) o.text.trim()],
         'correct': correct,
         'explanation': expl.text.trim(),
-      }, 'Soru eklendi');
+      }, tx('Soru eklendi'));
     }
     for (final t in [text, expl, ...opts]) {
       t.dispose();
@@ -385,7 +386,7 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
   }
 
   Future<void> _deleteEdu() async {
-    if (!await pConfirm(context, 'Eğitim silinsin mi?', '${widget.video['name']} ve soruları kalıcı olarak silinecek.')) return;
+    if (!await pConfirm(context, tx('Eğitim silinsin mi?'), tx('{0} ve soruları kalıcı olarak silinecek.', [widget.video['name']]))) return;
     try {
       await widget.session.api.webCall(panelApi, jsonBody: {'action': 'ak_edu_delete', 'slug': _slug});
       if (mounted) Navigator.of(context).pop(true);
@@ -405,13 +406,13 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
       child: PanelPage(
         title: ps(widget.video['name']),
         actions: [IconButton(onPressed: _deleteEdu, icon: Icon(Icons.delete_outline_rounded, color: c.danger))],
-        fab: panelFab(c, 'Soru ekle', _add),
+        fab: panelFab(c, tx('Soru ekle'), _add),
         body: _rows == null
             ? const SkeletonList(count: 5, leading: false)
             : ListView(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 96 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  if (_rows!.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Bu eğitimin sınav sorusu yok.', style: c.text(14, color: c.muted)))),
+                  if (_rows!.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Bu eğitimin sınav sorusu yok.'), style: c.text(14, color: c.muted)))),
                   for (final r in _rows!)
                     panelCard(
                       c,
@@ -424,8 +425,8 @@ class _AkQuizScreenState extends State<_AkQuizScreen> {
                               Expanded(child: Text('${pi(r['index']) + 1}. ${r['text']}', style: c.text(14, weight: FontWeight.w700, height: 1.35))),
                               GestureDetector(
                                 onTap: () async {
-                                  if (await pConfirm(context, 'Soru silinsin mi?', ps(r['text']))) {
-                                    await _post({'action': 'ak_quiz_delete', 'slug': _slug, 'index': pi(r['index'])}, 'Soru silindi');
+                                  if (await pConfirm(context, tx('Soru silinsin mi?'), ps(r['text']))) {
+                                    await _post({'action': 'ak_quiz_delete', 'slug': _slug, 'index': pi(r['index'])}, tx('Soru silindi'));
                                   }
                                 },
                                 child: Padding(padding: const EdgeInsets.only(left: 8), child: Icon(Icons.close_rounded, size: 20, color: c.muted)),
@@ -498,7 +499,7 @@ class _AkEduEditorState extends State<_AkEduEditor> {
 
   Future<void> _save() async {
     if (_f['module_name']!.text.trim().isEmpty) {
-      setState(() => _error = 'Eğitim adı zorunlu.');
+      setState(() => _error = tx('Eğitim adı zorunlu.'));
       return;
     }
     setState(() {
@@ -531,39 +532,39 @@ class _AkEduEditorState extends State<_AkEduEditor> {
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
     return PanelPage(
-      title: 'Yeni eğitim',
+      title: tx('Yeni eğitim'),
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          panelField(c, _f['module_name']!, 'ör. Draftly ile e-posta yazımı', label: 'Eğitim adı'),
-          panelField(c, _f['module_slug']!, 'Modül anahtarı (isteğe bağlı, ör. draftly)', icon: Icons.tag_rounded),
-          c.label('Kategori'),
+          panelField(c, _f['module_name']!, tx('ör. Draftly ile e-posta yazımı'), label: tx('Eğitim adı')),
+          panelField(c, _f['module_slug']!, tx('Modül anahtarı (isteğe bağlı, ör. draftly)'), icon: Icons.tag_rounded),
+          c.label(tx('Kategori')),
           const SizedBox(height: 6),
           panelChips<String>(c, widget.categories, _cat, (v) => setState(() => _cat = v)),
           const SizedBox(height: 12),
-          panelField(c, _f['tagline']!, 'Kısa açıklama', icon: Icons.short_text_rounded),
-          panelField(c, _f['est_minutes']!, 'Süre (dk)', icon: Icons.timer_outlined, type: TextInputType.number),
-          panelSection(c, 'Video'),
-          panelField(c, _f['video_title']!, 'Video başlığı', icon: Icons.title_rounded),
-          panelField(c, _f['video_url']!, 'Video bağlantısı (YouTube / mp4)', icon: Icons.link_rounded),
+          panelField(c, _f['tagline']!, tx('Kısa açıklama'), icon: Icons.short_text_rounded),
+          panelField(c, _f['est_minutes']!, tx('Süre (dk)'), icon: Icons.timer_outlined, type: TextInputType.number),
+          panelSection(c, tx('Video')),
+          panelField(c, _f['video_title']!, tx('Video başlığı'), icon: Icons.title_rounded),
+          panelField(c, _f['video_url']!, tx('Video bağlantısı (YouTube / mp4)'), icon: Icons.link_rounded),
           OutlinedButton.icon(
             onPressed: _pickVideo,
             style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(46)),
             icon: const Icon(Icons.video_file_outlined, size: 18),
-            label: Text(_video == null ? 'ya da video dosyası yükle' : _video!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w600)),
+            label: Text(_video == null ? tx('ya da video dosyası yükle') : _video!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w600)),
           ),
-          panelSection(c, 'İçerik'),
-          panelField(c, _f['purpose']!, 'Ne işe yarar?', lines: 2),
-          panelField(c, _f['when_text']!, 'Ne zaman kullanılır? (satır satır)', lines: 3),
-          panelField(c, _f['steps_text']!, 'Adımlar (satır satır)', lines: 3),
-          panelField(c, _f['tips_text']!, 'İpuçları (satır satır)', lines: 3),
-          panelSwitch(c, 'Zorunlu eğitim', _required, (v) => setState(() => _required = v)),
-          panelSwitch(c, 'Yayında', _active, (v) => setState(() => _active = v)),
-          Text('Sınav sorularını kaydettikten sonra eğitimin içinden ekleyebilirsin.', style: c.text(12, color: c.muted)),
+          panelSection(c, tx('İçerik')),
+          panelField(c, _f['purpose']!, tx('Ne işe yarar?'), lines: 2),
+          panelField(c, _f['when_text']!, tx('Ne zaman kullanılır? (satır satır)'), lines: 3),
+          panelField(c, _f['steps_text']!, tx('Adımlar (satır satır)'), lines: 3),
+          panelField(c, _f['tips_text']!, tx('İpuçları (satır satır)'), lines: 3),
+          panelSwitch(c, tx('Zorunlu eğitim'), _required, (v) => setState(() => _required = v)),
+          panelSwitch(c, tx('Yayında'), _active, (v) => setState(() => _active = v)),
+          Text(tx('Sınav sorularını kaydettikten sonra eğitimin içinden ekleyebilirsin.'), style: c.text(12, color: c.muted)),
           if (_error != null) ...[const SizedBox(height: 10), c.errorBox(_error!)],
           const SizedBox(height: 16),
-          c.primaryButton(_busy && _video != null ? 'Video yükleniyor…' : 'Kaydet', busy: _busy, onPressed: _save),
+          c.primaryButton(_busy && _video != null ? tx('Video yükleniyor…') : tx('Kaydet'), busy: _busy, onPressed: _save),
         ],
       ),
     );

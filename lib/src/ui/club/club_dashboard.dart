@@ -12,6 +12,7 @@ import '../mono.dart';
 import '../skeleton.dart';
 import 'club_common.dart';
 import 'club_notifications.dart';
+import '../../i18n/i18n.dart';
 
 /// Yerli ana sayfa — webdeki Dashboard'un (dashboard.php) karşılığı:
 /// selamlama, durum kartları, ürün kartları, yönetici özeti ve AI modülleri.
@@ -172,7 +173,7 @@ class ClubDashboardState extends State<ClubDashboard> {
                       // Bildirimler (okunmamış sayısıyla) — arama ile profil arasında
                       Semantics(
                         button: true,
-                        label: _unreadNotifs > 0 ? 'Bildirimler, $_unreadNotifs okunmamış' : 'Bildirimler',
+                        label: _unreadNotifs > 0 ? tx('Bildirimler, {0} okunmamış', [_unreadNotifs]) : tx('Bildirimler'),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
@@ -240,7 +241,7 @@ class ClubDashboardState extends State<ClubDashboard> {
             ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
-            sliver: SliverToBoxAdapter(child: ClubSectionTitle('Ürünler')),
+            sliver: SliverToBoxAdapter(child: ClubSectionTitle(tx('Ürünler'))),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -253,7 +254,7 @@ class ClubDashboardState extends State<ClubDashboard> {
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
               sliver: SliverToBoxAdapter(
-                child: ClubSectionTitle('AI Modüllerim', action: 'Tümü', onAction: widget.onOpenModules),
+                child: ClubSectionTitle(tx('AI Modüllerim'), action: tx('Tümü'), onAction: widget.onOpenModules),
               ),
             ),
             SliverToBoxAdapter(
@@ -272,7 +273,7 @@ class ClubDashboardState extends State<ClubDashboard> {
           if (admin != null) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
-              sliver: SliverToBoxAdapter(child: ClubSectionTitle('Yönetim')),
+              sliver: SliverToBoxAdapter(child: ClubSectionTitle(tx('Yönetim'))),
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -287,15 +288,15 @@ class ClubDashboardState extends State<ClubDashboard> {
 
   String _greeting() {
     final h = DateTime.now().hour;
-    if (h < 6) return 'İyi geceler,';
-    if (h < 12) return 'Günaydın,';
-    if (h < 18) return 'İyi günler,';
-    return 'İyi akşamlar,';
+    if (h < 6) return tx('İyi geceler,');
+    if (h < 12) return tx('Günaydın,');
+    if (h < 18) return tx('İyi günler,');
+    return tx('İyi akşamlar,');
   }
 
   String _today() {
-    const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
-    const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    final days = [tx('Pazartesi'), tx('Salı'), tx('Çarşamba'), tx('Perşembe'), tx('Cuma'), tx('Cumartesi'), tx('Pazar')];
+    final months = [tx('Ocak'), tx('Şubat'), tx('Mart'), tx('Nisan'), tx('Mayıs'), tx('Haziran'), tx('Temmuz'), tx('Ağustos'), tx('Eylül'), tx('Ekim'), tx('Kasım'), tx('Aralık')];
     final d = DateTime.now();
     return '${d.day} ${months[d.month - 1]} ${d.year}, ${days[d.weekday - 1]}';
   }
@@ -518,34 +519,34 @@ class ClubDashboardState extends State<ClubDashboard> {
       children: [
         Row(
           children: [
-            stat('Kullanıcılar', _n(a.users), '7 günde aktif: ${_n(a.activeUsers7d)}', 'users.php'),
+            stat(tx('Kullanıcılar'), _n(a.users), tx('7 günde aktif: {0}', [_n(a.activeUsers7d)]), 'users.php'),
             const SizedBox(width: 10),
-            stat('Modüller', _n(a.modules), 'Roller: ${_n(a.roles)}', 'admin-modules'),
+            stat(tx('Modüller'), _n(a.modules), tx('Roller: {0}', [_n(a.roles)]), 'admin-modules'),
           ],
         ),
         const SizedBox(height: 10),
         Row(
           children: [
-            stat('Destek', _n(a.openTickets), 'Açık talep', 'helpdesk'),
+            stat(tx('Destek'), _n(a.openTickets), tx('Açık talep'), 'helpdesk'),
             const SizedBox(width: 10),
             if (a.logs != null)
-              stat('Loglar', _n(a.logs!), 'Bugün: ${_n(a.logsToday ?? 0)}', 'logs.php')
+              stat(tx('Loglar'), _n(a.logs!), tx('Bugün: {0}', [_n(a.logsToday ?? 0)]), 'logs.php')
             else
-              stat('Roller', _n(a.roles), 'Yetki tanımları', 'roles.php'),
+              stat(tx('Roller'), _n(a.roles), tx('Yetki tanımları'), 'roles.php'),
           ],
         ),
         const SizedBox(height: 10),
         ClubCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          onTap: () => _open(path: 'panels', title: 'Modül yönetimi'),
+          onTap: () => _open(path: 'panels', title: tx('Modül yönetimi')),
           child: Row(
             children: [
               Icon(Icons.tune_rounded, size: 20, color: c.ink),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('Modül panelleri', style: c.text(14, weight: FontWeight.w700)),
+                child: Text(tx('Modül panelleri'), style: c.text(14, weight: FontWeight.w700)),
               ),
-              Text('MAG · Akademi · SCORE · Store · ARCONNECT', style: c.text(10.5, color: c.faint)),
+              Text(tx('MAG · Akademi · SCORE · Store · ARCONNECT'), style: c.text(10.5, color: c.faint)),
               Icon(Icons.chevron_right_rounded, color: c.faint),
             ],
           ),
@@ -557,7 +558,7 @@ class ClubDashboardState extends State<ClubDashboard> {
             children: [
               Row(
                 children: [
-                  Text('Aktif kullanıcılar (7 gün)', style: c.text(12.5, weight: FontWeight.w600)),
+                  Text(tx('Aktif kullanıcılar (7 gün)'), style: c.text(12.5, weight: FontWeight.w600)),
                   const Spacer(),
                   Text('${_n(a.activeUsers7d)} / ${_n(a.users)}', style: c.text(12.5, weight: FontWeight.w700)),
                 ],
@@ -570,7 +571,7 @@ class ClubDashboardState extends State<ClubDashboard> {
               if (a.activities.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
-                  'SON AKTİVİTELER',
+                  tx('SON AKTİVİTELER'),
                   style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1),
                 ),
                 for (final act in a.activities) ...[
@@ -627,10 +628,10 @@ class ClubDashboardState extends State<ClubDashboard> {
   static String _ago(DateTime? t) {
     if (t == null) return '';
     final d = DateTime.now().difference(t);
-    if (d.inMinutes < 1) return 'az önce';
+    if (d.inMinutes < 1) return tx('az önce');
     if (d.inHours < 1) return '${d.inMinutes} dk';
     if (d.inDays < 1) return '${d.inHours} sa';
-    if (d.inDays < 7) return '${d.inDays} gün';
+    if (d.inDays < 7) return tx('{0} gün', [d.inDays]);
     return '${t.day}.${t.month}.${t.year}';
   }
 }

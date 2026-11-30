@@ -13,6 +13,7 @@ import 'ai_image_generating.dart';
 import 'chat_controller.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
+import '../i18n/i18n.dart';
 
 String formatBytes(int b) => b < 1024
     ? '$b B'
@@ -33,7 +34,7 @@ IconData fileIcon(String name, String mime) {
 /// Asistan dosyasını indirip telefonun ilgili uygulamasında açar (Excel, Word, PDF, PowerPoint…).
 Future<void> openArtifact(BuildContext context, EngineClient engine, EngineArtifact a, String conversationId) async {
   final messenger = ScaffoldMessenger.of(context);
-  messenger.showSnackBar(SnackBar(content: Text('${a.filename} indiriliyor…'), duration: const Duration(seconds: 1)));
+  messenger.showSnackBar(SnackBar(content: Text(tx('{0} indiriliyor…', [a.filename])), duration: const Duration(seconds: 1)));
   try {
     final bytes = await engine.download(engine.artifactUrl(a, conversationId));
     final dir = await getTemporaryDirectory();
@@ -42,7 +43,7 @@ Future<void> openArtifact(BuildContext context, EngineClient engine, EngineArtif
     await f.writeAsBytes(bytes);
     final r = await OpenFilex.open(f.path);
     if (r.type != ResultType.done) {
-      messenger.showSnackBar(SnackBar(content: Text('Dosya açılamadı: ${r.message}')));
+      messenger.showSnackBar(SnackBar(content: Text(tx('Dosya açılamadı: {0}', [r.message]))));
     }
   } on ArconApiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -111,7 +112,7 @@ class MessageBubble extends StatelessWidget {
             child: const Icon(Icons.auto_awesome, size: 15, color: ArconColors.mint),
           ),
           const SizedBox(width: 8),
-          const Text('ARCON AI', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          Text(tx('ARCON AI'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         ]),
         const SizedBox(height: 8),
         ],
@@ -191,7 +192,7 @@ class MessageBubble extends StatelessWidget {
 
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: message.content));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kopyalandı'), duration: Duration(seconds: 1)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx('Kopyalandı')), duration: Duration(seconds: 1)));
   }
 
   /// Görsel varken açıklama gösterme — yalnız resmi göster.
@@ -226,7 +227,7 @@ class _ArtifactView extends StatelessWidget {
                 loadingBuilder: (_, child, p) => p == null
                     ? child
                     : const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
-                errorBuilder: (_, _, _) => const SizedBox(height: 80, child: Center(child: Text('Görsel yüklenemedi')))),
+                errorBuilder: (_, _, _) => SizedBox(height: 80, child: Center(child: Text(tx('Görsel yüklenemedi'))))),
           ),
         ),
       );
@@ -260,7 +261,7 @@ class _ImageViewer extends StatelessWidget {
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
           title: Text(title, style: const TextStyle(fontSize: 15)),
-          actions: [IconButton(tooltip: 'Aç / Paylaş', icon: const Icon(Icons.ios_share), onPressed: onShare)],
+          actions: [IconButton(tooltip: tx('Aç / Paylaş'), icon: const Icon(Icons.ios_share), onPressed: onShare)],
         ),
         body: InteractiveViewer(maxScale: 5, child: Center(child: Image.network(url, headers: headers))),
       );

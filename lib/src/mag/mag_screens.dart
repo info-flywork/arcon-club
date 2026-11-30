@@ -17,6 +17,7 @@ import '../ui/module_webview.dart';
 import '../ui/club/club_common.dart' show clubOpen;
 import 'mag_home_sections.dart';
 import 'mag_models.dart';
+import '../i18n/i18n.dart';
 
 /// Sunucuda MAG ucu yoksa (eski sürüm) modül WebView'de açılır.
 bool _serverLacksApi(ArconApiException e) => e.status == 404 || e.status >= 500 || e.code == 'bad_response';
@@ -34,10 +35,10 @@ void _openWeb(BuildContext context, SessionController s, ArconAppConfig c, Arcon
 
 String magDate(DateTime? d, {bool withYear = true}) {
   if (d == null) return '';
-  const months = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  final months = [tx('Ocak'), tx('Şubat'), tx('Mart'), tx('Nisan'), tx('Mayıs'), tx('Haziran'), tx('Temmuz'), tx('Ağustos'), tx('Eylül'), tx('Ekim'), tx('Kasım'), tx('Aralık')];
   final diff = DateTime.now().difference(d);
-  if (diff.inMinutes < 60 && diff.inMinutes >= 0) return diff.inMinutes <= 1 ? 'az önce' : '${diff.inMinutes} dk önce';
-  if (diff.inHours < 24 && diff.inHours >= 0) return '${diff.inHours} sa önce';
+  if (diff.inMinutes < 60 && diff.inMinutes >= 0) return diff.inMinutes <= 1 ? tx('az önce') : tx('{0} dk önce', [diff.inMinutes]);
+  if (diff.inHours < 24 && diff.inHours >= 0) return tx('{0} sa önce', [diff.inHours]);
   return withYear && d.year != DateTime.now().year ? '${d.day} ${months[d.month - 1]} ${d.year}' : '${d.day} ${months[d.month - 1]}';
 }
 
@@ -246,7 +247,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                                     onPressed: () => _setTag(null),
                                     style: TextButton.styleFrom(foregroundColor: c.muted),
                                     child: Text(
-                                      'Temizle',
+                                      tx('Temizle'),
                                       style: c.text(13, weight: FontWeight.w600, color: c.muted),
                                     ),
                                   ),
@@ -273,8 +274,8 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                             ),
                             SliverToBoxAdapter(
                               child: MagSectionHead(
-                                'Güncel haberler',
-                                action: 'Bu haftanın sayısı',
+                                tx('Güncel haberler'),
+                                action: tx('Bu haftanın sayısı'),
                                 onAction: () => _openIssue(null),
                               ),
                             ),
@@ -294,7 +295,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                               hasScrollBody: false,
                               child: Center(
                                 child: Text(
-                                  _query.isNotEmpty ? '"$_query" için sonuç yok' : 'Bu kategoride henüz haber yok',
+                                  _query.isNotEmpty ? tx('"{0}" için sonuç yok', [_query]) : tx('Bu kategoride henüz haber yok'),
                                   style: c.text(14, color: c.muted),
                                 ),
                               ),
@@ -354,7 +355,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                 style: c.text(15, weight: FontWeight.w500),
                 cursorColor: c.ink,
                 keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-                decoration: c.input('Haberlerde ara', Icons.search_rounded),
+                decoration: c.input(tx('Haberlerde ara'), Icons.search_rounded),
                 onSubmitted: (v) {
                   _query = v.trim();
                   _load();
@@ -371,7 +372,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
                 _load();
               },
               style: TextButton.styleFrom(foregroundColor: c.ink),
-              child: Text('Vazgeç', style: c.text(14, weight: FontWeight.w600)),
+              child: Text(tx('Vazgeç'), style: c.text(14, weight: FontWeight.w600)),
             ),
           ],
         ),
@@ -382,7 +383,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Geri',
+            tooltip: tx('Geri'),
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.arrow_back_rounded, color: c.ink),
           ),
@@ -404,19 +405,19 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
               child: Text(
-                '${f!.unreadCount} yeni',
+                tx('{0} yeni', [f!.unreadCount]),
                 style: c.text(10.5, weight: FontWeight.w700, color: c.bg),
               ),
             ),
           ],
           const Spacer(),
           IconButton(
-            tooltip: 'Ara',
+            tooltip: tx('Ara'),
             onPressed: () => setState(() => _searching = true),
             icon: Icon(Icons.search_rounded, color: c.ink),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Listelerim',
+            tooltip: tx('Listelerim'),
             icon: Icon(Icons.bookmarks_outlined, color: c.ink),
             color: c.bg,
             shape: RoundedRectangleBorder(
@@ -425,15 +426,15 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
             ),
             onSelected: (v) => v == 'issue' ? _openIssue(null) : _openList(v),
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'popular', child: Text('Popüler', style: c.text(14))),
-              PopupMenuItem(value: 'issue', child: Text('Bu haftanın sayısı', style: c.text(14))),
+              PopupMenuItem(value: 'popular', child: Text(tx('Popüler'), style: c.text(14))),
+              PopupMenuItem(value: 'issue', child: Text(tx('Bu haftanın sayısı'), style: c.text(14))),
               PopupMenuItem(
                 value: 'saved',
-                child: Text('Kaydettiklerim${(f?.savedCount ?? 0) > 0 ? '  (${f!.savedCount})' : ''}', style: c.text(14)),
+                child: Text(tx('Kaydettiklerim{0}', [(f?.savedCount ?? 0) > 0 ? '  (${f!.savedCount})' : '']), style: c.text(14)),
               ),
               PopupMenuItem(
                 value: 'liked',
-                child: Text('Beğendiklerim${(f?.likedCount ?? 0) > 0 ? '  (${f!.likedCount})' : ''}', style: c.text(14)),
+                child: Text(tx('Beğendiklerim{0}', [(f?.likedCount ?? 0) > 0 ? '  (${f!.likedCount})' : '']), style: c.text(14)),
               ),
             ],
           ),
@@ -493,7 +494,7 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'ETİKETLER',
+          tx('ETİKETLER'),
           style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4),
         ),
         const SizedBox(height: 10),
@@ -533,11 +534,11 @@ class _MagHomeScreenState extends State<MagHomeScreen> {
           style: c.text(14, color: c.muted),
         ),
         const SizedBox(height: 16),
-        SizedBox(width: 180, child: c.primaryButton('Tekrar dene', busy: false, onPressed: _load)),
+        SizedBox(width: 180, child: c.primaryButton(tx('Tekrar dene'), busy: false, onPressed: _load)),
         TextButton(
           onPressed: () => _openWeb(context, widget.session, widget.config, widget.module, replace: true),
           style: TextButton.styleFrom(foregroundColor: c.muted),
-          child: Text('Web görünümünde aç', style: c.text(13, color: c.muted)),
+          child: Text(tx('Web görünümünde aç'), style: c.text(13, color: c.muted)),
         ),
       ],
     ),
@@ -612,7 +613,7 @@ class _MagMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
-    final parts = [magDate(post.publishedAt), '${post.readingMinutes} dk okuma'];
+    final parts = [magDate(post.publishedAt), tx('{0} dk okuma', [post.readingMinutes])];
     return Text(parts.where((p) => p.isNotEmpty).join(' · '), style: c.text(11.5, color: c.muted));
   }
 }
@@ -912,7 +913,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(6),
-                child: _circleButton(c, Icons.arrow_back_rounded, 'Geri', () => Navigator.of(context).maybePop(), false),
+                child: _circleButton(c, Icons.arrow_back_rounded, tx('Geri'), () => Navigator.of(context).maybePop(), false),
               ),
             ),
           ],
@@ -937,7 +938,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
                         style: c.text(14, color: c.muted),
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(width: 180, child: c.primaryButton('Tekrar dene', busy: false, onPressed: _load)),
+                      SizedBox(width: 180, child: c.primaryButton(tx('Tekrar dene'), busy: false, onPressed: _load)),
                     ],
                   ),
                 ),
@@ -965,17 +966,17 @@ class _MagPostScreenState extends State<MagPostScreen> {
               surfaceTintColor: Colors.transparent,
               foregroundColor: c.ink,
               systemOverlayStyle: overlay,
-              leading: _circleButton(c, Icons.arrow_back_rounded, 'Geri', () => Navigator.of(context).maybePop(), overImage),
+              leading: _circleButton(c, Icons.arrow_back_rounded, tx('Geri'), () => Navigator.of(context).maybePop(), overImage),
               actions: [
                 _circleButton(
                   c,
                   p.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                  p.saved ? 'Kaydedildi' : 'Kaydet',
+                  p.saved ? tx('Kaydedildi') : tx('Kaydet'),
                   () => _toggle('save'),
                   overImage,
                 ),
                 const SizedBox(width: 6),
-                _circleButton(c, Icons.ios_share_rounded, 'Paylaş', _share, overImage),
+                _circleButton(c, Icons.ios_share_rounded, tx('Paylaş'), _share, overImage),
                 const SizedBox(width: 10),
               ],
               flexibleSpace: hasCover
@@ -1035,7 +1036,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
                       ),
                       Text('·', style: c.text(11, color: c.faint)),
                       Text(
-                        '${s.views} GÖRÜNTÜLENME',
+                        tx('{0} GÖRÜNTÜLENME', [s.views]),
                         style: c.text(11, weight: FontWeight.w600, color: c.muted, spacing: 1),
                       ),
                     ],
@@ -1073,7 +1074,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
                     Row(
                       children: [
                         Text(
-                          'İLGİLİ HABERLER',
+                          tx('İLGİLİ HABERLER'),
                           style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4),
                         ),
                         const SizedBox(width: 10),
@@ -1197,7 +1198,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
       'text': s.title,
       'dates': '${f(d)}/${f(d.add(const Duration(hours: 1)))}',
       if (s.eventLocation.isNotEmpty) 'location': s.eventLocation,
-      'details': 'ARCON MAG',
+      'details': tx('ARCON MAG'),
     });
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
@@ -1233,7 +1234,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
             TextButton(
               onPressed: () => _addToCalendar(s),
               style: TextButton.styleFrom(foregroundColor: c.ink, visualDensity: VisualDensity.compact),
-              child: Text('Takvime ekle', style: c.text(12.5, weight: FontWeight.w700)),
+              child: Text(tx('Takvime ekle'), style: c.text(12.5, weight: FontWeight.w700)),
             ),
         ],
       ),
@@ -1254,7 +1255,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              p.acked ? 'Okuduğunu onayladın · ${p.ackCount} kişi onayladı' : 'Bu duyuruyu okuduğunu onaylaman bekleniyor.',
+              p.acked ? tx('Okuduğunu onayladın · {0} kişi onayladı', [p.ackCount]) : tx('Bu duyuruyu okuduğunu onaylaman bekleniyor.'),
               style: c.text(13, weight: FontWeight.w600, color: p.acked ? c.ink : c.bg, height: 1.35),
             ),
           ),
@@ -1269,7 +1270,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
-              child: Text('Okudum', style: c.text(13, weight: FontWeight.w700)),
+              child: Text(tx('Okudum'), style: c.text(13, weight: FontWeight.w700)),
             ),
           ],
         ],
@@ -1300,7 +1301,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Bu haberi nasıl buldun?', style: c.text(13.5, weight: FontWeight.w700)),
+          Text(tx('Bu haberi nasıl buldun?'), style: c.text(13.5, weight: FontWeight.w700)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -1329,7 +1330,7 @@ class _MagPostScreenState extends State<MagPostScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // Poppins'te emoji yok: sistem emoji yazı tipine düşsün (webdeki 👏 🔥 💡)
-                      Text(r.emoji, style: const TextStyle(fontSize: 15, fontFamilyFallback: ['Apple Color Emoji', 'Noto Color Emoji'])),
+                      Text(r.emoji, style: TextStyle(fontSize: 15, fontFamilyFallback: ['Apple Color Emoji', 'Noto Color Emoji'])),
                       const SizedBox(width: 6),
                       Text(
                         '${p.reactions[r.key] ?? 0}',
@@ -1411,7 +1412,7 @@ class _MagListScreenState extends State<MagListScreen> {
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
-    final title = switch (widget.view) { 'saved' => 'Kaydettiklerim', 'popular' => 'Popüler', _ => 'Beğendiklerim' };
+    final title = switch (widget.view) { 'saved' => tx('Kaydettiklerim'), 'popular' => tx('Popüler'), _ => tx('Beğendiklerim') };
     final posts = _posts;
     return Scaffold(
       backgroundColor: c.bg,
@@ -1447,9 +1448,9 @@ class _MagListScreenState extends State<MagListScreen> {
                         const SizedBox(height: 10),
                         Text(
                           switch (widget.view) {
-                            'saved' => 'Henüz haber kaydetmedin',
-                            'popular' => 'Henüz popüler haber yok',
-                            _ => 'Henüz haber beğenmedin',
+                            'saved' => tx('Henüz haber kaydetmedin'),
+                            'popular' => tx('Henüz popüler haber yok'),
+                            _ => tx('Henüz haber beğenmedin'),
                           },
                           textAlign: TextAlign.center,
                           style: c.text(14, color: c.muted),
@@ -1559,9 +1560,9 @@ class _MagIssueScreenState extends State<MagIssueScreen> {
       final api = widget.session.api;
       final res = await http.get(api.webUrl(path), headers: {if (api.token != null) 'Authorization': 'Bearer ${api.token}'}).timeout(const Duration(minutes: 2));
       if (res.statusCode != 200 || !(res.headers['content-type'] ?? '').contains('pdf')) throw Exception();
-      if (mounted) await toolShareBytes(context, res.bodyBytes, 'ArconMag-Sayi-${_data?['number'] ?? ''}.pdf');
+      if (mounted) await toolShareBytes(context, res.bodyBytes, tx('ArconMag-Sayi-{0}.pdf', [_data?['number'] ?? '']));
     } catch (_) {
-      if (mounted) toolToast(context, 'PDF alınamadı');
+      if (mounted) toolToast(context, tx('PDF alınamadı'));
     } finally {
       if (mounted) setState(() => _pdfBusy = false);
     }
@@ -1586,11 +1587,11 @@ class _MagIssueScreenState extends State<MagIssueScreen> {
         foregroundColor: c.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('Bu Haftanın Sayısı', style: c.text(18, weight: FontWeight.w800)),
+        title: Text(tx('Bu Haftanın Sayısı'), style: c.text(18, weight: FontWeight.w800)),
         actions: [
           if (d?['pdf_path'] != null)
             IconButton(
-              tooltip: 'PDF indir',
+              tooltip: tx('PDF indir'),
               onPressed: _pdf,
               icon: _pdfBusy
                   ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink))
@@ -1607,14 +1608,14 @@ class _MagIssueScreenState extends State<MagIssueScreen> {
                 physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  Text('Sayı #${d['number'] ?? 1}', style: c.text(30, weight: FontWeight.w800, spacing: -1)),
+                  Text(tx('Sayı #{0}', [d['number'] ?? 1]), style: c.text(30, weight: FontWeight.w800, spacing: -1)),
                   const SizedBox(height: 2),
-                  Text([if ('${d['range'] ?? ''}'.isNotEmpty) d['range'], '${_posts.length} haber'].join(' · '), style: c.text(13, color: c.muted)),
+                  Text([if ('${d['range'] ?? ''}'.isNotEmpty) d['range'], tx('{0} haber', [_posts.length])].join(' · '), style: c.text(13, color: c.muted)),
                   Row(
                     children: [
-                      Transform.translate(offset: const Offset(-12, 0), child: navBtn('‹ Önceki sayı', d['older'] as String?)),
+                      Transform.translate(offset: const Offset(-12, 0), child: navBtn(tx('‹ Önceki sayı'), d['older'] as String?)),
                       const Spacer(),
-                      navBtn('Sonraki sayı ›', d['newer'] as String?),
+                      navBtn(tx('Sonraki sayı ›'), d['newer'] as String?),
                     ],
                   ),
                   Divider(height: 1, thickness: 1, color: c.line),
@@ -1622,7 +1623,7 @@ class _MagIssueScreenState extends State<MagIssueScreen> {
                   if (_posts.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 60),
-                      child: Center(child: Text('Bu hafta için henüz yayınlanmış haber yok.', style: c.text(14, color: c.muted))),
+                      child: Center(child: Text(tx('Bu hafta için henüz yayınlanmış haber yok.'), style: c.text(14, color: c.muted))),
                     )
                   else ...[
                     _MagCoverCard(post: _posts.first, onTap: () => _open(_posts.first)),

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../mag/mag_models.dart';
+import '../i18n/i18n.dart';
 import 'api_cache.dart';
 import 'models.dart';
 
@@ -18,7 +19,7 @@ class ArconApiException implements Exception {
   bool get isUnauthorized => status == 401 && code != 'invalid_credentials';
 
   @override
-  String toString() => 'ArconApiException($status $code: $message)';
+  String toString() => tx('ArconApiException({0} {1}: {2})', [status, code, message]);
 }
 
 class LoginResult {
@@ -75,6 +76,8 @@ class ArconApi {
   Map<String, String> get _headers => {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
+        // Sunucudan gelen içerik (marka haberleri vb.) uygulama diline göre döner
+        'X-Arcon-Lang': AppLang.code,
         if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
       };
 
@@ -83,19 +86,19 @@ class ArconApi {
     try {
       res = await call().timeout(timeout ?? _timeout);
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
     Map<String, dynamic> body;
     try {
       body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } on FormatException {
-      throw ArconApiException('bad_response', 'Sunucudan beklenmeyen bir yanıt geldi.', status: res.statusCode);
+      throw ArconApiException('bad_response', tx('Sunucudan beklenmeyen bir yanıt geldi.'), status: res.statusCode);
     }
     if (res.statusCode >= 400 || body['ok'] != true) {
       final err = (body['error'] as Map?)?.cast<String, dynamic>() ?? const {};
       throw ArconApiException(
         err['code'] as String? ?? 'error',
-        err['message'] as String? ?? 'İşlem tamamlanamadı.',
+        err['message'] as String? ?? tx('İşlem tamamlanamadı.'),
         status: res.statusCode,
       );
     }
@@ -153,7 +156,7 @@ class ArconApi {
   /// Kayıtlı telefona SMS OTP gönderir (numara bilinmese de aynı mesaj döner).
   Future<String> requestPhoneCode(String phone) async {
     final j = await _post('phone_code', {'phone': phone});
-    return j['message'] as String? ?? 'SMS kodu gönderildi.';
+    return j['message'] as String? ?? tx('SMS kodu gönderildi.');
   }
 
   Future<LoginResult> loginWithPhone(String phone, String code, {String deviceName = ''}) async {
@@ -215,12 +218,12 @@ class ArconApi {
           )
           .timeout(_timeout);
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
     final html = utf8.decode(res.bodyBytes, allowMalformed: true);
     final m = RegExp(r'class="alert (is-success|is-error)">\s*([\s\S]*?)\s*</div>').firstMatch(html);
     if (m == null) {
-      throw ArconApiException('bad_response', 'Kayıt tamamlanamadı. Lütfen daha sonra tekrar deneyin.',
+      throw ArconApiException('bad_response', tx('Kayıt tamamlanamadı. Lütfen daha sonra tekrar deneyin.'),
           status: res.statusCode);
     }
     final msg = m
@@ -351,6 +354,10 @@ class ArconApi {
   Future<Map<String, dynamic>> peopleJson({bool force = false}) => _get('people', null, ttlPeople, force);
   Future<Map<String, dynamic>?> cachedPeopleJson() => _peek('people');
 
+  /// Kişi profili ek bilgisi: kullandığı modüller [{name, path}] (web arcon-people_profil).
+  Future<Map<String, dynamic>> peopleProfile(int userId) =>
+      _get('people', {'view': 'profile', 'id': '$userId'}, const Duration(minutes: 10));
+
   /// Webdeki arama motoru; aynı arama 2 dk önbellekten.
   Future<Map<String, dynamic>> searchJson(String q, {String cat = 'all', int limit = 30}) =>
       _get('search', {'q': q, 'cat': cat, 'limit': '$limit'}, ttlSearch);
@@ -374,9 +381,9 @@ class ArconApi {
     try {
       res = await _http.get(uri, headers: {..._headers, 'Accept': '*/*'}).timeout(const Duration(seconds: 60));
     } on Exception {
-      throw const ArconApiException('network', 'Dosya indirilemedi. İnternet bağlantını kontrol et.');
+      throw ArconApiException('network', tx('Dosya indirilemedi. İnternet bağlantını kontrol et.'));
     }
-    if (res.statusCode >= 400) throw ArconApiException('not_found', 'Dosya bulunamadı.', status: res.statusCode);
+    if (res.statusCode >= 400) throw ArconApiException('not_found', tx('Dosya bulunamadı.'), status: res.statusCode);
     return res.bodyBytes;
   }
 
@@ -474,6 +481,20 @@ class ArconApi {
   /// Yetkililer: tüm anketler / sonuç özeti / kapat-kopyala-sil.
   Future<Map<String, dynamic>> skorFormsAdmin() => _get('skor', {'view': 'forms_admin'});
   Future<Map<String, dynamic>> skorFormResults(int id) => _get('skor', {'view': 'form_results', 'id': '$id'});
+  /// Düzenlenecek anket: taslak ([id]) ya da yeni (boş / [template] şablonundan) + soru türleri, departmanlar, kişiler.
+  Future<Map<String, dynamic>> skorFormEdit({int id = 0, String template = ''}) =>
+      _get('skor', {'view': 'form_edit', if (id > 0) 'id': '$id', if (id == 0 && template.isNotEmpty) 'template': template});
+
+  /// Taslağı kaydet ya da yayınla (yayında Arconnect mesajı + mail arkadan gider). Dönen: {id, published}.
+  Future<Map<String, dynamic>> skorFormSave(int id, Map<String, Object?> form, {required bool publish}) async {
+    final r = await _post('skor', {'action': 'form_save', 'id': id, 'form': form, 'publish': publish});
+    await cache.invalidate(ApiCache.key('v1', 'skor', {'view': 'forms'}));
+    return r;
+  }
+
+  /// Sonuçlar CSV (Excel'de açılır).
+  Future<List<int>> skorFormCsv(int id) => downloadKbFile('api/v1/skor?view=form_csv&id=$id');
+
   Future<Map<String, dynamic>> skorFormAction(String action, int id) async {
     final r = await _post('skor', {'action': 'form_$action', 'id': id});
     await cache.invalidate(ApiCache.key('v1', 'skor', {'view': 'forms'}));
@@ -532,6 +553,7 @@ class ArconApi {
       final req = http.MultipartRequest('POST', _base.resolve('$folder/api.php'))
         ..headers.addAll({
           'Accept': 'application/json',
+          'X-Arcon-Lang': AppLang.code,
           if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
         })
         ..fields.addAll(fields);
@@ -543,7 +565,7 @@ class ArconApi {
       }
       res = await http.Response.fromStream(await _http.send(req)).timeout(const Duration(minutes: 4));
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
     return _toolBody(res);
   }
@@ -568,15 +590,15 @@ class ArconApi {
     try {
       res = await http.Response.fromStream(await _http.send(req)).timeout(const Duration(minutes: 2));
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
-    if (res.statusCode == 401) throw const ArconApiException('tool_unavailable', 'Oturum doğrulanamadı.');
+    if (res.statusCode == 401) throw ArconApiException('tool_unavailable', tx('Oturum doğrulanamadı.'));
     final loc = res.headers['location'];
     if (res.statusCode >= 300 && res.statusCode < 400 && loc != null) {
       final u = Uri.parse(loc);
       return {...u.queryParameters, '_path': u.path};
     }
-    if (res.statusCode >= 400) throw ArconApiException('tool_error', 'İşlem tamamlanamadı (HTTP ${res.statusCode}).');
+    if (res.statusCode >= 400) throw ArconApiException('tool_error', tx('İşlem tamamlanamadı (HTTP {0}).', [res.statusCode]));
     return {'_status': '${res.statusCode}'};
   }
 
@@ -610,18 +632,18 @@ class ArconApi {
         res = await http.Response.fromStream(await _http.send(req)).timeout(timeout ?? const Duration(minutes: 2));
       }
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
     Map<String, dynamic> body;
     try {
       body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } on FormatException {
-      throw const ArconApiException('tool_unavailable', 'Bu araç uygulamada henüz açılamıyor.');
+      throw ArconApiException('tool_unavailable', tx('Bu araç uygulamada henüz açılamıyor.'));
     }
-    if (res.statusCode == 401) throw const ArconApiException('tool_unavailable', 'Bu araç uygulamada henüz açılamıyor.');
+    if (res.statusCode == 401) throw ArconApiException('tool_unavailable', tx('Bu araç uygulamada henüz açılamıyor.'));
     if (body['ok'] == true || body['success'] == true) return body;
     final e = body['error'];
-    throw ArconApiException('tool_error', e is String && e.isNotEmpty ? e : (e is Map ? '${e['message'] ?? 'İşlem tamamlanamadı.'}' : 'İşlem tamamlanamadı.'));
+    throw ArconApiException('tool_error', e is String && e.isNotEmpty ? e : (e is Map ? '${e['message'] ?? 'İşlem tamamlanamadı.'}' : tx('İşlem tamamlanamadı.')));
   }
 
   /// ÜTS marka aracı (givenchy/api.php …): GET işlemleri (konuşmalar, mesajlar, son bot mesajı).
@@ -632,7 +654,7 @@ class ArconApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
   }
 
@@ -653,9 +675,9 @@ class ArconApi {
       }
       res = await http.Response.fromStream(await _http.send(req)).timeout(const Duration(minutes: 6));
     } on TimeoutException {
-      throw const ArconApiException('timeout', 'Analiz uzun sürüyor; sonuç hazır olunca sohbette görünecek.');
+      throw ArconApiException('timeout', tx('Analiz uzun sürüyor; sonuç hazır olunca sohbette görünecek.'));
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.'));
     }
     return _toolBody(res);
   }
@@ -670,7 +692,7 @@ class ArconApi {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('network', 'Sunucuya ulaşılamadı.');
+      throw ArconApiException('network', tx('Sunucuya ulaşılamadı.'));
     }
   }
 
@@ -694,15 +716,15 @@ class ArconApi {
       body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } on FormatException {
       // Oturum kontrolü eski sunucuda HTML/yönlendirme döner → güncelleme bekleniyor
-      throw ArconApiException('tool_unavailable', 'Bu araç uygulamada henüz açılamıyor.', status: res.statusCode >= 500 ? res.statusCode : 0);
+      throw ArconApiException('tool_unavailable', tx('Bu araç uygulamada henüz açılamıyor.'), status: res.statusCode >= 500 ? res.statusCode : 0);
     }
     if (res.statusCode == 401) {
       // Araç kapısı token'ı tanımıyorsa (sunucu güncellenmemiş) oturumu kapatma; WebView'e düş
-      throw const ArconApiException('tool_unavailable', 'Bu araç uygulamada henüz açılamıyor.');
+      throw ArconApiException('tool_unavailable', tx('Bu araç uygulamada henüz açılamıyor.'));
     }
     if (res.statusCode >= 400 || body['success'] != true) {
       final e = body['error'];
-      throw ArconApiException('tool_error', e is String && e.isNotEmpty ? e : 'İşlem tamamlanamadı.');
+      throw ArconApiException('tool_error', e is String && e.isNotEmpty ? e : tx('İşlem tamamlanamadı.'));
     }
     return body;
   }
@@ -742,6 +764,13 @@ class ArconApi {
     return r;
   }
 
+  /// Helpdesk JSON işlemleri (assign, message_update, message_delete). Liste ve talep kayıtları silinir.
+  Future<Map<String, dynamic>> helpdeskAction(Map<String, Object?> body) async {
+    final r = await _post('helpdesk', body);
+    await cache.invalidateWhere((k) => k.startsWith('v1:helpdesk?') && !k.contains('view=meta'));
+    return r;
+  }
+
   /// Profil + Academy rozet özeti.
   Future<ProfileData> profile({bool force = false}) async => ProfileData.fromJson(await _get('profile', null, ttlProfile, force));
 
@@ -757,6 +786,12 @@ class ArconApi {
   }
 
   /// Kullanıcı adı / e-posta güncelle; güncel kullanıcıyı döner.
+  /// Uygulama dilini hesaba yazar (webdeki hesap diliyle aynı alan). Dile bağlı önbellek temizlenir.
+  Future<void> saveLang(String code) async {
+    await _post('profile', {'lang': code});
+    await cache.clear();
+  }
+
   Future<ArconUser> updateProfile({required String username, required String email}) async {
     final u = ArconUser.fromJson((await _post('profile', {'username': username, 'email': email}))['user'] as Map<String, dynamic>);
     await _userChanged();

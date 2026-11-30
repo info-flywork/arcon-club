@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../api/api_client.dart';
 import 'engine_models.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON AI istemcisi — `arcon-ai-last-version` mobil API (`/api/v1/ai`) + new_chatbot.
 /// Ayrı arcon-ai-engine SSO yok; Bearer token ile aynı sunucuya gider.
@@ -40,7 +41,7 @@ class EngineClient {
 
   Future<void> connect() async {
     if (!isConnected) {
-      throw const ArconApiException('engine_auth', 'Oturum yok. Yeniden giriş yap.');
+      throw ArconApiException('engine_auth', tx('Oturum yok. Yeniden giriş yap.'));
     }
   }
 
@@ -53,7 +54,7 @@ class EngineClient {
     try {
       body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     } on FormatException {
-      throw ArconApiException('bad_response', 'ARCON AI beklenmeyen bir yanıt verdi.', status: res.statusCode);
+      throw ArconApiException('bad_response', tx('ARCON AI beklenmeyen bir yanıt verdi.'), status: res.statusCode);
     }
     if (res.statusCode >= 400 || body['ok'] == false || body['success'] == false) {
       final e = body['error'];
@@ -71,7 +72,7 @@ class EngineClient {
     } on ArconApiException {
       rethrow;
     } on Exception {
-      throw const ArconApiException('network', 'ARCON AI\'ya ulaşılamadı. Bağlantınızı kontrol edin.');
+      throw ArconApiException('network', tx('ARCON AI\'ya ulaşılamadı. Bağlantınızı kontrol edin.'));
     }
   }
 
@@ -125,7 +126,7 @@ class EngineClient {
   Future<List<EngineProject>> projects() async => const [];
 
   Future<EngineProject> createProject(String name, {String? description, String? instructions}) async =>
-      throw const ArconApiException('unsupported', 'Projeler henüz mobilde yok.');
+      throw ArconApiException('unsupported', tx('Projeler henüz mobilde yok.'));
 
   Future<List<EngineMemory>> memories() async => const [];
   Future<void> addMemory(String content) async {}
@@ -153,7 +154,7 @@ class EngineClient {
     await _ensure();
     final res = await _http.get(u, headers: authHeaders).timeout(const Duration(minutes: 2));
     if (res.statusCode != 200) {
-      throw ArconApiException('download', 'Dosya indirilemedi.', status: res.statusCode);
+      throw ArconApiException('download', tx('Dosya indirilemedi.'), status: res.statusCode);
     }
     return res.bodyBytes;
   }
@@ -169,7 +170,7 @@ class EngineClient {
       case 'image_start':
         return EngineEvent('image_start', {
           ...j,
-          'label': j['label'] ?? 'Görsel oluşturuyor…',
+          'label': j['label'] ?? tx('Görsel oluşturuyor…'),
         });
       case 'done':
         final display = j['display'];
@@ -190,7 +191,7 @@ class EngineClient {
         };
         return EngineEvent('done', meta);
       case 'error':
-        return EngineEvent('error', {'error': j['message'] ?? j['error'] ?? 'Cevap üretilemedi.'});
+        return EngineEvent('error', {'error': j['message'] ?? j['error'] ?? tx('Cevap üretilemedi.')});
       case 'title':
         return EngineEvent('done', {
           'conversation': {'title': j['title']},
@@ -246,13 +247,13 @@ class EngineClient {
             }))
           .timeout(const Duration(seconds: 45), onTimeout: () {
             client.close();
-            throw const ArconApiException('timeout', 'ARCON AI yanıt vermedi (bağlantı zaman aşımı).');
+            throw ArconApiException('timeout', tx('ARCON AI yanıt vermedi (bağlantı zaman aşımı).'));
           });
       var res = await send();
       final type = res.headers['content-type'] ?? '';
       if (res.statusCode != 200 || !type.contains('event-stream')) {
         _decode(await http.Response.fromStream(res));
-        throw const ArconApiException('bad_response', 'ARCON AI yanıt veremedi.');
+        throw ArconApiException('bad_response', tx('ARCON AI yanıt veremedi.'));
       }
       var buf = '';
       await for (final chunk in res.stream.transform(utf8.decoder)) {
@@ -279,10 +280,10 @@ class EngineClient {
       rethrow;
     } on http.ClientException {
       if (!cancelled) {
-        throw const ArconApiException('network', 'ARCON AI bağlantısı kesildi. Tekrar dene.');
+        throw ArconApiException('network', tx('ARCON AI bağlantısı kesildi. Tekrar dene.'));
       }
     } on TimeoutException {
-      throw const ArconApiException('timeout', 'ARCON AI yanıt vermedi (zaman aşımı).');
+      throw ArconApiException('timeout', tx('ARCON AI yanıt vermedi (zaman aşımı).'));
     } finally {
       client.close();
     }

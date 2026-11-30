@@ -12,10 +12,11 @@ import 'todo_models.dart';
 import 'todo_theme.dart';
 import '../ui/skeleton.dart';
 import '../ui/motion.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON To-Do — Trello tarzı pano. Veri web To-Do ile aynı (`arcon_todo_api`).
 class TodoBoardScreen extends StatefulWidget {
-  const TodoBoardScreen({
+  TodoBoardScreen({
     super.key,
     required this.session,
     required this.config,
@@ -30,12 +31,18 @@ class TodoBoardScreen extends StatefulWidget {
   State<TodoBoardScreen> createState() => _TodoBoardScreenState();
 }
 
-const _filters = [
-  ('all', 'Tüm Görevler'),
-  ('assigned', 'Bana Atananlar'),
-  ('created', 'Oluşturduklarım'),
-  ('team', 'Ekip Görevleri'),
+/// Web ile aynı filtreler; 'all' adminde "Tüm Görevler", diğerlerinde "Görevlerim".
+List<(String, String)> get _filters => [
+  ('all', tx('Tüm Görevler')),
+  ('assigned', tx('Bana Atananlar')),
+  ('created', tx('Oluşturduklarım')),
+  ('team', tx('Ekip Görevleri')),
+  ('urgent', tx('Acil')),
+  ('overdue', tx('Gecikenler')),
 ];
+
+String _filterLabel(String key, bool isAdmin) =>
+    key == 'all' && !isAdmin ? tx('Görevlerim') : _filters.firstWhere((f) => f.$1 == key, orElse: () => _filters.first).$2;
 
 class _TodoBoardScreenState extends State<TodoBoardScreen> {
   late final TodoApi _api = TodoApi(
@@ -129,7 +136,8 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
           return t.title.toLowerCase().contains(q) ||
               t.description.toLowerCase().contains(q) ||
               t.tag.toLowerCase().contains(q) ||
-              t.assigneeName.toLowerCase().contains(q);
+              t.assigneeName.toLowerCase().contains(q) ||
+              t.assignees.any((a) => a.name.toLowerCase().contains(q));
         }).toList()..sort(
           (a, b) => a.sortOrder != b.sortOrder
               ? a.sortOrder.compareTo(b.sortOrder)
@@ -168,6 +176,20 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
     }
   }
 
+  /// Karttaki onay kutusu (web): tamamlandı ↔ yapılacak.
+  Future<void> _toggleDone(TodoTask t) async {
+    final prev = t.status;
+    final next = prev == 'done' ? 'todo' : 'done';
+    setState(() => t.status = next);
+    HapticFeedback.selectionClick();
+    try {
+      await _api.move(t.id, next, 0);
+    } on ArconApiException catch (e) {
+      if (mounted) setState(() => t.status = prev);
+      _toast(e.message);
+    }
+  }
+
   Future<void> _quickAdd(String status, String title) async {
     try {
       final t = await _api.create({'title': title, 'status': status});
@@ -200,8 +222,8 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
     final status = boot.statuses[_page.clamp(0, boot.statuses.length - 1)].key;
     final title = await showTodoTextPrompt(
       context,
-      title: 'Yeni kart',
-      hint: 'Bu kart için bir başlık girin…',
+      title: tx('Yeni kart'),
+      hint: tx('Bu kart için bir başlık girin…'),
     );
     if (title != null && title.trim().isNotEmpty)
       await _quickAdd(status, title.trim());
@@ -217,9 +239,10 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final f in _filters)
+            for (final f in _filters) ...[
+              if (f.$1 == 'urgent') Divider(height: 1, color: c.muted.withValues(alpha: 0.2)),
               ListTile(
-                title: Text(f.$2, style: todoText(15, FontWeight.w600, c.ink)),
+                title: Text(_filterLabel(f.$1, _boot?.isAdmin ?? false), style: todoText(15, FontWeight.w600, c.ink)),
                 trailing: _filter == f.$1
                     ? Icon(Icons.check_rounded, color: c.ink)
                     : null,
@@ -229,6 +252,7 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
                   _reload();
                 },
               ),
+            ],
           ],
         ),
       ),
@@ -263,7 +287,7 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
   @override
   Widget build(BuildContext context) {
     final boot = _boot;
-    final filterName = _filters.firstWhere((f) => f.$1 == _filter).$2;
+    final filterName = _filterLabel(_filter, boot?.isAdmin ?? false);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -318,12 +342,12 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                _error ?? 'Pano yüklenemedi.',
+                _error ?? tx('Pano yüklenemedi.'),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
               const SizedBox(height: 14),
-              FilledButton(onPressed: _load, child: const Text('Tekrar dene')),
+              FilledButton(onPressed: _load, child: Text(tx('Tekrar dene'))),
             ],
           ),
         ),
@@ -350,6 +374,7 @@ class _TodoBoardScreenState extends State<TodoBoardScreen> {
                 tasks: _column(s.key),
                 dragging: _dragging,
                 onOpen: _openCard,
+                onToggleDone: _toggleDone,
                 onMove: _move,
                 onAdd: (title) => _quickAdd(s.key, title),
                 onDragStart: () => setState(() => _dragging = true),
@@ -425,8 +450,8 @@ class _TopBarState extends State<_TopBar> {
                     onChanged: widget.onQuery,
                     style: const TextStyle(color: white, fontSize: 16),
                     cursorColor: white,
-                    decoration: const InputDecoration(
-                      hintText: 'Kartlarda ara…',
+                    decoration: InputDecoration(
+                      hintText: tx('Kartlarda ara…'),
                       hintStyle: TextStyle(color: Color(0xB3FFFFFF)),
                       border: InputBorder.none,
                     ),
@@ -496,8 +521,8 @@ class _TopBarState extends State<_TopBar> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                child: const Text(
-                  'Oluştur',
+                child: Text(
+                  tx('Oluştur'),
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -553,6 +578,7 @@ class _TodoList extends StatefulWidget {
     required this.tasks,
     required this.dragging,
     required this.onOpen,
+    required this.onToggleDone,
     required this.onMove,
     required this.onAdd,
     required this.onDragStart,
@@ -564,6 +590,7 @@ class _TodoList extends StatefulWidget {
   final List<TodoTask> tasks;
   final bool dragging;
   final ValueChanged<TodoTask> onOpen;
+  final ValueChanged<TodoTask> onToggleDone;
   final Future<void> Function(TodoTask, String, {TodoTask? before}) onMove;
   final Future<void> Function(String) onAdd;
   final VoidCallback onDragStart, onDragEnd;
@@ -634,7 +661,7 @@ class _TodoListState extends State<_TodoList> {
                   visualDensity: VisualDensity.compact,
                   onPressed: () => setState(() => _adding = true),
                   icon: Icon(Icons.more_horiz_rounded, color: c.muted),
-                  tooltip: 'Kart ekle',
+                  tooltip: tx('Kart ekle'),
                 ),
               ],
             ),
@@ -688,7 +715,7 @@ class _TodoListState extends State<_TodoList> {
                 ),
                 icon: const Icon(Icons.add_rounded, size: 20),
                 label: Text(
-                  'Kart ekle',
+                  tx('Kart ekle'),
                   style: todoText(14.5, FontWeight.w600, c.muted),
                 ),
               ),
@@ -724,7 +751,7 @@ class _TodoListState extends State<_TodoList> {
             onSubmitted: (_) => _submit(),
             style: todoText(14.5, FontWeight.w500, c.ink),
             decoration: InputDecoration(
-              hintText: 'Bu kart için bir başlık girin…',
+              hintText: tx('Bu kart için bir başlık girin…'),
               hintStyle: todoText(14.5, FontWeight.w400, c.muted),
               border: InputBorder.none,
               contentPadding: const EdgeInsets.all(12),
@@ -742,7 +769,7 @@ class _TodoListState extends State<_TodoList> {
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
-              child: const Text('Kart ekle'),
+              child: Text(tx('Kart ekle')),
             ),
             IconButton(
               onPressed: () {
@@ -758,7 +785,7 @@ class _TodoListState extends State<_TodoList> {
   );
 
   Widget _draggable(TodoTask t) {
-    final card = TodoCardTile(task: t, onTap: () => widget.onOpen(t));
+    final card = TodoCardTile(task: t, onTap: () => widget.onOpen(t), onToggleDone: () => widget.onToggleDone(t));
     return DragTarget<TodoTask>(
       onWillAcceptWithDetails: (d) => d.data.id != t.id,
       onAcceptWithDetails: (d) =>
@@ -804,16 +831,43 @@ class _TodoListState extends State<_TodoList> {
 
 /// Pano kartı: etiket çubuğu, başlık, rozetler (tarih, açıklama, yorum), atanan kişi.
 class TodoCardTile extends StatelessWidget {
-  const TodoCardTile({super.key, required this.task, required this.onTap});
+  const TodoCardTile({super.key, required this.task, required this.onTap, this.onToggleDone});
   final TodoTask task;
   final VoidCallback onTap;
+
+  /// Web'deki onay kutusu: tamamlandı ↔ yapılacak.
+  final VoidCallback? onToggleDone;
 
   @override
   Widget build(BuildContext context) {
     final c = TodoColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final t = task;
+    final prioColor = TodoColors.priority(t.priority);
+    // Web: assignees yoksa tek atanan
+    final people = t.assignees.isNotEmpty
+        ? t.assignees
+        : [if (t.assigneeId != null) TodoAssignee(id: t.assigneeId!, name: t.assigneeName)];
     final badges = <Widget>[
+      if (t.unreadCommentCount > 0)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(color: const Color(0xFFEB5A46), borderRadius: BorderRadius.circular(4)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.notifications_rounded, size: 13, color: Colors.white),
+              const SizedBox(width: 3),
+              Text('${t.unreadCommentCount}', style: todoText(12, FontWeight.w700, Colors.white)),
+            ],
+          ),
+        ),
+      if (prioColor != null)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(color: prioColor, borderRadius: BorderRadius.circular(4)),
+          child: Text(todoPriorities[t.priority]!, style: todoText(12, FontWeight.w700, Colors.white)),
+        ),
       if (t.dueDate != null) TodoDueChip(task: t, compact: true),
       if (t.scope == 'team')
         Icon(Icons.groups_2_outlined, size: 16, color: c.muted),
@@ -859,31 +913,50 @@ class TodoCardTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (t.tag.isNotEmpty) ...[
-                    Container(
-                      height: 8,
-                      width: 40,
-                      decoration: BoxDecoration(
-                        color: TodoColors.label(t.tag),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+                  if (t.tag.isNotEmpty || prioColor != null) ...[
+                    Row(
+                      children: [
+                        if (prioColor != null) ...[
+                          Container(
+                            height: 8,
+                            width: 40,
+                            decoration: BoxDecoration(color: prioColor, borderRadius: BorderRadius.circular(4)),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        if (t.tag.isNotEmpty)
+                          Container(
+                            height: 8,
+                            width: 40,
+                            decoration: BoxDecoration(
+                              color: TodoColors.label(t.tag),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                   ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (t.isDone) ...[
-                        const Padding(
-                          padding: EdgeInsets.only(top: 1),
-                          child: Icon(
-                            Icons.check_circle_rounded,
-                            size: 18,
-                            color: Color(0xFF4BCE97),
+                      // Web onay kutusu: dokununca tamamlandı ↔ yapılacak
+                      Semantics(
+                        button: true,
+                        label: t.isDone ? tx('Tamamlanmadı olarak işaretle') : tx('Tamamlandı işaretle'),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onToggleDone,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 1, right: 8),
+                            child: Icon(
+                              t.isDone ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                              size: 19,
+                              color: t.isDone ? const Color(0xFF4BCE97) : c.muted,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
+                      ),
                       Expanded(
                         child: Text(
                           t.title,
@@ -903,7 +976,7 @@ class TodoCardTile extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (badges.isNotEmpty || t.assigneeId != null) ...[
+                  if (badges.isNotEmpty || people.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -915,11 +988,20 @@ class TodoCardTile extends StatelessWidget {
                             children: badges,
                           ),
                         ),
-                        if (t.assigneeId != null)
-                          TodoAvatar(
-                            name: t.assigneeName,
-                            seed: t.assigneeName,
-                            size: 26,
+                        // Web: en çok 4 avatar + "+N"
+                        for (final a in people.take(4))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 2),
+                            child: TodoAvatar(name: a.name, seed: a.name, size: 26, url: a.avatarUrl),
+                          ),
+                        if (people.length > 4)
+                          Container(
+                            width: 26,
+                            height: 26,
+                            margin: const EdgeInsets.only(left: 2),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: c.chip, shape: BoxShape.circle),
+                            child: Text('+${people.length - 4}', style: todoText(10.5, FontWeight.w700, c.muted)),
                           ),
                       ],
                     ),
@@ -1000,11 +1082,11 @@ Future<String?> showTodoTextPrompt(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Vazgeç'),
+          child: Text(tx('Vazgeç')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, ctrl.text),
-          child: const Text('Kaydet'),
+          child: Text(tx('Kaydet')),
         ),
       ],
     ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme.dart' show arconFontFamily;
+import '../i18n/i18n.dart';
 
 /// Türkçe büyük harf: i → İ, ı → I (Dart'ın toUpperCase'i dil bilmez).
 String trUpper(String s) => s.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
@@ -137,6 +138,6 @@ class ArconClubMark extends StatelessWidget {
     color: color,
     colorBlendMode: BlendMode.srcIn,
     filterQuality: FilterQuality.high,
-    semanticLabel: 'ARCON CLUB',
+    semanticLabel: tx('ARCON CLUB'),
   );
 }

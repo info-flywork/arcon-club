@@ -18,6 +18,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 /* ============================== Araç tanımları ============================== */
 
@@ -58,63 +59,63 @@ class AiChatTool {
   final String? optionField;
   final List<String> suggestions;
 
-  static const all = <String, AiChatTool>{
+  static Map<String, AiChatTool> get all => <String, AiChatTool>{
     'hr-ai': AiChatTool(
       folder: 'hr-ai',
-      heading: 'İK asistanı',
-      intro: 'CV yükle ya da pozisyonu anlat; adayı değerlendirip rapor hazırlayayım.',
-      placeholder: 'Mesaj yazın veya CV ekleyin…',
+      heading: tx('İK asistanı'),
+      intro: tx('CV yükle ya da pozisyonu anlat; adayı değerlendirip rapor hazırlayayım.'),
+      placeholder: tx('Mesaj yazın veya CV ekleyin…'),
       icon: Icons.badge_outlined,
-      suggestions: ['Bu CV’yi pazarlama uzmanı pozisyonu için değerlendir', 'Satış temsilcisi için mülakat soruları hazırla'],
+      suggestions: [tx('Bu CV’yi pazarlama uzmanı pozisyonu için değerlendir'), tx('Satış temsilcisi için mülakat soruları hazırla')],
     ),
     'lawpath': AiChatTool(
       folder: 'lawpath',
-      heading: 'Hukuk asistanı',
-      intro: 'Sözleşme ekle ya da sorunu yaz; riskleri ve önerileri çıkarayım.',
-      placeholder: 'Mesaj yazın veya sözleşme ekleyin…',
+      heading: tx('Hukuk asistanı'),
+      intro: tx('Sözleşme ekle ya da sorunu yaz; riskleri ve önerileri çıkarayım.'),
+      placeholder: tx('Mesaj yazın veya sözleşme ekleyin…'),
       icon: Icons.gavel_rounded,
-      suggestions: ['Bu sözleşmedeki riskli maddeleri listele', 'Gizlilik sözleşmesi taslağı hazırla'],
+      suggestions: [tx('Bu sözleşmedeki riskli maddeleri listele'), tx('Gizlilik sözleşmesi taslağı hazırla')],
     ),
     'analytica': AiChatTool(
       folder: 'analytica',
-      heading: 'Veri analizi raporu',
-      intro: 'Excel, CSV ya da PDF ekle; veriyi yorumlayıp rapora dönüştüreyim.',
-      placeholder: 'Bağlam yazın veya veri dosyası ekleyin…',
+      heading: tx('Veri analizi raporu'),
+      intro: tx('Excel, CSV ya da PDF ekle; veriyi yorumlayıp rapora dönüştüreyim.'),
+      placeholder: tx('Bağlam yazın veya veri dosyası ekleyin…'),
       icon: Icons.insights_rounded,
       action: 'analyze',
       textField: 'notes',
       sendsHistory: false,
-      suggestions: ['Satış verisindeki trendleri özetle'],
+      suggestions: [tx('Satış verisindeki trendleri özetle')],
     ),
     'customersuccess': AiChatTool(
       folder: 'customersuccess',
-      heading: 'Müşteri hizmetleri asistanı',
-      intro: 'Müşteri mesajını yapıştır; uygun ve nazik bir yanıt hazırlayayım.',
-      placeholder: 'Nasıl yardımcı olabilirim?',
+      heading: tx('Müşteri hizmetleri asistanı'),
+      intro: tx('Müşteri mesajını yapıştır; uygun ve nazik bir yanıt hazırlayayım.'),
+      placeholder: tx('Nasıl yardımcı olabilirim?'),
       icon: Icons.support_agent_rounded,
-      suggestions: ['Geciken kargo şikâyetine yanıt yaz', 'İade talebine nazik bir cevap hazırla'],
+      suggestions: [tx('Geciken kargo şikâyetine yanıt yaz'), tx('İade talebine nazik bir cevap hazırla')],
     ),
     'prandbrand': AiChatTool(
       folder: 'prandbrand',
-      heading: 'Kampanya stratejisti',
-      intro: 'Marka ve dönemi yaz; kampanya fikri, mesaj ve kanal planı çıkarayım.',
-      placeholder: 'Marka + dönem yazın (ör. Anneler Günü)…',
+      heading: tx('Kampanya stratejisti'),
+      intro: tx('Marka ve dönemi yaz; kampanya fikri, mesaj ve kanal planı çıkarayım.'),
+      placeholder: tx('Marka + dönem yazın (ör. Anneler Günü)…'),
       icon: Icons.campaign_outlined,
-      suggestions: ['Anneler Günü için parfüm kampanyası', 'Yaz sezonu güneş kremi lansmanı'],
+      suggestions: [tx('Anneler Günü için parfüm kampanyası'), tx('Yaz sezonu güneş kremi lansmanı')],
     ),
     'trendmarket': AiChatTool(
       folder: 'trendmarket',
-      heading: 'Pazar analizi asistanı',
-      intro: 'Dönem, kategori veya marka yaz; pazar trendlerini analiz edeyim.',
-      placeholder: 'Dönem / kategori / marka yazın…',
+      heading: tx('Pazar analizi asistanı'),
+      intro: tx('Dönem, kategori veya marka yaz; pazar trendlerini analiz edeyim.'),
+      placeholder: tx('Dönem / kategori / marka yazın…'),
       icon: Icons.trending_up_rounded,
-      suggestions: ['2026 cilt bakımı trendleri', 'Erkek parfüm pazarında öne çıkanlar'],
+      suggestions: [tx('2026 cilt bakımı trendleri'), tx('Erkek parfüm pazarında öne çıkanlar')],
     ),
     'healthlingua': AiChatTool(
       folder: 'healthlingua',
-      heading: 'Mevzuata uygun metin',
-      intro: 'Ürün ya da reklam metnini yapıştır; sağlık beyanı mevzuatına uygun hâle getireyim.',
-      placeholder: 'Dönüştürülecek metni yazın…',
+      heading: tx('Mevzuata uygun metin'),
+      intro: tx('Ürün ya da reklam metnini yapıştır; sağlık beyanı mevzuatına uygun hâle getireyim.'),
+      placeholder: tx('Dönüştürülecek metni yazın…'),
       icon: Icons.health_and_safety_outlined,
       action: 'rewrite',
       textField: 'text',
@@ -124,9 +125,9 @@ class AiChatTool {
     ),
     'draftly': AiChatTool(
       folder: 'draftly',
-      heading: 'E-posta tonunu düzenle',
-      intro: 'E-posta metnini yapıştır, tonu seç; seçtiğin tona göre yeniden yazayım.',
-      placeholder: 'E-posta metnini buraya yapıştırın…',
+      heading: tx('E-posta tonunu düzenle'),
+      intro: tx('E-posta metnini yapıştır, tonu seç; seçtiğin tona göre yeniden yazayım.'),
+      placeholder: tx('E-posta metnini buraya yapıştırın…'),
       icon: Icons.mark_email_read_outlined,
       action: 'edit',
       textField: 'email',
@@ -135,11 +136,11 @@ class AiChatTool {
       sendsHistory: false,
       optionField: 'tone',
       options: [
-        ('corporate', 'Kurumsal'),
-        ('friendly', 'Samimi'),
-        ('brand', 'Marka dili'),
-        ('informative', 'Bilgilendirme'),
-        ('technical', 'Teknik'),
+        ('corporate', tx('Kurumsal')),
+        ('friendly', tx('Samimi')),
+        ('brand', tx('Marka dili')),
+        ('informative', tx('Bilgilendirme')),
+        ('technical', tx('Teknik')),
       ],
     ),
   };
@@ -318,12 +319,12 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
       final path = await _rec.stop();
       setState(() => _recording = false);
       if (path != null && (DateTime.now().difference(_recStart ?? DateTime.now()).inMilliseconds > 700)) {
-        setState(() => _attachments.add(_Attachment(path, 'Ses kaydı.m4a', audio: true)));
+        setState(() => _attachments.add(_Attachment(path, tx('Ses kaydı.m4a'), audio: true)));
       }
       return;
     }
     if (!await _rec.hasPermission()) {
-      _toast('Mikrofon izni gerekli');
+      _toast(tx('Mikrofon izni gerekli'));
       return;
     }
     final dir = await getTemporaryDirectory();
@@ -346,7 +347,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
     if (_busy || (text.isEmpty && _attachments.isEmpty)) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final atts = List<_Attachment>.of(_attachments);
-    final cur = _current ??= _Session(id: _newId(), title: 'Sohbet', updatedAt: 0, messages: []);
+    final cur = _current ??= _Session(id: _newId(), title: tx('Sohbet'), updatedAt: 0, messages: []);
     final prior = cur.messages.where((m) => m.role != 'error' && !m.pending).toList();
     if (cur.messages.isEmpty) {
       final base = text.isNotEmpty ? text : atts.first.name;
@@ -376,7 +377,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
           if (_t.sendsHistory)
             'history': _historyJson([
               for (final m in prior)
-                {'role': m.role, 'content': [if (m.text.isNotEmpty) m.text, if (m.files.isNotEmpty) 'Dosyalar: ${m.files.join(', ')}'].join('\n\n')},
+                {'role': m.role, 'content': [if (m.text.isNotEmpty) m.text, if (m.files.isNotEmpty) tx('Dosyalar: {0}', [m.files.join(', ')])].join('\n\n')},
             ]),
         },
         files: [for (final a in atts) a.path],
@@ -388,7 +389,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
           ..text = '${r[_t.resultKey] ?? ''}'.trim()
           ..label = _t.labelKey == null ? null : (r[_t.labelKey] as String?)
           ..pending = false;
-        if (assistant.text.isEmpty) assistant.text = 'Yanıt alınamadı.';
+        if (assistant.text.isEmpty) assistant.text = tx('Yanıt alınamadı.');
         cur.updatedAt = DateTime.now().millisecondsSinceEpoch;
       });
       _saveHistory();
@@ -446,14 +447,14 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
                 child: Row(
                   children: [
-                    Expanded(child: Text('Geçmiş sohbetler', style: c.text(18, weight: FontWeight.w800))),
+                    Expanded(child: Text(tx('Geçmiş sohbetler'), style: c.text(18, weight: FontWeight.w800))),
                     TextButton.icon(
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _newChat();
                       },
                       icon: Icon(Icons.add_rounded, color: c.ink),
-                      label: Text('Yeni', style: c.text(14, weight: FontWeight.w700)),
+                      label: Text(tx('Yeni'), style: c.text(14, weight: FontWeight.w700)),
                     ),
                   ],
                 ),
@@ -461,7 +462,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
               if (_sessions.isEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-                  child: Text('Henüz sohbet yok.', textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
+                  child: Text(tx('Henüz sohbet yok.'), textAlign: TextAlign.center, style: c.text(14, color: c.muted)),
                 )
               else
                 Flexible(
@@ -535,8 +536,8 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
                   children: [
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
                     Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w800))),
-                    IconButton(tooltip: 'Yeni sohbet', onPressed: _current == null ? null : _newChat, icon: Icon(Icons.edit_square, color: _current == null ? c.faint : c.ink, size: 21)),
-                    IconButton(tooltip: 'Geçmiş', onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
+                    IconButton(tooltip: tx('Yeni sohbet'), onPressed: _current == null ? null : _newChat, icon: Icon(Icons.edit_square, color: _current == null ? c.faint : c.ink, size: 21)),
+                    IconButton(tooltip: tx('Geçmiş'), onPressed: _openHistory, icon: Icon(Icons.history_rounded, color: c.ink)),
                   ],
                 ),
               ),
@@ -611,7 +612,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
             const SkeletonList(count: 2, leading: false),
           ] else if (_sessions.isNotEmpty) ...[
             const SizedBox(height: 22),
-            Text(trUpper('Son sohbetler'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Son sohbetler')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(height: 6),
             for (final s in _sessions.take(3))
               ListTile(
@@ -705,7 +706,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
                       children: [
                         const _Dots(),
                         const SizedBox(width: 10),
-                        Text('Hazırlanıyor…', style: c.text(13, color: c.muted)),
+                        Text(tx('Hazırlanıyor…'), style: c.text(13, color: c.muted)),
                       ],
                     ),
                   )
@@ -751,9 +752,9 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          _miniAction(c, Icons.copy_rounded, 'Kopyala', () {
+                          _miniAction(c, Icons.copy_rounded, tx('Kopyala'), () {
                             Clipboard.setData(ClipboardData(text: m.text));
-                            _toast('Kopyalandı');
+                            _toast(tx('Kopyalandı'));
                           }),
                         ],
                       ),
@@ -851,7 +852,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(tooltip: 'Dosya ekle', onPressed: _busy || _recording ? null : _pickFiles, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
+              IconButton(tooltip: tx('Dosya ekle'), onPressed: _busy || _recording ? null : _pickFiles, icon: Icon(Icons.attach_file_rounded, color: c.ink)),
               Expanded(
                 child: _recording
                     ? Container(
@@ -862,7 +863,7 @@ class _AiToolChatScreenState extends State<AiToolChatScreen> {
                           children: [
                             Icon(Icons.fiber_manual_record_rounded, size: 12, color: c.danger),
                             const SizedBox(width: 8),
-                            Text('Kaydediliyor  ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}', style: c.text(14, weight: FontWeight.w600)),
+                            Text(tx('Kaydediliyor  {0}:{1}', [secs ~/ 60, (secs % 60).toString().padLeft(2, '0')]), style: c.text(14, weight: FontWeight.w600)),
                           ],
                         ),
                       )

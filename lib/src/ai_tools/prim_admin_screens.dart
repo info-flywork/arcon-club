@@ -11,6 +11,7 @@ import '../admin/panel_common.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 /* =====================================================================
  * Prim yönetimi — web panelindeki (prim.fly-work.com) kurallar ve veri kontrolü sayfaları:
@@ -37,7 +38,7 @@ String _tl(Object? v, {bool decimals = false}) {
   final x = _d(v);
   if (!decimals) return '${_say(x)} TL';
   final parts = x.abs().toStringAsFixed(2).split('.');
-  return '${x < 0 ? '-' : ''}${_say(double.parse(parts[0]))},${parts[1]} TL';
+  return tx('{0}{1},{2} TL', [x < 0 ? '-' : '', _say(double.parse(parts[0])), parts[1]]);
 }
 
 String _oran(Object? v) {
@@ -71,10 +72,10 @@ class PrimApi {
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes));
     } catch (_) {
-      throw PrimApiError('Prim sunucusu beklenmeyen yanıt verdi (HTTP ${res.statusCode}).');
+      throw PrimApiError(tx('Prim sunucusu beklenmeyen yanıt verdi (HTTP {0}).', [res.statusCode]));
     }
     if (res.statusCode >= 400 || (j is Map && j['hata'] != null)) {
-      throw PrimApiError(j is Map && j['hata'] != null ? '${j['hata']}' : 'İşlem başarısız (HTTP ${res.statusCode}).');
+      throw PrimApiError(j is Map && j['hata'] != null ? '${j['hata']}' : tx('İşlem başarısız (HTTP {0}).', [res.statusCode]));
     }
     return j;
   }
@@ -82,7 +83,7 @@ class PrimApi {
   Future<dynamic> get(String path) => call('GET', path);
 }
 
-String _err(Object e) => e is PrimApiError ? e.message : 'Prim sistemine ulaşılamadı.';
+String _err(Object e) => e is PrimApiError ? e.message : tx('Prim sistemine ulaşılamadı.');
 
 /* ------------------------------ menü ------------------------------ */
 
@@ -96,15 +97,15 @@ class PrimAdminHubScreen extends StatelessWidget {
     final c = ArconMono.of(context);
     final p = PrimApi(api);
     final items = <(IconData, String, String, Widget Function())>[
-      (Icons.tune_rounded, 'Prim Kuralları', 'Onaylı kural seti, oranları güncelle', () => PrimRulesScreen(api: p)),
-      (Icons.link_off_rounded, 'Satış Satırı Sorunları', 'Eşleşmeyen ürün, mağaza ve uzman satırları', () => PrimIssuesScreen(api: p, periodId: periodId)),
-      (Icons.fact_check_outlined, 'Satır Kontrolü', 'Satır satır prim hesabı ve durumları', () => PrimRowsScreen(api: p, periodId: periodId)),
-      (Icons.qr_code_2_rounded, 'Uniq Kod Farkları', 'Uniq listesi ↔ Stok Liste ↔ veritabanı', () => PrimUniqScreen(api: p)),
-      (Icons.compare_arrows_rounded, 'Excel Karşılaştır', 'Excel prim çalışmasını sistemle kıyasla', () => PrimCompareScreen(api: p, periodId: periodId)),
-      (Icons.history_rounded, 'Değişiklik Geçmişi', 'Kim, ne zaman, neyi değiştirdi', () => PrimAuditScreen(api: p)),
+      (Icons.tune_rounded, tx('Prim Kuralları'), tx('Onaylı kural seti, oranları güncelle'), () => PrimRulesScreen(api: p)),
+      (Icons.link_off_rounded, tx('Satış Satırı Sorunları'), tx('Eşleşmeyen ürün, mağaza ve uzman satırları'), () => PrimIssuesScreen(api: p, periodId: periodId)),
+      (Icons.fact_check_outlined, tx('Satır Kontrolü'), tx('Satır satır prim hesabı ve durumları'), () => PrimRowsScreen(api: p, periodId: periodId)),
+      (Icons.qr_code_2_rounded, tx('Uniq Kod Farkları'), tx('Uniq listesi ↔ Stok Liste ↔ veritabanı'), () => PrimUniqScreen(api: p)),
+      (Icons.compare_arrows_rounded, tx('Excel Karşılaştır'), tx('Excel prim çalışmasını sistemle kıyasla'), () => PrimCompareScreen(api: p, periodId: periodId)),
+      (Icons.history_rounded, tx('Değişiklik Geçmişi'), tx('Kim, ne zaman, neyi değiştirdi'), () => PrimAuditScreen(api: p)),
     ];
     return PanelPage(
-      title: 'Prim yönetimi',
+      title: tx('Prim yönetimi'),
       body: ListView(
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
@@ -235,7 +236,7 @@ class PrimRulesScreen extends StatefulWidget {
 }
 
 class _PrimRulesScreenState extends State<PrimRulesScreen> {
-  static const _types = {'kural': 'Standart kural', 'grup_toplam': 'Grup toplamı', 'bonus': 'Bonus'};
+  static Map<String, String> get _types => {'kural': tx('Standart kural'), 'grup_toplam': tx('Grup toplamı'), 'bonus': tx('Bonus')};
   List<Map<String, dynamic>>? _rules;
   String? _error;
   String _q = '';
@@ -267,7 +268,7 @@ class _PrimRulesScreenState extends State<PrimRulesScreen> {
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 16 + MediaQuery.viewInsetsOf(ctx).bottom + MediaQuery.paddingOf(ctx).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Oranı düzenle', style: c.text(18, weight: FontWeight.w800)),
+          Text(tx('Oranı düzenle'), style: c.text(18, weight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text(ps(k['kriter_adi']), style: c.text(13, color: c.muted)),
           const SizedBox(height: 14),
@@ -278,10 +279,10 @@ class _PrimRulesScreenState extends State<PrimRulesScreen> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             style: c.text(18, weight: FontWeight.w700),
             cursorColor: c.ink,
-            decoration: c.input('Oran (%) — 0 ile 10 arası', Icons.percent_rounded),
+            decoration: c.input(tx('Oran (%) — 0 ile 10 arası'), Icons.percent_rounded),
           ),
           const SizedBox(height: 14),
-          c.primaryButton('Kaydet', busy: false, onPressed: () => Navigator.of(ctx).pop(ctl.text)),
+          c.primaryButton(tx('Kaydet'), busy: false, onPressed: () => Navigator.of(ctx).pop(ctl.text)),
         ]),
       ),
     );
@@ -289,13 +290,13 @@ class _PrimRulesScreenState extends State<PrimRulesScreen> {
     if (v == null) return;
     final oran = double.tryParse(v.replaceAll(',', '.').trim());
     if (oran == null || oran < 0 || oran > 10) {
-      if (mounted) pToast(context, 'Oran 0 ile 10 arasında olmalı.');
+      if (mounted) pToast(context, tx('Oran 0 ile 10 arasında olmalı.'));
       return;
     }
     try {
       await widget.api.call('PUT', '/kural/${k['id']}', body: {'prim_oran': oran});
       HapticFeedback.mediumImpact();
-      if (mounted) pToast(context, '${k['kriter_adi']} oranı %${_oran(oran)} olarak güncellendi.');
+      if (mounted) pToast(context, tx('{0} oranı %{1} olarak güncellendi.', [k['kriter_adi'], _oran(oran)]));
       await _load();
     } catch (e) {
       if (mounted) pToast(context, _err(e));
@@ -319,7 +320,7 @@ class _PrimRulesScreenState extends State<PrimRulesScreen> {
     final groupCount = all.map((k) => '${k['kanal']}|${k['bolum_adi']}|${k['marka_grubu_adi'] ?? ''}').toSet().length;
     final types = all.map((k) => ps(k['satir_tipi'])).where((t) => t.isNotEmpty).toSet().toList();
     return PanelPage(
-      title: 'Prim Kuralları',
+      title: tx('Prim Kuralları'),
       body: _rules == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leading: false))
           : RefreshIndicator(
@@ -329,20 +330,20 @@ class _PrimRulesScreenState extends State<PrimRulesScreen> {
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   Row(children: [
-                    Expanded(child: _stat(c, 'Toplam kural', '${all.length}')),
+                    Expanded(child: _stat(c, tx('Toplam kural'), '${all.length}')),
                     const SizedBox(width: 8),
-                    Expanded(child: _stat(c, 'Kural grubu', '$groupCount')),
+                    Expanded(child: _stat(c, tx('Kural grubu'), '$groupCount')),
                     const SizedBox(width: 8),
-                    Expanded(child: _stat(c, 'Bonus', '${all.where((k) => k['satir_tipi'] == 'bonus').length}')),
+                    Expanded(child: _stat(c, tx('Bonus'), '${all.where((k) => k['satir_tipi'] == 'bonus').length}')),
                   ]),
                   const SizedBox(height: 12),
-                  _search(c, 'Kural, kanal, marka veya kriter ara…', (v) => setState(() => _q = v)),
+                  _search(c, tx('Kural, kanal, marka veya kriter ara…'), (v) => setState(() => _q = v)),
                   const SizedBox(height: 8),
-                  panelChips<String>(c, [('tumu', 'Tümü'), for (final t in types) (t, _types[t] ?? t)], _type, (v) => setState(() => _type = v)),
+                  panelChips<String>(c, [('tumu', tx('Tümü')), for (final t in types) (t, _types[t] ?? t)], _type, (v) => setState(() => _type = v)),
                   const SizedBox(height: 4),
-                  Text('${list.length} kural · orana dokunarak düzenle', style: c.text(12, color: c.muted)),
+                  Text(tx('{0} kural · orana dokunarak düzenle', [list.length]), style: c.text(12, color: c.muted)),
                   const SizedBox(height: 8),
-                  if (groups.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text('Eşleşen kural bulunamadı.', style: c.text(14, color: c.muted)))),
+                  if (groups.isEmpty) Padding(padding: const EdgeInsets.only(top: 40), child: Center(child: Text(tx('Eşleşen kural bulunamadı.'), style: c.text(14, color: c.muted)))),
                   for (final e in groups.entries)
                     panelCard(
                       c,
@@ -396,13 +397,13 @@ class PrimIssuesScreen extends StatefulWidget {
 }
 
 class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
-  static const _status = {
-    'urun_yok': ('Ürün yok', 'Satış satırındaki barkod/referans, sistemdeki ürün listesinde yok.'),
-    'magaza_yok': ('Mağaza yok', 'Dosyadaki mağaza adı, sistemdeki standart mağaza adıyla eşleşmedi.'),
-    'uzman_yok': ('Uzman yok', 'Dosyadaki uzman adı sistemde kayıtlı değil.'),
-    'atama_yok': ('Atama yok', 'Uzman var ama bu dönemde o mağazaya atanmamış (Uzman-Mağaza-Grup).'),
-    'urun_cakisma': ('Ürün çakışması', 'Aynı barkod/referans birden fazla ürüne bağlı; hangisi olduğu belli değil.'),
-    'kimlik_gecersiz': ('Kimlik geçersiz', 'Barkod veya referans boş/okunaksız.'),
+  static Map<String, (String, String)> get _status => {
+    'urun_yok': (tx('Ürün yok'), tx('Satış satırındaki barkod/referans, sistemdeki ürün listesinde yok.')),
+    'magaza_yok': (tx('Mağaza yok'), tx('Dosyadaki mağaza adı, sistemdeki standart mağaza adıyla eşleşmedi.')),
+    'uzman_yok': (tx('Uzman yok'), tx('Dosyadaki uzman adı sistemde kayıtlı değil.')),
+    'atama_yok': (tx('Atama yok'), tx('Uzman var ama bu dönemde o mağazaya atanmamış (Uzman-Mağaza-Grup).')),
+    'urun_cakisma': (tx('Ürün çakışması'), tx('Aynı barkod/referans birden fazla ürüne bağlı; hangisi olduğu belli değil.')),
+    'kimlik_gecersiz': (tx('Kimlik geçersiz'), tx('Barkod veya referans boş/okunaksız.')),
   };
 
   late int? _pid = widget.periodId;
@@ -440,7 +441,7 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
     setState(() => _busy = true);
     try {
       await widget.api.call('POST', '/donemler/$_pid/urunleri-yeniden-esle', timeout: const Duration(minutes: 3));
-      if (mounted) pToast(context, 'Açık dönem ürünleri yeniden eşlendi.');
+      if (mounted) pToast(context, tx('Açık dönem ürünleri yeniden eşlendi.'));
       await _load();
     } catch (e) {
       if (mounted) pToast(context, _err(e));
@@ -465,10 +466,10 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(ctx).bottom),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Standart mağaza seç', style: c.text(17, weight: FontWeight.w800)),
-                Text('Dosyadaki ad: $raw', style: c.text(12.5, color: c.muted)),
+                Text(tx('Standart mağaza seç'), style: c.text(17, weight: FontWeight.w800)),
+                Text(tx('Dosyadaki ad: {0}', [raw]), style: c.text(12.5, color: c.muted)),
                 const SizedBox(height: 10),
-                _search(c, 'Mağaza ara', (v) => set(() => q = v)),
+                _search(c, tx('Mağaza ara'), (v) => set(() => q = v)),
                 Expanded(
                   child: ListView(children: [
                     for (final m in list)
@@ -488,7 +489,7 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
     if (id == null) return;
     try {
       await widget.api.call('POST', '/magaza-alias', body: {'alias': raw, 'magaza_id': id, 'kaynak': 'zeops'});
-      if (mounted) pToast(context, 'Mağaza eşlemesi kaydedildi. Dönemi yeniden eşleyin.');
+      if (mounted) pToast(context, tx('Mağaza eşlemesi kaydedildi. Dönemi yeniden eşleyin.'));
     } catch (e) {
       if (mounted) pToast(context, _err(e));
     }
@@ -506,8 +507,8 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
     final c = ArconMono.of(context);
     final d = _d;
     final cards = [
-      for (final o in _maps(d?['ozet'])) {'kaynak': 'Zeops', ...o},
-      for (final o in _maps(d?['selloutOzet'])) {'kaynak': 'Sell-out', ...o},
+      for (final o in _maps(d?['ozet'])) {'kaynak': tx('Zeops'), ...o},
+      for (final o in _maps(d?['selloutOzet'])) {'kaynak': tx('Sell-out'), ...o},
     ];
     Widget productRows(String title, String sub, List<Map<String, dynamic>> rows, String source) => rows.isEmpty
         ? const SizedBox.shrink()
@@ -527,26 +528,26 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
                   const SizedBox(height: 6),
                   Text(ps(u['etiket']).isEmpty ? '—' : ps(u['etiket']), style: c.text(13.5, weight: FontWeight.w600)),
                   const SizedBox(height: 2),
-                  Row(children: [Text('Barkod  ', style: c.text(11.5, color: c.muted)), _mono(c, ps(u['barkod']))]),
-                  Row(children: [Text('Referans  ', style: c.text(11.5, color: c.muted)), _mono(c, ps(u['kod']))]),
+                  Row(children: [Text(tx('Barkod  '), style: c.text(11.5, color: c.muted)), _mono(c, ps(u['barkod']))]),
+                  Row(children: [Text(tx('Referans  '), style: c.text(11.5, color: c.muted)), _mono(c, ps(u['kod']))]),
                   const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: () => _link({...u, 'kaynak': source}),
                       icon: Icon(Icons.link_rounded, size: 18, color: c.ink),
-                      label: Text('Ürüne bağla', style: c.text(13, weight: FontWeight.w700)),
+                      label: Text(tx('Ürüne bağla'), style: c.text(13, weight: FontWeight.w700)),
                     ),
                   ),
                 ]),
               ),
           ]);
     return PanelPage(
-      title: 'Satış Satırı Sorunları',
+      title: tx('Satış Satırı Sorunları'),
       actions: [
         if (_pid != null)
           IconButton(
-            tooltip: 'Dönemi yeniden eşle',
+            tooltip: tx('Dönemi yeniden eşle'),
             onPressed: _busy ? null : _remap,
             icon: _busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)) : Icon(Icons.sync_rounded, color: c.ink),
           ),
@@ -574,22 +575,22 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
                     padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
                     children: [
                       Text(
-                        'Zeops ve Sell-out dosyalarındaki satış satırları ürün–mağaza–uzman kayıtlarıyla eşleştirilir. Eşleşmeyen satırlar prim hesabına girmez.',
+                        tx('Zeops ve Sell-out dosyalarındaki satış satırları ürün–mağaza–uzman kayıtlarıyla eşleştirilir. Eşleşmeyen satırlar prim hesabına girmez.'),
                         style: c.text(12.5, color: c.muted, height: 1.4),
                       ),
                       const SizedBox(height: 12),
                       if (cards.isEmpty)
-                        panelCard(c, child: Text('Bu dönemde satış satırı sorunu yok — hepsi eşleşmiş.', style: c.text(13.5, weight: FontWeight.w600)))
+                        panelCard(c, child: Text(tx('Bu dönemde satış satırı sorunu yok — hepsi eşleşmiş.'), style: c.text(13.5, weight: FontWeight.w600)))
                       else
                         _grid([
                           for (final o in cards)
                             _stat(c, '${o['kaynak']} · ${_status[ps(o['eslesme_durum'])]?.$1 ?? o['eslesme_durum']}', _say(o['sayi']),
                                 sub: _status[ps(o['eslesme_durum'])]?.$2),
                         ]),
-                      productRows('Zeops’ta ürün bulunamayan', 'Zeops Ham Data: barkod/referans sistem ürününe bağlanamadı.', _maps(d['urunler']), 'zeops'),
-                      productRows('Sell-out’ta ürün bulunamayan', 'Sell-out Data: Arcon barkod/referans sistem ürününe bağlanamadı.', _maps(d['selloutUrunler']), 'sellout'),
+                      productRows(tx('Zeops’ta ürün bulunamayan'), tx('Zeops Ham Data: barkod/referans sistem ürününe bağlanamadı.'), _maps(d['urunler']), 'zeops'),
+                      productRows(tx('Sell-out’ta ürün bulunamayan'), tx('Sell-out Data: Arcon barkod/referans sistem ürününe bağlanamadı.'), _maps(d['selloutUrunler']), 'sellout'),
                       if (_maps(d['cakismalar']).isNotEmpty) ...[
-                        panelSection(c, 'Kimlik çakışmaları'),
+                        panelSection(c, tx('Kimlik çakışmaları')),
                         for (final k in _maps(d['cakismalar']))
                           panelCard(
                             c,
@@ -598,16 +599,16 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   Text('${k['tip']} · ${ps(k['deger_ham']).isEmpty ? k['deger_normalize'] : k['deger_ham']}', style: c.text(13.5, weight: FontWeight.w600)),
-                                  Text('Kaynak: ${k['kaynak']}', style: c.text(11.5, color: c.muted)),
+                                  Text(tx('Kaynak: {0}', [k['kaynak']]), style: c.text(11.5, color: c.muted)),
                                 ]),
                               ),
-                              Text('Çöz', style: c.text(13, weight: FontWeight.w700)),
+                              Text(tx('Çöz'), style: c.text(13, weight: FontWeight.w700)),
                             ]),
                           ),
                       ],
                       if (_maps(d['magazalar']).isNotEmpty) ...[
-                        panelSection(c, 'Mağaza adı eşleşmeyenler'),
-                        Text('Dosyadaki yazımı standart mağazaya bağla.', style: c.text(12, color: c.muted)),
+                        panelSection(c, tx('Mağaza adı eşleşmeyenler')),
+                        Text(tx('Dosyadaki yazımı standart mağazaya bağla.'), style: c.text(12, color: c.muted)),
                         const SizedBox(height: 8),
                         for (final m in _maps(d['magazalar']))
                           panelCard(
@@ -615,14 +616,14 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
                             onTap: () => _alias(ps(m['magaza_ham'])),
                             child: Row(children: [
                               Expanded(child: Text(ps(m['magaza_ham']), style: c.text(13.5, weight: FontWeight.w600))),
-                              Text('${m['satir']} satır  ', style: c.text(12, color: c.muted)),
+                              Text(tx('{0} satır  ', [m['satir']]), style: c.text(12, color: c.muted)),
                               Icon(Icons.chevron_right_rounded, color: c.faint),
                             ]),
                           ),
                       ],
                       if (_maps(d['uzmanlar']).isNotEmpty) ...[
-                        panelSection(c, 'Uzman / atama sorunları'),
-                        Text('Çözüm: bu dönem için Uzman-Mağaza-Grup dosyasını Veri yükleme ekranından yeniden yükle.', style: c.text(12, color: c.muted)),
+                        panelSection(c, tx('Uzman / atama sorunları')),
+                        Text(tx('Çözüm: bu dönem için Uzman-Mağaza-Grup dosyasını Veri yükleme ekranından yeniden yükle.'), style: c.text(12, color: c.muted)),
                         const SizedBox(height: 8),
                         for (final u in _maps(d['uzmanlar']))
                           panelCard(
@@ -634,7 +635,7 @@ class _PrimIssuesScreenState extends State<PrimIssuesScreen> {
                                   Text(ps(u['magaza_ham']), style: c.text(12, color: c.muted)),
                                 ]),
                               ),
-                              Text('${u['satir']} satır', style: c.text(12, color: c.muted)),
+                              Text(tx('{0} satır', [u['satir']]), style: c.text(12, color: c.muted)),
                             ]),
                           ),
                       ],
@@ -709,12 +710,12 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
     final r = widget.row;
     if (widget.conflictId != null) {
       return _run(() => widget.api.call('POST', '/urun-cakismalari/${widget.conflictId}/coz', body: {'urun_id': _sel, 'donem_id': widget.periodId}),
-          'Çakışma çözüldü ve dönem yeniden eşlendi.');
+          tx('Çakışma çözüldü ve dönem yeniden eşlendi.'));
     }
     final value = type == 'barkod' ? ps(r['barkod']) : ps(r['kod']);
     return _run(
       () => widget.api.call('POST', '/urunler/$_sel/kimlik', body: {'tip': type, 'deger': value, 'donem_id': widget.periodId, 'kaynak': ps(r['kaynak']).isEmpty ? 'manuel' : r['kaynak']}),
-      'Kimlik bağlandı ve açık dönem yeniden eşlendi.',
+      tx('Kimlik bağlandı ve açık dönem yeniden eşlendi.'),
     );
   }
 
@@ -732,7 +733,7 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
         ],
         'donem_id': widget.periodId,
       }),
-      'Yeni ürün oluşturuldu ve dönem yeniden eşlendi.',
+      tx('Yeni ürün oluşturuldu ve dönem yeniden eşlendi.'),
     );
   }
 
@@ -742,7 +743,7 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
     final r = widget.row;
     final conflict = widget.conflictId != null;
     return PanelPage(
-      title: conflict ? 'Çakışmayı çöz' : 'Ürüne bağla',
+      title: conflict ? tx('Çakışmayı çöz') : tx('Ürüne bağla'),
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
@@ -753,15 +754,15 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
               Text(ps(r['etiket']).isNotEmpty ? ps(r['etiket']) : ps(r['deger_ham']), style: c.text(14, weight: FontWeight.w700)),
               if (!conflict) ...[
                 const SizedBox(height: 4),
-                Row(children: [Text('Barkod  ', style: c.text(12, color: c.muted)), _mono(c, ps(r['barkod']))]),
-                Row(children: [Text('Referans  ', style: c.text(12, color: c.muted)), _mono(c, ps(r['kod']))]),
+                Row(children: [Text(tx('Barkod  '), style: c.text(12, color: c.muted)), _mono(c, ps(r['barkod']))]),
+                Row(children: [Text(tx('Referans  '), style: c.text(12, color: c.muted)), _mono(c, ps(r['kod']))]),
                 const SizedBox(height: 6),
-                Text('Mevcut bir ürüne bağlarsan bu barkod/referans o ürünün kimliği olur; sonraki yüklemelerde otomatik eşleşir.', style: c.text(12, color: c.muted)),
+                Text(tx('Mevcut bir ürüne bağlarsan bu barkod/referans o ürünün kimliği olur; sonraki yüklemelerde otomatik eşleşir.'), style: c.text(12, color: c.muted)),
               ],
             ]),
           ),
-          panelSection(c, 'Mevcut ürünü seç'),
-          _search(c, 'Ad, UNIQ, barkod veya referansla ara', _searchChanged),
+          panelSection(c, tx('Mevcut ürünü seç')),
+          _search(c, tx('Ad, UNIQ, barkod veya referansla ara'), _searchChanged),
           const SizedBox(height: 6),
           for (final u in _results.take(30))
             ListTile(
@@ -773,13 +774,13 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
             ),
           const SizedBox(height: 8),
           if (conflict)
-            Opacity(opacity: _sel == null ? 0.4 : 1, child: c.primaryButton('Çakışmayı bu ürüne çöz', busy: _busy, onPressed: () => _sel == null ? null : _bind(widget.conflictType ?? 'barkod')))
+            Opacity(opacity: _sel == null ? 0.4 : 1, child: c.primaryButton(tx('Çakışmayı bu ürüne çöz'), busy: _busy, onPressed: () => _sel == null ? null : _bind(widget.conflictType ?? 'barkod')))
           else
             Row(children: [
               Expanded(
                 child: Opacity(
                   opacity: _sel == null || ps(r['barkod']).isEmpty ? 0.4 : 1,
-                  child: c.primaryButton('Barkodu bağla', busy: _busy, onPressed: () {
+                  child: c.primaryButton(tx('Barkodu bağla'), busy: _busy, onPressed: () {
                     if (_sel != null && ps(r['barkod']).isNotEmpty) _bind('barkod');
                   }),
                 ),
@@ -789,25 +790,25 @@ class _LinkProductScreenState extends State<_LinkProductScreen> {
                 child: OutlinedButton(
                   onPressed: _sel == null || ps(r['kod']).isEmpty || _busy ? null : () => _bind('referans'),
                   style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(52)),
-                  child: Text('Referansı bağla', style: c.text(14, weight: FontWeight.w700)),
+                  child: Text(tx('Referansı bağla'), style: c.text(14, weight: FontWeight.w700)),
                 ),
               ),
             ]),
           if (!conflict) ...[
-            panelSection(c, 'Yeni ürün oluştur'),
-            panelField(c, _uniq, 'UNIQ kod (zorunlu)', icon: Icons.qr_code_rounded),
-            panelField(c, _brand, 'Marka (zorunlu)', icon: Icons.sell_outlined),
-            panelField(c, _name, 'Ürün adı', icon: Icons.inventory_2_outlined),
+            panelSection(c, tx('Yeni ürün oluştur')),
+            panelField(c, _uniq, tx('UNIQ kod (zorunlu)'), icon: Icons.qr_code_rounded),
+            panelField(c, _brand, tx('Marka (zorunlu)'), icon: Icons.sell_outlined),
+            panelField(c, _name, tx('Ürün adı'), icon: Icons.inventory_2_outlined),
             OutlinedButton(
               onPressed: _busy ? null : () {
                 if (_uniq.text.trim().isEmpty || _brand.text.trim().isEmpty) {
-                  pToast(context, 'UNIQ kod ve marka zorunlu');
+                  pToast(context, tx('UNIQ kod ve marka zorunlu'));
                 } else {
                   _create();
                 }
               },
               style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(50)),
-              child: Text('Oluştur ve bağla', style: c.text(14, weight: FontWeight.w700)),
+              child: Text(tx('Oluştur ve bağla'), style: c.text(14, weight: FontWeight.w700)),
             ),
           ],
         ],
@@ -893,9 +894,9 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
     try {
       final res = await http.get(Uri.parse('${widget.api.base}/mutabakat/$_pid/export')).timeout(const Duration(minutes: 2));
       if (res.statusCode != 200) throw Exception();
-      if (mounted) await toolShareBytes(context, res.bodyBytes, 'Satir-Kontrolu-$_pid.xlsx');
+      if (mounted) await toolShareBytes(context, res.bodyBytes, tx('Satir-Kontrolu-{0}.xlsx', [_pid]));
     } catch (_) {
-      if (mounted) toolToast(context, 'Excel alınamadı');
+      if (mounted) toolToast(context, tx('Excel alınamadı'));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -903,10 +904,10 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
 
   (String, bool) _rowStatus(String a) {
     if (a.isEmpty) return ('—', false);
-    if (a == 'Ok') return ('Ok', false);
-    if (a.startsWith('Kısmi')) return ('Kısmi Ok', false);
-    if (a.startsWith('Mükerrer')) return ('Mükerrer Giriş', true);
-    if (a.startsWith('Sell-out')) return ('Sell-out kaydı yok', true);
+    if (a == 'Ok') return (tx('Ok'), false);
+    if (a.startsWith('Kısmi')) return (tx('Kısmi Ok'), false);
+    if (a.startsWith('Mükerrer')) return (tx('Mükerrer Giriş'), true);
+    if (a.startsWith('Sell-out')) return (tx('Sell-out kaydı yok'), true);
     return (a, false);
   }
 
@@ -926,7 +927,7 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(title, style: c.text(17, weight: FontWeight.w800)),
               const SizedBox(height: 10),
-              _search(c, 'Ara', (v) => set(() => q = v)),
+              _search(c, tx('Ara'), (v) => set(() => q = v)),
               Expanded(
                 child: ListView(children: [
                   for (final (v, l) in items.where((i) => q.isEmpty || i.$2.toLowerCase().contains(q.toLowerCase())))
@@ -966,11 +967,11 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
     final expertName = _experts.where((e) => pi(e['id']) == _expert).map((e) => ps(e['ad_soyad'])).firstOrNull;
     final storeName = _stores.where((e) => pi(e['id']) == _store).map((e) => ps(e['prim_magaza'])).firstOrNull;
     return PanelPage(
-      title: 'Satır Kontrolü',
+      title: tx('Satır Kontrolü'),
       actions: [
         if (_pid != null)
           IconButton(
-            tooltip: 'Excel indir',
+            tooltip: tx('Excel indir'),
             onPressed: _exporting ? null : _export,
             icon: _exporting ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)) : Icon(Icons.grid_on_rounded, color: c.ink),
           ),
@@ -995,21 +996,21 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
               children: [
                 if (ozet.isNotEmpty)
                   _grid([
-                    _stat(c, 'Toplam satır', _say(ozet['toplam']), sub: 'Prime esas ${_tl(ozet['toplam_esas'])}'),
-                    _stat(c, 'Ok', _say(ozet['ok_'])),
-                    _stat(c, 'Kısmi Ok', _say(ozet['kismi'])),
-                    _stat(c, 'Mükerrer / Sell-out yok', '${_say(ozet['mukerrer'])} / ${_say(ozet['sellout_yok'])}', color: const Color(0xFFDC2626)),
+                    _stat(c, tx('Toplam satır'), _say(ozet['toplam']), sub: tx('Prime esas {0}', [_tl(ozet['toplam_esas'])])),
+                    _stat(c, tx('Ok'), _say(ozet['ok_'])),
+                    _stat(c, tx('Kısmi Ok'), _say(ozet['kismi'])),
+                    _stat(c, tx('Mükerrer / Sell-out yok'), '${_say(ozet['mukerrer'])} / ${_say(ozet['sellout_yok'])}', color: const Color(0xFFDC2626)),
                   ]),
                 const SizedBox(height: 12),
-                _search(c, 'Ürün, UNIQ, uzman veya mağaza ara', (v) {
+                _search(c, tx('Ürün, UNIQ, uzman veya mağaza ara'), (v) {
                   _q = v;
                   _t?.cancel();
                   _t = Timer(const Duration(milliseconds: 450), _load);
                 }),
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  _filterChip(c, const {'': 'Tüm durumlar', 'ok': 'Ok', 'kismi': 'Kısmi Ok', 'mukerrer': 'Mükerrer', 'sellout_yok': 'Sell-out yok'}[_status] ?? 'Durum', _status.isNotEmpty, () async {
-                    final v = await _pick<String>('Durum', const [('', 'Tüm durumlar'), ('ok', 'Ok'), ('kismi', 'Kısmi Ok'), ('mukerrer', 'Mükerrer Giriş'), ('sellout_yok', 'Sell-out kaydı yok')]);
+                  _filterChip(c, {'': tx('Tüm durumlar'), 'ok': tx('Ok'), 'kismi': tx('Kısmi Ok'), 'mukerrer': tx('Mükerrer'), 'sellout_yok': tx('Sell-out yok')}[_status] ?? tx('Durum'), _status.isNotEmpty, () async {
+                    final v = await _pick<String>(tx('Durum'), [('', tx('Tüm durumlar')), ('ok', tx('Ok')), ('kismi', tx('Kısmi Ok')), ('mukerrer', tx('Mükerrer Giriş')), ('sellout_yok', tx('Sell-out kaydı yok'))]);
                     if (v != null) {
                       _status = v;
                       _reload();
@@ -1018,8 +1019,8 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                     _status = '';
                     _reload();
                   }),
-                  _filterChip(c, expertName ?? 'Tüm uzmanlar', _expert != null, () async {
-                    final v = await _pick<int>('Uzman', [for (final e in _experts) (pi(e['id']), ps(e['ad_soyad']))]);
+                  _filterChip(c, expertName ?? tx('Tüm uzmanlar'), _expert != null, () async {
+                    final v = await _pick<int>(tx('Uzman'), [for (final e in _experts) (pi(e['id']), ps(e['ad_soyad']))]);
                     if (v != null) {
                       _expert = v;
                       _reload();
@@ -1028,8 +1029,8 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                     _expert = null;
                     _reload();
                   }),
-                  _filterChip(c, storeName ?? 'Tüm mağazalar', _store != null, () async {
-                    final v = await _pick<int>('Mağaza', [for (final e in _stores) (pi(e['id']), ps(e['prim_magaza']))]);
+                  _filterChip(c, storeName ?? tx('Tüm mağazalar'), _store != null, () async {
+                    final v = await _pick<int>(tx('Mağaza'), [for (final e in _stores) (pi(e['id']), ps(e['prim_magaza']))]);
                     if (v != null) {
                       _store = v;
                       _reload();
@@ -1038,8 +1039,8 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                     _store = null;
                     _reload();
                   }),
-                  _filterChip(c, _brand ?? 'Tüm markalar', _brand != null, () async {
-                    final v = await _pick<String>('Marka', [for (final b in _brands) (b, b)]);
+                  _filterChip(c, _brand ?? tx('Tüm markalar'), _brand != null, () async {
+                    final v = await _pick<String>(tx('Marka'), [for (final b in _brands) (b, b)]);
                     if (v != null) {
                       _brand = v;
                       _reload();
@@ -1050,7 +1051,7 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                   }),
                 ]),
                 if (sel.isNotEmpty) ...[
-                  panelSection(c, '${sel.first['ad_soyad']} — hesaplanan prim'),
+                  panelSection(c, tx('{0} — hesaplanan prim', [sel.first['ad_soyad']])),
                   for (final s in sel)
                     panelCard(
                       c,
@@ -1068,11 +1069,11 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                       ]),
                     ),
                 ],
-                panelSection(c, d == null ? 'Satırlar' : '${rows.length} satır${rows.length >= 5000 ? ' (ilk 5000)' : ''}'),
+                panelSection(c, d == null ? tx('Satırlar') : tx('{0} satır{1}', [rows.length, rows.length >= 5000 ? tx(' (ilk 5000)') : ''])),
                 if (d == null)
                   (_error != null ? Text(_error!, style: c.text(13, color: c.muted)) : const SkeletonList(count: 5, leading: false, padding: EdgeInsets.zero))
                 else if (rows.isEmpty)
-                  Text('Bu filtrelerle satır yok.', style: c.text(13, color: c.muted))
+                  Text(tx('Bu filtrelerle satır yok.'), style: c.text(13, color: c.muted))
                 else
                   for (final r in rows.take(300))
                     panelCard(
@@ -1091,13 +1092,13 @@ class _PrimRowsScreenState extends State<PrimRowsScreen> {
                         Text('${r['uzman'] ?? '—'} · ${r['sellout_magaza'] ?? r['beyan_magaza'] ?? '—'}', style: c.text(12, color: c.muted)),
                         const SizedBox(height: 4),
                         Text(
-                          'Beyan ${_say(r['beyan_adet'])} · Prim adedi ${_say(r['prim_adet'])} · Birim ${_tl(r['birim_ciro'], decimals: true)} · Esas ${_tl(r['prime_esas_tutar'], decimals: true)}',
+                          tx('Beyan {0} · Prim adedi {1} · Birim {2} · Esas {3}', [_say(r['beyan_adet']), _say(r['prim_adet']), _tl(r['birim_ciro'], decimals: true), _tl(r['prime_esas_tutar'], decimals: true)]),
                           style: c.text(11.5, color: c.muted),
                         ),
                         if (ps(r['aciklama']).length > 12) Text(ps(r['aciklama']), style: c.text(11, color: c.faint)),
                       ]),
                     ),
-                if (rows.length > 300) Padding(padding: const EdgeInsets.only(top: 6), child: Text('İlk 300 satır gösteriliyor; tamamı için filtrele ya da Excel indir.', style: c.text(12, color: c.muted))),
+                if (rows.length > 300) Padding(padding: const EdgeInsets.only(top: 6), child: Text(tx('İlk 300 satır gösteriliyor; tamamı için filtrele ya da Excel indir.'), style: c.text(12, color: c.muted))),
               ],
             ),
           ),
@@ -1158,8 +1159,8 @@ class _PrimUniqScreenState extends State<PrimUniqScreen> {
     final c = ArconMono.of(context);
     final d = _d;
     return PanelPage(
-      title: 'Uniq Kod Farkları',
-      tabs: const ['Stok ↔ Veritabanı', 'Uniq ↔ Stok'],
+      title: tx('Uniq Kod Farkları'),
+      tabs: [tx('Stok ↔ Veritabanı'), tx('Uniq ↔ Stok')],
       tab: _tab,
       onTab: (i) => setState(() => _tab = i),
       body: d == null
@@ -1175,23 +1176,23 @@ class _PrimUniqScreenState extends State<PrimUniqScreen> {
   List<Widget> _dbView(ArconMono c, Map<String, dynamic> d) {
     final sd = ((d['stok_db'] as Map?) ?? const {}).cast<String, dynamic>();
     final o = ((sd['ozet'] as Map?) ?? const {}).cast<String, dynamic>();
-    final lists = {'farkli': ('Stok beklenen ≠ DB', _maps(sd['farkli'])), 'db_yok': ('DB’de ürün yok', _maps(sd['db_yok'])), 'tam': ('Tam eşleşme', _maps(sd['tam']))};
+    final lists = {'farkli': (tx('Stok beklenen ≠ DB'), _maps(sd['farkli'])), 'db_yok': (tx('DB’de ürün yok'), _maps(sd['db_yok'])), 'tam': (tx('Tam eşleşme'), _maps(sd['tam']))};
     final rows = lists[_dbTab]!.$2.where((s) => _match(s, ['marka', 'stok_adi', 'barkod', 'stok_kodu', 'stok_uniq', 'beklenen_uniq', 'db_uniq_kod'])).toList();
     return [
-      Text('Her Stok Liste satırı için beklenen UNIQ (Stok UNIQ KOD, yoksa STOK KODU) veritabanındaki ürünün UNIQ koduyla karşılaştırılır.', style: c.text(12.5, color: c.muted, height: 1.4)),
+      Text(tx('Her Stok Liste satırı için beklenen UNIQ (Stok UNIQ KOD, yoksa STOK KODU) veritabanındaki ürünün UNIQ koduyla karşılaştırılır.'), style: c.text(12.5, color: c.muted, height: 1.4)),
       const SizedBox(height: 10),
       _grid([
-        _stat(c, 'Tam eşleşme', _say(o['tam'])),
-        _stat(c, 'Farklı', _say(o['farkli']), color: const Color(0xFFDC2626)),
-        _stat(c, 'DB’de yok', _say(o['db_yok']), color: const Color(0xFFDC2626)),
-        _stat(c, 'Uyum', '%${o['yuzde_tam'] ?? 0}', sub: '${_say(o['karsilastirilan'])} satır'),
+        _stat(c, tx('Tam eşleşme'), _say(o['tam'])),
+        _stat(c, tx('Farklı'), _say(o['farkli']), color: const Color(0xFFDC2626)),
+        _stat(c, tx('DB’de yok'), _say(o['db_yok']), color: const Color(0xFFDC2626)),
+        _stat(c, tx('Uyum'), '%${o['yuzde_tam'] ?? 0}', sub: tx('{0} satır', [_say(o['karsilastirilan'])])),
       ]),
       const SizedBox(height: 12),
       panelChips<String>(c, [for (final e in lists.entries) (e.key, '${e.value.$1} (${e.value.$2.length})')], _dbTab, (v) => setState(() => _dbTab = v)),
       const SizedBox(height: 10),
-      _search(c, 'Barkod, stok kodu, uniq…', (v) => setState(() => _q = v)),
+      _search(c, tx('Barkod, stok kodu, uniq…'), (v) => setState(() => _q = v)),
       const SizedBox(height: 10),
-      if (rows.isEmpty) Text('Bu grupta kayıt yok.', style: c.text(13, color: c.muted)),
+      if (rows.isEmpty) Text(tx('Bu grupta kayıt yok.'), style: c.text(13, color: c.muted)),
       for (final s in rows.take(200))
         panelCard(
           c,
@@ -1200,58 +1201,58 @@ class _PrimUniqScreenState extends State<PrimUniqScreen> {
             Text(ps(s['stok_adi']).isEmpty ? '—' : ps(s['stok_adi']), style: c.text(13.5, weight: FontWeight.w600)),
             Text(ps(s['marka']), style: c.text(11.5, color: c.muted)),
             const SizedBox(height: 4),
-            _kv(c, 'Barkod', s['barkod']),
-            _kv(c, 'Stok kodu', s['stok_kodu']),
-            _kv(c, 'Stok UNIQ', s['stok_uniq']),
-            _kv(c, 'Beklenen UNIQ', s['beklenen_uniq']),
-            _kv(c, 'DB UNIQ', s['db_uniq_kod'], bad: _dbTab != 'tam'),
+            _kv(c, tx('Barkod'), s['barkod']),
+            _kv(c, tx('Stok kodu'), s['stok_kodu']),
+            _kv(c, tx('Stok UNIQ'), s['stok_uniq']),
+            _kv(c, tx('Beklenen UNIQ'), s['beklenen_uniq']),
+            _kv(c, tx('DB UNIQ'), s['db_uniq_kod'], bad: _dbTab != 'tam'),
           ]),
         ),
-      if (rows.length > 200) Text('İlk 200 kayıt gösteriliyor; aramayla daralt.', style: c.text(12, color: c.muted)),
+      if (rows.length > 200) Text(tx('İlk 200 kayıt gösteriliyor; aramayla daralt.'), style: c.text(12, color: c.muted)),
     ];
   }
 
   List<Widget> _sheetView(ArconMono c, Map<String, dynamic> d) {
     final o = ((d['ozet'] as Map?) ?? const {}).cast<String, dynamic>();
     final lists = {
-      'cakisma': ('UNIQ farklı', _maps(d['cakisma'])),
-      'uniq_sheet_bos': ('Uniq’te boş, Stok’ta var', _maps(d['uniq_sheet_bos'])),
-      'stok_uniq_bos': ('Uniq’te var, Stok’ta boş', _maps(d['stok_uniq_bos'])),
+      'cakisma': (tx('UNIQ farklı'), _maps(d['cakisma'])),
+      'uniq_sheet_bos': (tx('Uniq’te boş, Stok’ta var'), _maps(d['uniq_sheet_bos'])),
+      'stok_uniq_bos': (tx('Uniq’te var, Stok’ta boş'), _maps(d['stok_uniq_bos'])),
     };
     final rows = lists[_sheetTab]!.$2.where((s) => _match(s, ['marka', 'urun_adi', 'barkod', 'stok_kodu', 'uniq_sheet_uniq', 'stok_uniq', 'db_uniq_kod'])).toList();
     final src = ((d['kaynak'] as Map?) ?? const {}).cast<String, dynamic>();
     return [
       Text(ps(src['aciklama']), style: c.text(12.5, color: c.muted, height: 1.4)),
-      if (ps(src['uniq_dosya']).isNotEmpty) Text('Dosyalar: ${src['uniq_dosya']} · ${src['stok_dosya']}', style: c.text(11.5, color: c.faint)),
+      if (ps(src['uniq_dosya']).isNotEmpty) Text(tx('Dosyalar: {0} · {1}', [src['uniq_dosya'], src['stok_dosya']]), style: c.text(11.5, color: c.faint)),
       const SizedBox(height: 10),
       _grid([
-        _stat(c, 'Uniq ürün satırı', _say(o['uniq_urun_satir'])),
-        _stat(c, 'Stok satırı', _say(o['stok_satir'])),
-        _stat(c, 'Aynı', _say(o['ayni'])),
-        _stat(c, 'Çakışma', _say(o['cakisma']), color: const Color(0xFFDC2626)),
+        _stat(c, tx('Uniq ürün satırı'), _say(o['uniq_urun_satir'])),
+        _stat(c, tx('Stok satırı'), _say(o['stok_satir'])),
+        _stat(c, tx('Aynı'), _say(o['ayni'])),
+        _stat(c, tx('Çakışma'), _say(o['cakisma']), color: const Color(0xFFDC2626)),
       ]),
       const SizedBox(height: 12),
       panelChips<String>(c, [for (final e in lists.entries) (e.key, '${e.value.$1} (${e.value.$2.length})')], _sheetTab, (v) => setState(() => _sheetTab = v)),
       const SizedBox(height: 10),
-      _search(c, 'Marka, ürün, barkod, uniq…', (v) => setState(() => _q = v)),
+      _search(c, tx('Marka, ürün, barkod, uniq…'), (v) => setState(() => _q = v)),
       const SizedBox(height: 10),
-      if (rows.isEmpty) Text('Bu grupta kayıt yok.', style: c.text(13, color: c.muted)),
+      if (rows.isEmpty) Text(tx('Bu grupta kayıt yok.'), style: c.text(13, color: c.muted)),
       for (final s in rows.take(200))
         panelCard(
           c,
           padding: const EdgeInsets.all(12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(ps(s['urun_adi']).isEmpty ? ps(s['stok_adi']) : ps(s['urun_adi']), style: c.text(13.5, weight: FontWeight.w600)),
-            Text('${s['marka'] ?? ''} · eşleşme: ${s['eslesme']}', style: c.text(11.5, color: c.muted)),
+            Text(tx('{0} · eşleşme: {1}', [s['marka'] ?? '', s['eslesme']]), style: c.text(11.5, color: c.muted)),
             const SizedBox(height: 4),
             _kv(c, 'Barkod/anahtar', s['barkod'] ?? s['anahtar']),
-            _kv(c, 'Stok kodu', s['stok_kodu']),
-            _kv(c, 'Uniq sheet UNIQ', s['uniq_sheet_uniq'], bad: _sheetTab == 'cakisma'),
-            _kv(c, 'Stok Liste UNIQ', s['stok_uniq'], bad: _sheetTab == 'cakisma'),
-            if (s.containsKey('db_uniq_kod')) _kv(c, 'DB’deki UNIQ', s['db_uniq_kod']),
+            _kv(c, tx('Stok kodu'), s['stok_kodu']),
+            _kv(c, tx('Uniq sheet UNIQ'), s['uniq_sheet_uniq'], bad: _sheetTab == 'cakisma'),
+            _kv(c, tx('Stok Liste UNIQ'), s['stok_uniq'], bad: _sheetTab == 'cakisma'),
+            if (s.containsKey('db_uniq_kod')) _kv(c, tx('DB’deki UNIQ'), s['db_uniq_kod']),
           ]),
         ),
-      if (rows.length > 200) Text('İlk 200 kayıt gösteriliyor; aramayla daralt.', style: c.text(12, color: c.muted)),
+      if (rows.length > 200) Text(tx('İlk 200 kayıt gösteriliyor; aramayla daralt.'), style: c.text(12, color: c.muted)),
     ];
   }
 }
@@ -1267,14 +1268,14 @@ class PrimCompareScreen extends StatefulWidget {
 }
 
 class _PrimCompareScreenState extends State<PrimCompareScreen> {
-  static const _reasons = {
-    'eslesir': ('EŞLEŞİYOR', Color(0xFF1F7A1F)),
-    'sistem_fazla': ('SİSTEM FAZLA', Color(0xFFB57200)),
-    'excel_fazla': ('EXCEL FAZLA', Color(0xFFB57200)),
-    'sadece_sistem': ('SADECE SİSTEMDE', Color(0xFF0066CC)),
-    'sadece_excel': ("SADECE EXCEL'DE", Color(0xFFCC0000)),
-    'atama_yok': ('ATAMA YOK', Color(0xFFCC0000)),
-    'master_yok': ("MASTER'DA YOK", Color(0xFFCC0000)),
+  static Map<String, (String, Color)> get _reasons => {
+    'eslesir': (tx('EŞLEŞİYOR'), Color(0xFF1F7A1F)),
+    'sistem_fazla': (tx('SİSTEM FAZLA'), Color(0xFFB57200)),
+    'excel_fazla': (tx('EXCEL FAZLA'), Color(0xFFB57200)),
+    'sadece_sistem': (tx('SADECE SİSTEMDE'), Color(0xFF0066CC)),
+    'sadece_excel': (tx("SADECE EXCEL'DE"), Color(0xFFCC0000)),
+    'atama_yok': (tx('ATAMA YOK'), Color(0xFFCC0000)),
+    'master_yok': (tx("MASTER'DA YOK"), Color(0xFFCC0000)),
   };
 
   late int? _pid = widget.periodId;
@@ -1302,10 +1303,10 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
         ..files.add(await http.MultipartFile.fromPath('dosya', _file!.path!, filename: _file!.name));
       final res = await http.Response.fromStream(await req.send().timeout(const Duration(minutes: 3)));
       final j = jsonDecode(utf8.decode(res.bodyBytes));
-      if (res.statusCode >= 400 || (j is Map && j['hata'] != null)) throw PrimApiError(j is Map ? '${j['hata'] ?? 'Karşılaştırılamadı'}' : 'Karşılaştırılamadı');
+      if (res.statusCode >= 400 || (j is Map && j['hata'] != null)) throw PrimApiError(j is Map ? '${j['hata'] ?? 'Karşılaştırılamadı'}' : tx('Karşılaştırılamadı'));
       if (mounted) setState(() => _r = (j as Map).cast<String, dynamic>());
     } catch (e) {
-      if (mounted) setState(() => _error = e is PrimApiError ? e.message : 'Dosya karşılaştırılamadı.');
+      if (mounted) setState(() => _error = e is PrimApiError ? e.message : tx('Dosya karşılaştırılamadı.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1322,7 +1323,7 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
       return q.isEmpty || ps(x['uzman_ad']).toLowerCase().contains(q) || ps(x['magaza_ad']).toLowerCase().contains(q);
     }).toList();
     return PanelPage(
-      title: 'Excel Karşılaştır',
+      title: tx('Excel Karşılaştır'),
       body: Column(children: [
         _PeriodBar(api: widget.api, value: _pid, onChanged: (v) => setState(() => _pid = v)),
         Expanded(
@@ -1331,7 +1332,7 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
             padding: EdgeInsets.fromLTRB(20, 12, 20, 24 + MediaQuery.paddingOf(context).bottom),
             children: [
               Text(
-                'Excel’in Prim Çalışma çıktısını (Uzman × Mağaza × Prime Esas içeren CSV/XLSX) yükle; sistem her uzman × mağaza için kendi hesabıyla karşılaştırır ve farkın nedenini gösterir.',
+                tx('Excel’in Prim Çalışma çıktısını (Uzman × Mağaza × Prime Esas içeren CSV/XLSX) yükle; sistem her uzman × mağaza için kendi hesabıyla karşılaştırır ve farkın nedenini gösterir.'),
                 style: c.text(12.5, color: c.muted, height: 1.4),
               ),
               const SizedBox(height: 12),
@@ -1339,21 +1340,21 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
                 onPressed: _busy ? null : _pickFile,
                 style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(48)),
                 icon: const Icon(Icons.upload_file_rounded, size: 18),
-                label: Text(_file == null ? 'Dosya seç (.xlsx, .xlsm, .csv)' : _file!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w600)),
+                label: Text(_file == null ? tx('Dosya seç (.xlsx, .xlsm, .csv)') : _file!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w600)),
               ),
               const SizedBox(height: 8),
               Opacity(
                 opacity: _file == null || _pid == null ? 0.4 : 1,
-                child: c.primaryButton(_busy ? 'Karşılaştırılıyor…' : 'Karşılaştır', busy: _busy, onPressed: _run),
+                child: c.primaryButton(_busy ? tx('Karşılaştırılıyor…') : tx('Karşılaştır'), busy: _busy, onPressed: _run),
               ),
               if (_error != null) ...[const SizedBox(height: 10), c.errorBox(_error!)],
               if (r != null) ...[
                 const SizedBox(height: 14),
                 _grid([
-                  _stat(c, 'Excel prime esas', _tl(o['toplam_excel']), sub: '${_say(o['excel_satir'])} uzman × mağaza'),
-                  _stat(c, 'Sistem prime esas', _tl(o['toplam_sistem']), sub: '${_say(o['sistem_satir'])} satır'),
-                  _stat(c, 'Fark (Sistem − Excel)', '${_d(o['fark']) >= 0 ? '+' : ''}${_tl(o['fark'])}',
-                      sub: '${o['birlesik_satir']} birleşik satır', color: _d(o['fark']) >= 0 ? const Color(0xFF1F7A1F) : const Color(0xFFCC0000)),
+                  _stat(c, tx('Excel prime esas'), _tl(o['toplam_excel']), sub: tx('{0} uzman × mağaza', [_say(o['excel_satir'])])),
+                  _stat(c, tx('Sistem prime esas'), _tl(o['toplam_sistem']), sub: tx('{0} satır', [_say(o['sistem_satir'])])),
+                  _stat(c, tx('Fark (Sistem − Excel)'), '${_d(o['fark']) >= 0 ? '+' : ''}${_tl(o['fark'])}',
+                      sub: tx('{0} birleşik satır', [o['birlesik_satir']]), color: _d(o['fark']) >= 0 ? const Color(0xFF1F7A1F) : const Color(0xFFCC0000)),
                 ]),
                 const SizedBox(height: 10),
                 Wrap(spacing: 6, runSpacing: 6, children: [
@@ -1365,9 +1366,9 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
                     ),
                 ]),
                 const SizedBox(height: 10),
-                _search(c, 'Uzman veya mağaza ara', (v) => setState(() => _q = v)),
-                panelSwitch(c, 'Sadece farklı olanları göster', _onlyDiff, (v) => setState(() => _onlyDiff = v)),
-                Text('${rows.length} satır gösteriliyor · toplam ${_maps(r['satirlar']).length}', style: c.text(12, color: c.muted)),
+                _search(c, tx('Uzman veya mağaza ara'), (v) => setState(() => _q = v)),
+                panelSwitch(c, tx('Sadece farklı olanları göster'), _onlyDiff, (v) => setState(() => _onlyDiff = v)),
+                Text(tx('{0} satır gösteriliyor · toplam {1}', [rows.length, _maps(r['satirlar']).length]), style: c.text(12, color: c.muted)),
                 const SizedBox(height: 8),
                 for (final x in rows.take(300))
                   panelCard(
@@ -1388,7 +1389,7 @@ class _PrimCompareScreenState extends State<PrimCompareScreen> {
                       Text(ps(x['uzman_ad']), style: c.text(13.5, weight: FontWeight.w700)),
                       Text('${x['magaza_ad'] ?? ''}${ps(x['bayi']).isEmpty ? '' : ' · ${x['bayi']}'}', style: c.text(12, color: c.muted)),
                       const SizedBox(height: 4),
-                      Text('Excel ${_tl(x['excel_esas'], decimals: true)} · Sistem ${_tl(x['sistem_esas'], decimals: true)}', style: c.text(12, color: c.muted)),
+                      Text(tx('Excel {0} · Sistem {1}', [_tl(x['excel_esas'], decimals: true), _tl(x['sistem_esas'], decimals: true)]), style: c.text(12, color: c.muted)),
                       if (ps(x['sebep']).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(ps(x['sebep']), style: c.text(11.5, color: c.faint))),
                     ]),
                   ),
@@ -1448,46 +1449,46 @@ class _PrimAuditScreenState extends State<PrimAuditScreen> {
     final t = ps(k['tablo']), op = ps(k['islem']);
     Map<String, dynamic> m(Object? v) => (v as Map?)?.cast<String, dynamic>() ?? const {};
     if (t == 'donem' && op == 'hesap') {
-      return '${d['donem'] ?? 'Dönem #${k['kayit_id']}'}: ${_say(d['uzmanMagazaSayisi'])} uzman-mağaza, ${_say(d['satirSayisi'])} satır, toplam prim ${_tl(d['toplamPrim'])}';
+      return tx('{0}: {1} uzman-mağaza, {2} satır, toplam prim {3}', [d['donem'] ?? tx('Dönem #{0}', [k['kayit_id']]), _say(d['uzmanMagazaSayisi']), _say(d['satirSayisi']), _tl(d['toplamPrim'])]);
     }
     if (t == 'donem' && op == 'kilit') {
-      const tr = {'acik': 'açıldı', 'kapandi': 'kapatıldı', 'hesaplandi': 'hesaplandı'};
+      final tr = {'acik': tx('açıldı'), 'kapandi': tx('kapatıldı'), 'hesaplandi': tx('hesaplandı')};
       return '${d['donem'] ?? 'Dönem'} ${tr[d['yeni_durum']] ?? d['yeni_durum'] ?? d['durum'] ?? ''}';
     }
     if (t == 'uzman_atama' && op == 'silme') {
       final s = m(d['silinen']);
-      return s.isEmpty ? 'Atama silindi' : '${s['uzman'] ?? '?'} × ${s['magaza'] ?? '?'} — ${s['marka_grubu_adi'] ?? s['bolum_adi'] ?? '?'} ataması silindi';
+      return s.isEmpty ? tx('Atama silindi') : tx('{0} × {1} — {2} ataması silindi', [s['uzman'] ?? '?', s['magaza'] ?? '?', s['marka_grubu_adi'] ?? s['bolum_adi'] ?? '?']);
     }
     if (t == 'uzman_atama' && op == 'ekleme') {
-      return 'Yeni atama · ${d['uzman'] ?? '?'} × ${d['magaza'] ?? '?'} — ${d['marka_grubu_adi'] ?? d['bolum_adi'] ?? '?'}${d['donem'] != null ? ' · ${d['donem']}' : ''}';
+      return tx('Yeni atama · {0} × {1} — {2}{3}', [d['uzman'] ?? '?', d['magaza'] ?? '?', d['marka_grubu_adi'] ?? d['bolum_adi'] ?? '?', d['donem'] != null ? ' · ${d['donem']}' : '']);
     }
     if (t == 'uzman_atama' && op == 'guncelleme') {
       final a = m(d['atama']);
       final ns = m(d['yeni'])['bolum_adi'];
-      if (a.isEmpty) return 'Atama güncellendi';
-      return ns != null ? '${a['uzman']} × ${a['magaza']} atamasının senaryosu → $ns' : '${a['uzman']} × ${a['magaza']} ataması güncellendi';
+      if (a.isEmpty) return tx('Atama güncellendi');
+      return ns != null ? tx('{0} × {1} atamasının senaryosu → {2}', [a['uzman'], a['magaza'], ns]) : tx('{0} × {1} ataması güncellendi', [a['uzman'], a['magaza']]);
     }
     if ((t == 'magaza' || t == 'uzman') && op == 'guncelleme') {
       final y = m(d['yeni']);
       final parts = <String>[
-        if (y['aktif'] != null) (y['aktif'] == true || y['aktif'] == 1) ? 'aktifleştirildi' : 'pasifleştirildi',
-        if (y['prim_magaza'] != null) 'ad → "${y['prim_magaza']}"',
-        if (y['ad_soyad'] != null) 'ad → "${y['ad_soyad']}"',
-        if (y['sehir'] != null) 'şehir → "${y['sehir']}"',
+        if (y['aktif'] != null) (y['aktif'] == true || y['aktif'] == 1) ? tx('aktifleştirildi') : tx('pasifleştirildi'),
+        if (y['prim_magaza'] != null) tx('ad → "{0}"', [y['prim_magaza']]),
+        if (y['ad_soyad'] != null) tx('ad → "{0}"', [y['ad_soyad']]),
+        if (y['sehir'] != null) tx('şehir → "{0}"', [y['sehir']]),
       ];
       return '${d[t] ?? (t == 'magaza' ? 'Mağaza' : 'Uzman')}: ${parts.isEmpty ? 'güncellendi' : parts.join(', ')}';
     }
-    if (t == 'magaza' && op == 'ekleme') return 'Yeni mağaza: ${d['prim_magaza']} (${d['bayi']})';
-    if (t == 'uzman' && op == 'ekleme') return 'Yeni uzman: ${d['ad_soyad']}';
+    if (t == 'magaza' && op == 'ekleme') return tx('Yeni mağaza: {0} ({1})', [d['prim_magaza'], d['bayi']]);
+    if (t == 'uzman' && op == 'ekleme') return tx('Yeni uzman: {0}', [d['ad_soyad']]);
     if (t == 'prim_kural' && op == 'guncelleme') {
       final e = m(d['eski']), y = m(d['yeni']);
       if (e['prim_oran'] != null && y['prim_oran'] != null) {
-        return 'Kural oranı: %${e['prim_oran']} → %${y['prim_oran']}${e['kriter_adi'] != null ? ' (${e['kriter_adi']})' : ''}';
+        return tx('Kural oranı: %{0} → %{1}{2}', [e['prim_oran'], y['prim_oran'], e['kriter_adi'] != null ? ' (${e['kriter_adi']})' : '']);
       }
-      return 'Kural güncellendi';
+      return tx('Kural güncellendi');
     }
-    if (t == 'urun' && op == 'guncelleme') return 'Ürün #${k['kayit_id']} güncellendi';
-    if (t == 'magaza_alias' && op == 'ekleme') return 'Mağaza eşlemesi: "${d['alias']}" → ${d['magaza'] ?? 'mağaza #${d['magaza_id']}'}';
+    if (t == 'urun' && op == 'guncelleme') return tx('Ürün #{0} güncellendi', [k['kayit_id']]);
+    if (t == 'magaza_alias' && op == 'ekleme') return tx('Mağaza eşlemesi: "{0}" → {1}', [d['alias'], d['magaza'] ?? tx('mağaza #{0}', [d['magaza_id']])]);
     final raw = jsonEncode(d);
     return raw.length > 120 ? raw.substring(0, 120) : raw;
   }
@@ -1496,9 +1497,9 @@ class _PrimAuditScreenState extends State<PrimAuditScreen> {
     try {
       final res = await http.get(Uri.parse('${widget.api.base}/mutabakat/$periodId/export')).timeout(const Duration(minutes: 2));
       if (res.statusCode != 200) throw Exception();
-      if (mounted) await toolShareBytes(context, res.bodyBytes, 'Prim-Hesap-$periodId.xlsx');
+      if (mounted) await toolShareBytes(context, res.bodyBytes, tx('Prim-Hesap-{0}.xlsx', [periodId]));
     } catch (_) {
-      if (mounted) toolToast(context, 'Excel alınamadı');
+      if (mounted) toolToast(context, tx('Excel alınamadı'));
     }
   }
 
@@ -1507,7 +1508,7 @@ class _PrimAuditScreenState extends State<PrimAuditScreen> {
     final c = ArconMono.of(context);
     final rows = _rows;
     return PanelPage(
-      title: 'Değişiklik Geçmişi',
+      title: tx('Değişiklik Geçmişi'),
       body: rows == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leading: false))
           : RefreshIndicator(
@@ -1516,7 +1517,7 @@ class _PrimAuditScreenState extends State<PrimAuditScreen> {
               child: ListView(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
                 children: [
-                  Text('Master veri, kural, atama ve dönem işlemlerinin izi — son 100 kayıt.', style: c.text(12.5, color: c.muted)),
+                  Text(tx('Master veri, kural, atama ve dönem işlemlerinin izi — son 100 kayıt.'), style: c.text(12.5, color: c.muted)),
                   const SizedBox(height: 10),
                   for (final k in rows)
                     panelCard(
@@ -1538,7 +1539,7 @@ class _PrimAuditScreenState extends State<PrimAuditScreen> {
                             child: TextButton.icon(
                               onPressed: () => _export(pi(k['kayit_id'])),
                               icon: Icon(Icons.grid_on_rounded, size: 16, color: c.ink),
-                              label: Text('Excel indir', style: c.text(12.5, weight: FontWeight.w700)),
+                              label: Text(tx('Excel indir'), style: c.text(12.5, weight: FontWeight.w700)),
                             ),
                           ),
                         if (_open.contains(pi(k['id'])))

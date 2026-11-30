@@ -10,6 +10,7 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'panel_common.dart';
+import '../i18n/i18n.dart';
 
 /* ============================== MAG yönetimi ============================== */
 
@@ -56,9 +57,9 @@ class _MagAdminScreenState extends State<MagAdminScreen> {
   }
 
   static String statusLabel(String s) => switch (s) {
-        'published' => 'Yayında',
-        'scheduled' => 'Zamanlandı',
-        _ => 'Taslak',
+        'published' => tx('Yayında'),
+        'scheduled' => tx('Zamanlandı'),
+        _ => tx('Taslak'),
       };
 
   @override
@@ -68,8 +69,8 @@ class _MagAdminScreenState extends State<MagAdminScreen> {
     final list = (_posts ?? const <Map<String, dynamic>>[]).where((p) => _filter == 'all' || p['status'] == _filter).toList();
     int n(String s) => (_posts ?? const []).where((p) => p['status'] == s).length;
     return PanelPage(
-      title: 'MAG yönetimi',
-      fab: panelFab(c, 'Yeni haber', () => _open()),
+      title: tx('MAG yönetimi'),
+      fab: panelFab(c, tx('Yeni haber'), () => _open()),
       body: _posts == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leading: false, thumbnail: true))
           : RefreshIndicator(
@@ -80,10 +81,10 @@ class _MagAdminScreenState extends State<MagAdminScreen> {
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 96 + pad.bottom),
                 children: [
                   panelChips<String>(c, [
-                    ('all', 'Tümü ${_posts!.length}'),
-                    ('published', 'Yayında ${n('published')}'),
-                    ('scheduled', 'Zamanlı ${n('scheduled')}'),
-                    ('draft', 'Taslak ${n('draft')}'),
+                    ('all', tx('Tümü {0}', [_posts!.length])),
+                    ('published', tx('Yayında {0}', [n('published')])),
+                    ('scheduled', tx('Zamanlı {0}', [n('scheduled')])),
+                    ('draft', tx('Taslak {0}', [n('draft')])),
                   ], _filter, (v) => setState(() => _filter = v)),
                   const SizedBox(height: 12),
                   for (final p in list)
@@ -116,8 +117,8 @@ class _MagAdminScreenState extends State<MagAdminScreen> {
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     panelTag(c, statusLabel(ps(p['status'])), strong: p['status'] == 'published'),
-                                    if (p['featured'] == true) panelTag(c, 'Öne çıkan'),
-                                    Text('${_cats[ps(p['category'])] ?? p['category']} · ${pDate(ps(p['date']), time: false)} · ${p['views']} okunma',
+                                    if (p['featured'] == true) panelTag(c, tx('Öne çıkan')),
+                                    Text(tx('{0} · {1} · {2} okunma', [_cats[ps(p['category'])] ?? p['category'], pDate(ps(p['date']), time: false), p['views']]),
                                         style: c.text(11, color: c.muted)),
                                   ],
                                 ),
@@ -253,12 +254,12 @@ class _MagEditorState extends State<_MagEditor> {
     }
   }
 
-  static const _errors = {
-    'title': 'Başlık zorunlu.',
-    'body': 'Haber metni zorunlu.',
-    'cover_required': 'Kapak görseli zorunlu — dosya seç ya da bağlantı yapıştır.',
-    'cover': 'Kapak dosyası geçersiz (jpg/png/webp/gif, ≤8MB).',
-    'save': 'Kayıt sırasında hata oluştu.',
+  static Map<String, String> get _errors => {
+    'title': tx('Başlık zorunlu.'),
+    'body': tx('Haber metni zorunlu.'),
+    'cover_required': tx('Kapak görseli zorunlu — dosya seç ya da bağlantı yapıştır.'),
+    'cover': tx('Kapak dosyası geçersiz (jpg/png/webp/gif, ≤8MB).'),
+    'save': tx('Kayıt sırasında hata oluştu.'),
   };
 
   Future<void> _submit(String action) async {
@@ -268,7 +269,7 @@ class _MagEditorState extends State<_MagEditor> {
       setState(() => _publishAt = at);
     }
     if (!mounted) return;
-    if (action == 'delete' && !(await pConfirm(context, 'Haber silinsin mi?', 'Bu haber kalıcı olarak silinecek.'))) return;
+    if (action == 'delete' && !(await pConfirm(context, tx('Haber silinsin mi?'), tx('Bu haber kalıcı olarak silinecek.')))) return;
     setState(() {
       _busy = action;
       _error = null;
@@ -293,18 +294,18 @@ class _MagEditorState extends State<_MagEditor> {
       }, files: [if (_coverPath != null) ('cover', _coverPath!)]);
       final err = r['err'];
       if (err != null) {
-        setState(() => _error = _errors[err] ?? 'Kayıt başarısız ($err).');
+        setState(() => _error = _errors[err] ?? tx('Kayıt başarısız ({0}).', [err]));
         return;
       }
       HapticFeedback.mediumImpact();
       if (!mounted) return;
       final m = r['m'];
       pToast(context, switch (m) {
-        'published' => r.containsKey('mail') ? 'Yayınlandı · ${r['mail']}/${r['mailtotal']} kişiye e-posta gitti' : 'Haber yayınlandı',
-        'scheduled' => 'Haber zamanlandı',
-        'draft' => 'Taslak kaydedildi',
-        'deleted' => 'Haber silindi',
-        _ => 'Kaydedildi',
+        'published' => r.containsKey('mail') ? tx('Yayınlandı · {0}/{1} kişiye e-posta gitti', [r['mail'], r['mailtotal']]) : tx('Haber yayınlandı'),
+        'scheduled' => tx('Haber zamanlandı'),
+        'draft' => tx('Taslak kaydedildi'),
+        'deleted' => tx('Haber silindi'),
+        _ => tx('Kaydedildi'),
       });
       Navigator.of(context).pop(true);
     } on ArconApiException catch (e) {
@@ -330,7 +331,7 @@ class _MagEditorState extends State<_MagEditor> {
     final c = ArconMono.of(context);
     final pad = MediaQuery.paddingOf(context);
     return PanelPage(
-      title: widget.id == null ? 'Yeni haber' : 'Haberi düzenle',
+      title: widget.id == null ? tx('Yeni haber') : tx('Haberi düzenle'),
       actions: [if (widget.id != null) IconButton(onPressed: _busy == null ? () => _submit('delete') : null, icon: Icon(Icons.delete_outline_rounded, color: c.danger))],
       body: _loading
           ? const SkeletonArticle()
@@ -339,21 +340,21 @@ class _MagEditorState extends State<_MagEditor> {
               padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
               children: [
                 if (widget.id != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [panelTag(c, _MagAdminScreenState.statusLabel(_status), strong: _status == 'published')])),
-                panelField(c, _title, 'Haber başlığı…', label: 'Başlık'),
-                _aiBtn(c, _title, 'title', 'AI ile düzelt'),
-                c.label('Kategori'),
+                panelField(c, _title, tx('Haber başlığı…'), label: tx('Başlık')),
+                _aiBtn(c, _title, 'title', tx('AI ile düzelt')),
+                c.label(tx('Kategori')),
                 const SizedBox(height: 6),
                 panelChips<String>(c, [for (final e in widget.cats.entries) (e.key, e.value)], _cat, (v) => setState(() => _cat = v)),
                 const SizedBox(height: 12),
-                panelField(c, _author, 'ör. İK Ekibi', icon: Icons.person_outline_rounded, label: 'Yazar'),
-                panelSwitch(c, 'Kapak hikayesi', _isCover, (v) => setState(() => _isCover = v), hint: 'Ana sayfada tam genişlik kapak'),
-                panelSwitch(c, 'Öne çıkan', _featured, (v) => setState(() => _featured = v)),
-                panelSwitch(c, 'Zorunlu okuma', _mandatory, (v) => setState(() => _mandatory = v), hint: 'Okuyandan onay istenir'),
+                panelField(c, _author, tx('ör. İK Ekibi'), icon: Icons.person_outline_rounded, label: tx('Yazar')),
+                panelSwitch(c, tx('Kapak hikayesi'), _isCover, (v) => setState(() => _isCover = v), hint: tx('Ana sayfada tam genişlik kapak')),
+                panelSwitch(c, tx('Öne çıkan'), _featured, (v) => setState(() => _featured = v)),
+                panelSwitch(c, tx('Zorunlu okuma'), _mandatory, (v) => setState(() => _mandatory = v), hint: tx('Okuyandan onay istenir')),
                 const SizedBox(height: 8),
-                panelField(c, _excerpt, 'Kısa özet (liste ve mailde görünür)', lines: 2, label: 'Özet'),
-                _aiBtn(c, _excerpt, 'excerpt', 'AI ile düzelt'),
-                panelField(c, _tags, 'virgülle ayır: ürün, duyuru…', icon: Icons.sell_outlined, label: 'Etiketler'),
-                panelSection(c, 'Etkinlik (isteğe bağlı)'),
+                panelField(c, _excerpt, tx('Kısa özet (liste ve mailde görünür)'), lines: 2, label: tx('Özet')),
+                _aiBtn(c, _excerpt, 'excerpt', tx('AI ile düzelt')),
+                panelField(c, _tags, tx('virgülle ayır: ürün, duyuru…'), icon: Icons.sell_outlined, label: tx('Etiketler')),
+                panelSection(c, tx('Etkinlik (isteğe bağlı)')),
                 Row(
                   children: [
                     Expanded(
@@ -364,18 +365,18 @@ class _MagEditorState extends State<_MagEditor> {
                         },
                         style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(46)),
                         icon: const Icon(Icons.event_outlined, size: 18),
-                        label: Text(_eventAt == null ? 'Etkinlik tarihi seç' : pDate(_eventAt!.toIso8601String()), style: c.text(13.5, weight: FontWeight.w600)),
+                        label: Text(_eventAt == null ? tx('Etkinlik tarihi seç') : pDate(_eventAt!.toIso8601String()), style: c.text(13.5, weight: FontWeight.w600)),
                       ),
                     ),
                     if (_eventAt != null) IconButton(onPressed: () => setState(() => _eventAt = null), icon: Icon(Icons.close_rounded, color: c.muted)),
                   ],
                 ),
                 const SizedBox(height: 8),
-                panelField(c, _eventLoc, 'ör. Ataşehir Ofis · Toplantı Odası 2', icon: Icons.place_outlined),
-                panelSection(c, 'Haber metni'),
-                panelField(c, _body, 'Haber metnini yaz ya da ham metni yapıştır…', lines: 10),
-                _aiBtn(c, _body, 'body', 'AI ile haber diline çevir'),
-                panelSection(c, 'Kapak görseli'),
+                panelField(c, _eventLoc, tx('ör. Ataşehir Ofis · Toplantı Odası 2'), icon: Icons.place_outlined),
+                panelSection(c, tx('Haber metni')),
+                panelField(c, _body, tx('Haber metnini yaz ya da ham metni yapıştır…'), lines: 10),
+                _aiBtn(c, _body, 'body', tx('AI ile haber diline çevir')),
+                panelSection(c, tx('Kapak görseli')),
                 if (_coverPath != null || _coverPreview != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -393,13 +394,13 @@ class _MagEditorState extends State<_MagEditor> {
                   onPressed: _pickCover,
                   style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(46)),
                   icon: const Icon(Icons.image_outlined, size: 18),
-                  label: Text(_coverPath == null ? 'Galeriden kapak seç' : 'Kapağı değiştir', style: c.text(13.5, weight: FontWeight.w600)),
+                  label: Text(_coverPath == null ? tx('Galeriden kapak seç') : tx('Kapağı değiştir'), style: c.text(13.5, weight: FontWeight.w600)),
                 ),
                 const SizedBox(height: 8),
-                panelField(c, _coverUrl, 'ya da görsel bağlantısı (https://…)', icon: Icons.link_rounded),
+                panelField(c, _coverUrl, tx('ya da görsel bağlantısı (https://…)'), icon: Icons.link_rounded),
                 if (_error != null) ...[const SizedBox(height: 6), c.errorBox(_error!)],
                 const SizedBox(height: 16),
-                c.primaryButton('Yayınla', busy: _busy == 'publish', onPressed: () => _submit('publish')),
+                c.primaryButton(tx('Yayınla'), busy: _busy == 'publish', onPressed: () => _submit('publish')),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -407,7 +408,7 @@ class _MagEditorState extends State<_MagEditor> {
                       child: OutlinedButton(
                         onPressed: _busy == null ? () => _submit('draft') : null,
                         style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(48)),
-                        child: Text(_busy == 'draft' ? 'Kaydediliyor…' : 'Taslak kaydet', style: c.text(14, weight: FontWeight.w700)),
+                        child: Text(_busy == 'draft' ? tx('Kaydediliyor…') : tx('Taslak kaydet'), style: c.text(14, weight: FontWeight.w700)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -416,7 +417,7 @@ class _MagEditorState extends State<_MagEditor> {
                         onPressed: _busy == null ? () => _submit('schedule') : null,
                         style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(48)),
                         child: Text(
-                          _busy == 'schedule' ? 'Zamanlanıyor…' : (_publishAt == null ? 'Zamanla' : 'Zamanla · ${pDate(_publishAt!.toIso8601String())}'),
+                          _busy == 'schedule' ? tx('Zamanlanıyor…') : (_publishAt == null ? tx('Zamanla') : tx('Zamanla · {0}', [pDate(_publishAt!.toIso8601String())])),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: c.text(14, weight: FontWeight.w700),
@@ -495,8 +496,8 @@ class _StoreAdminScreenState extends State<StoreAdminScreen> {
         .where((s) => q.isEmpty || [s['store_name'], s['mall'], s['city'], s['district']].any((v) => ps(v).toLowerCase().contains(q)))
         .toList();
     return PanelPage(
-      title: 'Store yönetimi',
-      fab: panelFab(c, 'Yeni mağaza', () => _open()),
+      title: tx('Store yönetimi'),
+      fab: panelFab(c, tx('Yeni mağaza'), () => _open()),
       body: _stores == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leading: false))
           : RefreshIndicator(
@@ -511,10 +512,10 @@ class _StoreAdminScreenState extends State<StoreAdminScreen> {
                     keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                     style: c.text(15),
                     cursorColor: c.ink,
-                    decoration: c.input('Mağaza, AVM, şehir ara', Icons.search_rounded),
+                    decoration: c.input(tx('Mağaza, AVM, şehir ara'), Icons.search_rounded),
                   ),
                   const SizedBox(height: 10),
-                  Text('${list.length} mağaza', style: c.text(12, weight: FontWeight.w700, color: c.muted)),
+                  Text(tx('{0} mağaza', [list.length]), style: c.text(12, weight: FontWeight.w700, color: c.muted)),
                   const SizedBox(height: 8),
                   for (final s in list)
                     panelCard(
@@ -531,7 +532,7 @@ class _StoreAdminScreenState extends State<StoreAdminScreen> {
                               ],
                             ),
                           ),
-                          if (s['is_active'] == false) panelTag(c, 'Pasif'),
+                          if (s['is_active'] == false) panelTag(c, tx('Pasif')),
                           if (s['lat'] == null) Padding(padding: const EdgeInsets.only(left: 6), child: Icon(Icons.location_off_outlined, size: 18, color: c.faint)),
                         ],
                       ),
@@ -610,7 +611,7 @@ class _StoreEditorState extends State<_StoreEditor> {
         _f['lat']!.text = ps(r['lat']);
         _f['lng']!.text = ps(r['lng']);
       });
-      pToast(context, 'Konum bulundu');
+      pToast(context, tx('Konum bulundu'));
     } on ArconApiException catch (e) {
       if (mounted) pToast(context, e.message);
     } finally {
@@ -619,7 +620,7 @@ class _StoreEditorState extends State<_StoreEditor> {
   }
 
   Future<void> _delete() async {
-    if (!await pConfirm(context, 'Mağaza silinsin mi?', '${_f['store_name']!.text} kalıcı olarak silinecek.')) return;
+    if (!await pConfirm(context, tx('Mağaza silinsin mi?'), tx('{0} kalıcı olarak silinecek.', [_f['store_name']!.text]))) return;
     try {
       await widget.session.api.webCall(panelApi, jsonBody: {'action': 'store_delete', 'id': _id});
       if (mounted) Navigator.of(context).pop(true);
@@ -633,44 +634,44 @@ class _StoreEditorState extends State<_StoreEditor> {
     final c = ArconMono.of(context);
     final pad = MediaQuery.paddingOf(context);
     return PanelPage(
-      title: _id == null ? 'Yeni mağaza' : 'Mağazayı düzenle',
+      title: _id == null ? tx('Yeni mağaza') : tx('Mağazayı düzenle'),
       actions: [if (_id != null) IconButton(onPressed: _delete, icon: Icon(Icons.delete_outline_rounded, color: c.danger))],
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
         children: [
-          c.label('Zincir'),
+          c.label(tx('Zincir')),
           const SizedBox(height: 6),
           panelChips<String>(c, [for (final e in widget.retailers.entries) (e.key, e.value)], _retailer, (v) => setState(() => _retailer = v)),
           const SizedBox(height: 12),
-          panelField(c, _f['store_name']!, 'ör. Beymen İstinyePark', icon: Icons.storefront_outlined, label: 'Mağaza adı'),
+          panelField(c, _f['store_name']!, tx('ör. Beymen İstinyePark'), icon: Icons.storefront_outlined, label: tx('Mağaza adı')),
           panelField(c, _f['mall']!, 'AVM', icon: Icons.apartment_outlined),
           Row(
             children: [
-              Expanded(child: panelField(c, _f['city']!, 'Şehir', icon: Icons.location_city_outlined)),
+              Expanded(child: panelField(c, _f['city']!, tx('Şehir'), icon: Icons.location_city_outlined)),
               const SizedBox(width: 8),
-              Expanded(child: panelField(c, _f['district']!, 'İlçe')),
+              Expanded(child: panelField(c, _f['district']!, tx('İlçe'))),
             ],
           ),
-          panelField(c, _f['address']!, 'Adres', lines: 2),
-          panelField(c, _f['floor_label']!, 'Kat (ör. Zemin kat, 1. kat)', icon: Icons.layers_outlined),
+          panelField(c, _f['address']!, tx('Adres'), lines: 2),
+          panelField(c, _f['floor_label']!, tx('Kat (ör. Zemin kat, 1. kat)'), icon: Icons.layers_outlined),
           if (widget.zones.isNotEmpty) ...[
-            c.label('Bölge'),
+            c.label(tx('Bölge')),
             const SizedBox(height: 6),
             panelChips<String>(c, [for (final e in widget.zones.entries) (e.key, e.value)], _zone, (v) => setState(() => _zone = v)),
             const SizedBox(height: 12),
           ],
-          panelField(c, _f['phone']!, 'Telefon', icon: Icons.call_outlined, type: TextInputType.phone),
-          panelField(c, _f['brands']!, 'ARCON markaları (virgülle)', icon: Icons.sell_outlined),
-          panelField(c, _f['notes']!, 'Not', lines: 2),
-          panelField(c, _f['source_url']!, 'Kaynak bağlantısı', icon: Icons.link_rounded),
-          panelField(c, _f['floor_source_url']!, 'Kat bilgisi kaynağı', icon: Icons.link_rounded),
-          panelSection(c, 'Konum'),
+          panelField(c, _f['phone']!, tx('Telefon'), icon: Icons.call_outlined, type: TextInputType.phone),
+          panelField(c, _f['brands']!, tx('ARCON markaları (virgülle)'), icon: Icons.sell_outlined),
+          panelField(c, _f['notes']!, tx('Not'), lines: 2),
+          panelField(c, _f['source_url']!, tx('Kaynak bağlantısı'), icon: Icons.link_rounded),
+          panelField(c, _f['floor_source_url']!, tx('Kat bilgisi kaynağı'), icon: Icons.link_rounded),
+          panelSection(c, tx('Konum')),
           Row(
             children: [
-              Expanded(child: panelField(c, _f['lat']!, 'Enlem', type: const TextInputType.numberWithOptions(decimal: true, signed: true))),
+              Expanded(child: panelField(c, _f['lat']!, tx('Enlem'), type: const TextInputType.numberWithOptions(decimal: true, signed: true))),
               const SizedBox(width: 8),
-              Expanded(child: panelField(c, _f['lng']!, 'Boylam', type: const TextInputType.numberWithOptions(decimal: true, signed: true))),
+              Expanded(child: panelField(c, _f['lng']!, tx('Boylam'), type: const TextInputType.numberWithOptions(decimal: true, signed: true))),
             ],
           ),
           if (_id != null)
@@ -678,14 +679,14 @@ class _StoreEditorState extends State<_StoreEditor> {
               onPressed: _geo ? null : _geocode,
               style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(46)),
               icon: _geo ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)) : const Icon(Icons.my_location_rounded, size: 18),
-              label: Text('Adresten konum bul', style: c.text(13.5, weight: FontWeight.w600)),
+              label: Text(tx('Adresten konum bul'), style: c.text(13.5, weight: FontWeight.w600)),
             ),
           const SizedBox(height: 10),
-          panelSwitch(c, 'ARCON ürünü satıyor', _carries, (v) => setState(() => _carries = v)),
-          panelSwitch(c, 'Aktif (listede görünür)', _active, (v) => setState(() => _active = v)),
+          panelSwitch(c, tx('ARCON ürünü satıyor'), _carries, (v) => setState(() => _carries = v)),
+          panelSwitch(c, tx('Aktif (listede görünür)'), _active, (v) => setState(() => _active = v)),
           if (_error != null) ...[const SizedBox(height: 8), c.errorBox(_error!)],
           const SizedBox(height: 16),
-          c.primaryButton('Kaydet', busy: _busy, onPressed: _save),
+          c.primaryButton(tx('Kaydet'), busy: _busy, onPressed: _save),
         ],
       ),
     );

@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 String _s(Object? v) => v == null ? '' : '$v';
@@ -24,13 +25,13 @@ String _say(Object? v) {
 }
 
 /// Webdeki "Veri Yükleme" ile aynı altı dosya; `ready` dashboard alanına bakar.
-const _files = [
-  (tip: 'uzman-magaza', title: 'Uzman · Mağaza · Grup', sub: 'Uzman ve mağaza eşleşmeleri', key: 'atama', logs: ['uzman-magaza', 'uzman_magaza']),
-  (tip: 'sellout', title: 'Sell-out', sub: 'Resmî bayi satış verisi', key: 'sellout', logs: ['sellout']),
-  (tip: 'zeops', title: 'Zeops', sub: 'Uzman satış beyanları', key: 'beyan', logs: ['zeops']),
-  (tip: 'hedef', title: 'Ciro Hedefleri', sub: 'Mağaza ve marka hedefleri', key: 'hedef', logs: ['hedef']),
-  (tip: 'siralama', title: 'Marka Sıralamaları', sub: 'Aylık marka sıralamaları', key: 'siralama', logs: ['siralama']),
-  (tip: 'stok', title: 'Stok Listesi', sub: 'Ürün master tamamlama', key: 'stok', logs: ['stok', 'uniq_kod']),
+List<({String tip, String title, String sub, String key, List<String> logs})> get _files => [
+  (tip: 'uzman-magaza', title: tx('Uzman · Mağaza · Grup'), sub: tx('Uzman ve mağaza eşleşmeleri'), key: 'atama', logs: ['uzman-magaza', 'uzman_magaza']),
+  (tip: 'sellout', title: tx('Sell-out'), sub: tx('Resmî bayi satış verisi'), key: 'sellout', logs: ['sellout']),
+  (tip: 'zeops', title: tx('Zeops'), sub: tx('Uzman satış beyanları'), key: 'beyan', logs: ['zeops']),
+  (tip: 'hedef', title: tx('Ciro Hedefleri'), sub: tx('Mağaza ve marka hedefleri'), key: 'hedef', logs: ['hedef']),
+  (tip: 'siralama', title: tx('Marka Sıralamaları'), sub: tx('Aylık marka sıralamaları'), key: 'siralama', logs: ['siralama']),
+  (tip: 'stok', title: tx('Stok Listesi'), sub: tx('Ürün master tamamlama'), key: 'stok', logs: ['stok', 'uniq_kod']),
 ];
 
 class _PrimError implements Exception {
@@ -91,7 +92,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
     try {
       j = jsonDecode(utf8.decode(res.bodyBytes));
     } catch (_) {
-      throw _PrimError(res.statusCode >= 500 ? 'Prim sunucusu yanıt vermedi (HTTP ${res.statusCode}).' : 'Beklenmeyen yanıt.');
+      throw _PrimError(res.statusCode >= 500 ? tx('Prim sunucusu yanıt vermedi (HTTP {0}).', [res.statusCode]) : tx('Beklenmeyen yanıt.'));
     }
     if (res.statusCode >= 400 || (j is Map && j['hata'] != null)) throw _PrimError(_s(j is Map ? j['hata'] : null).isEmpty ? 'HTTP ${res.statusCode}' : _s(j['hata']));
     return j;
@@ -110,7 +111,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
       setState(() => _periods = list);
       if (pick > 0) _select(pick);
     } catch (e) {
-      if (mounted) setState(() => _error = e is _PrimError ? e.message : 'Prim sistemine ulaşılamadı.');
+      if (mounted) setState(() => _error = e is _PrimError ? e.message : tx('Prim sistemine ulaşılamadı.'));
     }
   }
 
@@ -157,25 +158,25 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
     final start = DateTime.now();
     while (DateTime.now().difference(start) < const Duration(minutes: 20)) {
       await Future<void>.delayed(const Duration(seconds: 2));
-      if (!mounted) throw _PrimError('İptal');
+      if (!mounted) throw _PrimError(tx('İptal'));
       final Map<String, dynamic> job;
       try {
         job = ((await _req('GET', '/import-job/$jobId')) as Map).cast<String, dynamic>();
       } on _PrimError {
         // sunucu yeniden başlamış olabilir: durumdan kontrol et
         await _refresh();
-        return const {'not': 'İşlem sunucuda tamamlanmış görünüyor.'};
+        return {'not': tx('İşlem sunucuda tamamlanmış görünüyor.')};
       }
       if (job['durum'] == 'bitti') return ((job['sonuc'] as Map?) ?? const {}).cast<String, dynamic>();
-      if (job['durum'] == 'hata') throw _PrimError(_s(job['hata']).isEmpty ? 'İşlem başarısız.' : _s(job['hata']));
+      if (job['durum'] == 'hata') throw _PrimError(_s(job['hata']).isEmpty ? tx('İşlem başarısız.') : _s(job['hata']));
       final p = (job['ilerleme'] as Map?)?.cast<String, dynamic>();
       if (p != null && mounted) {
-        final asama = switch (_s(p['asama'])) { 'esleme' => 'eşleme', 'hesap' => 'hesap', final a => a };
+        final asama = switch (_s(p['asama'])) { 'esleme' => tx('eşleme'), 'hesap' => 'hesap', final a => a };
         final t = _n(p['toplam']);
-        _setStatus(t > 1 ? '$label işleniyor… ${asama.isEmpty ? '' : '$asama '}${_say(p['yapilan'])} / ${_say(t)}' : '$label işleniyor…${asama.isEmpty ? '' : ' ($asama)'}');
+        _setStatus(t > 1 ? tx('{0} işleniyor… {1}{2} / {3}', [label, asama.isEmpty ? '' : '$asama ', _say(p['yapilan']), _say(t)]) : tx('{0} işleniyor…{1}', [label, asama.isEmpty ? '' : ' ($asama)']));
       }
     }
-    throw _PrimError('İşlem çok uzun sürdü. Biraz sonra sayfayı yenileyip kontrol edin.');
+    throw _PrimError(tx('İşlem çok uzun sürdü. Biraz sonra sayfayı yenileyip kontrol edin.'));
   }
 
   Future<void> _upload(({String tip, String title, String sub, String key, List<String> logs}) f) async {
@@ -187,7 +188,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
       _busy = f.tip;
       _fileErr.remove(f.tip);
     });
-    _setStatus('${f.title} gönderiliyor…');
+    _setStatus(tx('{0} gönderiliyor…', [f.title]));
     try {
       final req = http.MultipartRequest('POST', Uri.parse('${widget.api}/import/${f.tip}/$_pid'))
         ..files.add(await http.MultipartFile.fromPath('dosya', pf.path!, filename: pf.name));
@@ -196,20 +197,20 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
       try {
         j = (jsonDecode(utf8.decode(res.bodyBytes)) as Map).cast<String, dynamic>();
       } catch (_) {
-        throw _PrimError('Sunucu beklenmeyen yanıt döndü (HTTP ${res.statusCode}).');
+        throw _PrimError(tx('Sunucu beklenmeyen yanıt döndü (HTTP {0}).', [res.statusCode]));
       }
-      if (res.statusCode >= 400 || j['hata'] != null) throw _PrimError(_s(j['hata']).isEmpty ? 'Dosya yüklenemedi.' : _s(j['hata']));
+      if (res.statusCode >= 400 || j['hata'] != null) throw _PrimError(_s(j['hata']).isEmpty ? tx('Dosya yüklenemedi.') : _s(j['hata']));
       if (j['jobId'] != null) await _wait(_s(j['jobId']), f.title);
       await _refresh();
       HapticFeedback.mediumImpact();
-      if (mounted) _setStatus('${f.title} yüklendi.');
+      if (mounted) _setStatus(tx('{0} yüklendi.', [f.title]));
     } catch (e) {
       await _refresh();
       if (!mounted) return;
       if (_ready(f)) {
-        _setStatus('${f.title} yüklendi (yanıt gecikti, işlem tamamlanmış).');
+        _setStatus(tx('{0} yüklendi (yanıt gecikti, işlem tamamlanmış).', [f.title]));
       } else {
-        final m = e is _PrimError ? e.message : 'Yükleme başarısız. Bağlantını kontrol edip tekrar dene.';
+        final m = e is _PrimError ? e.message : tx('Yükleme başarısız. Bağlantını kontrol edip tekrar dene.');
         setState(() => _fileErr[f.tip] = m);
         _setStatus(m, err: true);
       }
@@ -237,25 +238,25 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
   Future<void> _calculate() async {
     if (_busy != null || _pid == null) return;
     setState(() => _busy = 'hesap');
-    _setStatus('Prim hesaplanıyor…');
+    _setStatus(tx('Prim hesaplanıyor…'));
     try {
       await _saveNote();
       final j = ((await _req('POST', '/hesapla/$_pid', timeout: const Duration(minutes: 2))) as Map).cast<String, dynamic>();
-      final r = j['jobId'] != null ? await _wait(_s(j['jobId']), 'Prim hesabı') : j;
+      final r = j['jobId'] != null ? await _wait(_s(j['jobId']), tx('Prim hesabı')) : j;
       final p = _period;
       if (p != null) p['durum'] = 'hesaplandi';
       await _refresh();
       HapticFeedback.heavyImpact();
       if (!mounted) return;
       final extra = r['ozelTalimatVar'] == true
-          ? ' Özel talimat hesaba dahil edildi.'
-          : (_n(r['ozelDurumUygulanan']) > 0 ? ' Özel durum: ${_say(r['ozelDurumUygulanan'])} etki uygulandı.' : '');
+          ? tx(' Özel talimat hesaba dahil edildi.')
+          : (_n(r['ozelDurumUygulanan']) > 0 ? tx(' Özel durum: {0} etki uygulandı.', [_say(r['ozelDurumUygulanan'])]) : '');
       setState(() => _calculated = true);
       _setStatus(r.containsKey('toplamPrim')
-          ? '${_say(r['uzmanMagazaSayisi'])} uzman-mağaza için ${_say(r['toplamPrim'])} TL prim hesaplandı.$extra'
-          : 'Prim hesabı tamamlandı.');
+          ? tx('{0} uzman-mağaza için {1} TL prim hesaplandı.{2}', [_say(r['uzmanMagazaSayisi']), _say(r['toplamPrim']), extra])
+          : tx('Prim hesabı tamamlandı.'));
     } catch (e) {
-      if (mounted) _setStatus(e is _PrimError ? e.message : 'Hesaplama başarısız.', err: true);
+      if (mounted) _setStatus(e is _PrimError ? e.message : tx('Hesaplama başarısız.'), err: true);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -268,7 +269,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
           title: Text(title),
           content: Text(text),
           actions: [
-            CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
+            CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
             CupertinoDialogAction(isDestructiveAction: destructive, onPressed: () => Navigator.of(ctx).pop(true), child: Text(ok)),
           ],
         ),
@@ -281,18 +282,18 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
     try {
       if (v == 'lock' || v == 'unlock') {
         final lock = v == 'lock';
-        if (!await _confirm(lock ? 'Dönem kapatılsın mı?' : 'Dönem açılsın mı?', lock ? 'Kapalı dönemde dosya yüklenemez, hesap yapılamaz.' : 'Dönem yeniden düzenlenebilir olur.', lock ? 'Kapat' : 'Aç')) return;
-        await _req('PUT', '/donemler/$id/durum', body: {'durum': lock ? 'kapandi' : (_n(_dash?['prim']?['kayit']) > 0 ? 'hesaplandi' : 'acik')});
+        if (!await _confirm(lock ? tx('Dönem kapatılsın mı?') : tx('Dönem açılsın mı?'), lock ? tx('Kapalı dönemde dosya yüklenemez, hesap yapılamaz.') : tx('Dönem yeniden düzenlenebilir olur.'), lock ? tx('Kapat') : tx('Aç'))) return;
+        await _req('PUT', tx('/donemler/{0}/durum', [id]), body: {'durum': lock ? 'kapandi' : (_n(_dash?['prim']?['kayit']) > 0 ? 'hesaplandi' : 'acik')});
         await _loadPeriodsKeep();
-        if (mounted) toolToast(context, lock ? 'Dönem kapatıldı' : 'Dönem açıldı');
+        if (mounted) toolToast(context, lock ? tx('Dönem kapatıldı') : tx('Dönem açıldı'));
       } else if (v == 'clear') {
-        if (!await _confirm('Dönem verileri silinsin mi?', '${_s(_period?['ad'])} dönemine yüklenen tüm dosyalar ve prim sonuçları silinir. Stok master kalır.', 'Temizle', destructive: true)) return;
+        if (!await _confirm(tx('Dönem verileri silinsin mi?'), tx('{0} dönemine yüklenen tüm dosyalar ve prim sonuçları silinir. Stok master kalır.', [_s(_period?['ad'])]), tx('Temizle'), destructive: true)) return;
         final r = await _req('DELETE', '/donemler/$id/temizle', timeout: const Duration(minutes: 3));
         await _loadPeriodsKeep();
-        if (mounted) toolToast(context, _s(r is Map ? r['mesaj'] : null).isEmpty ? 'Dönem temizlendi' : _s(r['mesaj']));
+        if (mounted) toolToast(context, _s(r is Map ? r['mesaj'] : null).isEmpty ? tx('Dönem temizlendi') : _s(r['mesaj']));
       }
     } catch (e) {
-      if (mounted) toolToast(context, e is _PrimError ? e.message : 'İşlem başarısız');
+      if (mounted) toolToast(context, e is _PrimError ? e.message : tx('İşlem başarısız'));
     }
   }
 
@@ -304,7 +305,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
     await _refresh();
   }
 
-  String _statusLabel(String s) => switch (s) { 'hesaplandi' => 'Hesaplandı', 'kapandi' => 'Kapalı', _ => 'Açık' };
+  String _statusLabel(String s) => switch (s) { 'hesaplandi' => tx('Hesaplandı'), 'kapandi' => tx('Kapalı'), _ => tx('Açık') };
 
   @override
   Widget build(BuildContext context) {
@@ -316,11 +317,11 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
     return PopScope(
       canPop: _busy == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) toolToast(context, 'İşlem sürüyor, bitmesini bekle');
+        if (!didPop) toolToast(context, tx('İşlem sürüyor, bitmesini bekle'));
         if (didPop) _saveNote();
       },
       child: ToolPage(
-        title: 'Veri yükleme · Hesaplama',
+        title: tx('Veri yükleme · Hesaplama'),
         actions: [
           if (p != null)
             PopupMenuButton<String>(
@@ -328,8 +329,8 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
               color: c.bg,
               onSelected: _menu,
               itemBuilder: (_) => [
-                PopupMenuItem(value: _locked ? 'unlock' : 'lock', child: Text(_locked ? 'Dönemi aç' : 'Dönemi kapat', style: c.text(14.5))),
-                if (!_locked) PopupMenuItem(value: 'clear', child: Text('Dönem verilerini temizle', style: c.text(14.5, color: c.danger))),
+                PopupMenuItem(value: _locked ? 'unlock' : 'lock', child: Text(_locked ? tx('Dönemi aç') : tx('Dönemi kapat'), style: c.text(14.5))),
+                if (!_locked) PopupMenuItem(value: 'clear', child: Text(tx('Dönem verilerini temizle'), style: c.text(14.5, color: c.danger))),
               ],
             ),
         ],
@@ -376,12 +377,12 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                 children: [
                   Text('${p['ad']}', style: c.text(20, weight: FontWeight.w800, spacing: -0.3)),
                   const Spacer(),
-                  Text(_dash == null ? '' : '$readyCount/${_files.length} dosya yüklü', style: c.text(12.5, weight: FontWeight.w700, color: c.muted)),
+                  Text(_dash == null ? '' : tx('{0}/{1} dosya yüklü', [readyCount, _files.length]), style: c.text(12.5, weight: FontWeight.w700, color: c.muted)),
                 ],
               ),
               if (_locked) ...[
                 const SizedBox(height: 8),
-                Text('Bu dönem kapalı. Yükleme ve hesap için ••• menüsünden dönemi aç.', style: c.text(12.5, color: c.muted)),
+                Text(tx('Bu dönem kapalı. Yükleme ve hesap için ••• menüsünden dönemi aç.'), style: c.text(12.5, color: c.muted)),
               ],
               const SizedBox(height: 10),
               if (_dash == null)
@@ -398,14 +399,14 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                       Icon(Icons.link_off_rounded, size: 18, color: c.ink),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Text('${_say(unmatched)} satır eşleşmedi. Eşleşmeyenleri web panelindeki "Eşleşmeyenler" ekranından düzeltebilirsin.',
+                        child: Text(tx('{0} satır eşleşmedi. Eşleşmeyenleri web panelindeki "Eşleşmeyenler" ekranından düzeltebilirsin.', [_say(unmatched)]),
                             style: c.text(12.5, height: 1.4)),
                       ),
                     ],
                   ),
                 ),
               const SizedBox(height: 10),
-              c.label('Özel durum talimatı'),
+              c.label(tx('Özel durum talimatı')),
               const SizedBox(height: 6),
               TextField(
                 controller: _note,
@@ -416,10 +417,10 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                 keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                 style: c.text(14.5, height: 1.4),
                 cursorColor: c.ink,
-                decoration: c.input('ör. Ahmet Y. bu ay Beymen Zorlu\'da da çalıştı, satışları ona yazılsın…', null),
+                decoration: c.input(tx('ör. Ahmet Y. bu ay Beymen Zorlu\'da da çalıştı, satışları ona yazılsın…'), null),
               ),
               const SizedBox(height: 4),
-              Text('Hesaplamada AI bu talimatı dikkate alır. Otomatik kaydedilir.', style: c.text(11.5, color: c.muted)),
+              Text(tx('Hesaplamada AI bu talimatı dikkate alır. Otomatik kaydedilir.'), style: c.text(11.5, color: c.muted)),
               if (_status != null) ...[
                 const SizedBox(height: 14),
                 Container(
@@ -442,11 +443,11 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
               Opacity(
                 opacity: allReady && !_locked ? 1 : 0.4,
                 child: c.primaryButton(
-                  _n((_dash?['prim'] as Map?)?['kayit']) > 0 ? 'Primleri yeniden hesapla' : 'Primleri hesapla',
+                  _n((_dash?['prim'] as Map?)?['kayit']) > 0 ? tx('Primleri yeniden hesapla') : tx('Primleri hesapla'),
                   busy: _busy == 'hesap',
                   onPressed: () {
                     if (!allReady) {
-                      toolToast(context, 'Önce altı dosyanın hepsini yükle');
+                      toolToast(context, tx('Önce altı dosyanın hepsini yükle'));
                     } else if (!_locked) {
                       _calculate();
                     }
@@ -458,7 +459,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(_pid),
                   style: OutlinedButton.styleFrom(foregroundColor: c.ink, side: BorderSide(color: c.line), minimumSize: const Size.fromHeight(48)),
-                  child: Text('Raporu gör', style: c.text(14, weight: FontWeight.w700)),
+                  child: Text(tx('Raporu gör'), style: c.text(14, weight: FontWeight.w700)),
                 ),
               ],
             ],
@@ -501,7 +502,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                     children: [
                       Text(f.title, style: c.text(14.5, weight: FontWeight.w700)),
                       Text(
-                        err ?? (log != null ? _s(log['dosya_adi']) : (count > 0 ? '${_say(count)} satır' : f.sub)),
+                        err ?? (log != null ? _s(log['dosya_adi']) : (count > 0 ? tx('{0} satır', [_say(count)]) : f.sub)),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: c.text(12, color: err != null ? c.danger : c.muted),
@@ -510,7 +511,7 @@ class _PrimUploadScreenState extends State<PrimUploadScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(busy ? 'Yükleniyor' : (ready ? 'Yenile' : 'Dosya seç'), style: c.text(12.5, weight: FontWeight.w700, color: _locked ? c.faint : c.ink)),
+                Text(busy ? tx('Yükleniyor') : (ready ? tx('Yenile') : tx('Dosya seç')), style: c.text(12.5, weight: FontWeight.w700, color: _locked ? c.faint : c.ink)),
               ],
             ),
           ),

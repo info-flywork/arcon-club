@@ -18,6 +18,7 @@ import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
 import 'image_editor.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -38,7 +39,7 @@ class ImageCreatorScreen extends StatefulWidget {
 
 class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
   static const _path = 'image-creater/export.php';
-  static const _sizes = [('auto', 'Otomatik'), ('1024x1024', 'Kare'), ('1024x1536', 'Dikey'), ('1536x1024', 'Yatay')];
+  static List<(String, String)> get _sizes => [('auto', tx('Otomatik')), ('1024x1024', tx('Kare')), ('1024x1536', tx('Dikey')), ('1536x1024', tx('Yatay'))];
 
   String? _chatId;
   List<Map<String, dynamic>> _turns = [];
@@ -155,7 +156,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
     if (!mounted || files.isEmpty) return;
     final f = files.first;
     if (f.path == null || !RegExp(r'\.(png|jpe?g|webp)$', caseSensitive: false).hasMatch(f.name)) {
-      toolToast(context, 'PNG, JPG ya da WEBP görsel seçin');
+      toolToast(context, tx('PNG, JPG ya da WEBP görsel seçin'));
       return;
     }
     setState(() => _ref = f);
@@ -182,7 +183,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
     String? error;
     try {
       final req = http.MultipartRequest('POST', _api.webUrl(_path))
-        ..headers.addAll({'Accept': 'text/event-stream, application/json', if (_api.token != null) 'Authorization': 'Bearer ${_api.token}'})
+        ..headers.addAll({'Accept': tx('text/event-stream, application/json'), if (_api.token != null) 'Authorization': 'Bearer ${_api.token}'})
         ..fields.addAll({
           'prompt': text,
           'stream': '1',
@@ -230,7 +231,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
             }
             if (ev.containsKey('success')) {
               if (_s(ev['chat_id']).isNotEmpty) chatId = _s(ev['chat_id']);
-              if (ev['success'] != true) error = _s(ev['error']).isEmpty ? 'Görsel üretilemedi.' : _s(ev['error']);
+              if (ev['success'] != true) error = _s(ev['error']).isEmpty ? tx('Görsel üretilemedi.') : _s(ev['error']);
             }
           } catch (_) {}
         }
@@ -239,7 +240,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
       if (raw.startsWith('{')) {
         final j = jsonDecode(raw) as Map<String, dynamic>;
         if (_s(j['chat_id']).isNotEmpty) chatId = _s(j['chat_id']);
-        if (j['success'] != true) error = _s(j['error']).isEmpty ? 'Görsel üretilemedi.' : _s(j['error']);
+        if (j['success'] != true) error = _s(j['error']).isEmpty ? tx('Görsel üretilemedi.') : _s(j['error']);
       }
     } on ArconApiException catch (e) {
       if (e.code == 'tool_unavailable' && mounted) {
@@ -253,7 +254,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
         unawaited(_waitJob(jobId));
         return;
       }
-      error = 'Bağlantı kesildi. Biraz sonra sohbeti yeniden açınca görseli görebilirsin.';
+      error = tx('Bağlantı kesildi. Biraz sonra sohbeti yeniden açınca görseli görebilirsin.');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -285,20 +286,20 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
               padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
               child: Row(
                 children: [
-                  Expanded(child: Text('Görsellerim', style: c.text(18, weight: FontWeight.w800))),
+                  Expanded(child: Text(tx('Görsellerim'), style: c.text(18, weight: FontWeight.w800))),
                   TextButton.icon(
                     onPressed: () {
                       Navigator.of(ctx).pop();
                       _newChat();
                     },
                     icon: Icon(Icons.add_rounded, color: c.ink),
-                    label: Text('Yeni', style: c.text(14, weight: FontWeight.w700)),
+                    label: Text(tx('Yeni'), style: c.text(14, weight: FontWeight.w700)),
                   ),
                 ],
               ),
             ),
             if (_chats.isEmpty)
-              Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 40), child: Text('Henüz görsel yok.', textAlign: TextAlign.center, style: c.text(14, color: c.muted)))
+              Padding(padding: const EdgeInsets.fromLTRB(20, 20, 20, 40), child: Text(tx('Henüz görsel yok.'), textAlign: TextAlign.center, style: c.text(14, color: c.muted)))
             else
               Flexible(
                 child: ListView(
@@ -330,7 +331,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
               : CachedNetworkImage(imageUrl: thumb, fit: BoxFit.cover, memCacheWidth: 132, errorWidget: (_, _, _) => Container(color: c.field)),
         ),
       ),
-      title: Text(_s(it['title']).isEmpty ? 'Görsel' : _s(it['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
+      title: Text(_s(it['title']).isEmpty ? tx('Görsel') : _s(it['title']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w600)),
       onTap: () {
         before?.call();
         _openChat(_s(it['id']));
@@ -355,11 +356,11 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
                     Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(17, weight: FontWeight.w800))),
                     IconButton(
-                      tooltip: 'Yeni görsel',
+                      tooltip: tx('Yeni görsel'),
                       onPressed: _chatId == null || _busy ? null : _newChat,
                       icon: Icon(Icons.edit_square, size: 21, color: _chatId == null || _busy ? c.faint : c.ink),
                     ),
-                    IconButton(tooltip: 'Görsellerim', onPressed: _openHistory, icon: Icon(Icons.photo_library_outlined, color: c.ink)),
+                    IconButton(tooltip: tx('Görsellerim'), onPressed: _openHistory, icon: Icon(Icons.photo_library_outlined, color: c.ink)),
                   ],
                 ),
               ),
@@ -400,15 +401,15 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Text('Görsel üret', textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
+          Text(tx('Görsel üret'), textAlign: TextAlign.center, style: c.text(24, weight: FontWeight.w800, spacing: -0.6)),
           const SizedBox(height: 8),
           Text(
-            'Ne istediğini yaz; istersen referans görsel ekle. Sonra “arka planı beyaz yap” gibi yazarak değiştir.',
+            tx('Ne istediğini yaz; istersen referans görsel ekle. Sonra “arka planı beyaz yap” gibi yazarak değiştir.'),
             textAlign: TextAlign.center,
             style: c.text(14.5, color: c.muted, height: 1.5),
           ),
           const SizedBox(height: 20),
-          for (final s in const ['Beyaz zeminde parfüm şişesi, stüdyo ışığı', 'Anneler Günü için Instagram kampanya görseli', 'Mermer masada cilt bakım ürünleri'])
+          for (final s in [tx('Beyaz zeminde parfüm şişesi, stüdyo ışığı'), tx('Anneler Günü için Instagram kampanya görseli'), tx('Mermer masada cilt bakım ürünleri')])
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: PressScale(
@@ -436,7 +437,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
             const SkeletonList(count: 2, leading: false),
           ] else if (_chats.isNotEmpty) ...[
             const SizedBox(height: 20),
-            Text(trUpper('Son görseller'), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Son görseller')), style: c.text(10.5, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(height: 4),
             for (final it in _chats.take(4)) _chatTile(c, it),
           ],
@@ -491,7 +492,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
                     child: SizedBox(width: 240, height: 240, child: Shimmer(child: SkeletonBox(radius: 0))),
                   ),
                   const SizedBox(height: 8),
-                  Text('Görsel hazırlanıyor… 1–2 dakika sürebilir.', style: c.text(12.5, color: c.muted)),
+                  Text(tx('Görsel hazırlanıyor… 1–2 dakika sürebilir.'), style: c.text(12.5, color: c.muted)),
                 ],
               )
             : url.isNotEmpty
@@ -529,14 +530,14 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
         url: url,
         prompt: base,
         busy: _busy,
-        logoUrls: [('ARCON lacivert', _api.webUrl('assets/arcon_logo.png').toString()), ('ARCON beyaz', _api.webUrl('assets/arcon_logo_dark.png').toString())],
+        logoUrls: [(tx('ARCON lacivert'), _api.webUrl('assets/arcon_logo.png').toString()), (tx('ARCON beyaz'), _api.webUrl('assets/arcon_logo_dark.png').toString())],
         onSaveEdit: (png, summary) => _saveEdit(png, summary, url, base),
       ),
     ));
     if (!mounted) return;
     if (r is ImageGenOpts) {
       if (_busy) {
-        toolToast(context, 'Görsel üretimi bitince tekrar dene');
+        toolToast(context, tx('Görsel üretimi bitince tekrar dene'));
       } else {
         unawaited(_send(null, r));
       }
@@ -566,7 +567,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
           timeout: const Duration(minutes: 2));
       if (_s(j['chat_id']).isNotEmpty) _chatId = _s(j['chat_id']);
     } on ArconApiException catch (e) {
-      throw Exception(e.message.isEmpty ? 'Kaydedilemedi.' : e.message);
+      throw Exception(e.message.isEmpty ? tx('Kaydedilemedi.') : e.message);
     } finally {
       unawaited(f.delete().catchError((Object _) => f));
     }
@@ -615,7 +616,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
                 children: [
                   Icon(Icons.image_outlined, size: 16, color: c.muted),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('Referans: ${_ref!.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12.5, color: c.muted))),
+                  Expanded(child: Text(tx('Referans: {0}', [_ref!.name]), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12.5, color: c.muted))),
                   GestureDetector(onTap: () => setState(() => _ref = null), child: Icon(Icons.close_rounded, size: 18, color: c.muted)),
                 ],
               ),
@@ -623,7 +624,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(tooltip: 'Referans görsel', onPressed: _busy ? null : _pickRef, icon: Icon(Icons.add_photo_alternate_outlined, color: c.ink)),
+              IconButton(tooltip: tx('Referans görsel'), onPressed: _busy ? null : _pickRef, icon: Icon(Icons.add_photo_alternate_outlined, color: c.ink)),
               Expanded(
                 child: TextField(
                   controller: _input,
@@ -633,7 +634,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
                   keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                   style: c.text(15, height: 1.35),
                   cursorColor: c.ink,
-                  decoration: c.input(_turns.isEmpty ? 'Nasıl bir görsel istiyorsun?' : 'Değişiklik iste…', null).copyWith(
+                  decoration: c.input(_turns.isEmpty ? tx('Nasıl bir görsel istiyorsun?') : tx('Değişiklik iste…'), null).copyWith(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                         isDense: true,
                       ),
@@ -673,15 +674,15 @@ class _ImageViewer extends StatelessWidget {
       final res = await http.get(Uri.parse(url));
       if (res.statusCode != 200) throw Exception();
       final ext = (Uri.parse(url).path.split('.').lastOrNull ?? 'png').toLowerCase();
-      if (context.mounted) await toolShareBytes(context, res.bodyBytes, 'arcon-gorsel.${ext.length <= 4 ? ext : 'png'}');
+      if (context.mounted) await toolShareBytes(context, res.bodyBytes, tx('arcon-gorsel.{0}', [ext.length <= 4 ? ext : 'png']));
     } catch (_) {
-      if (context.mounted) toolToast(context, 'Görsel indirilemedi');
+      if (context.mounted) toolToast(context, tx('Görsel indirilemedi'));
     }
   }
 
   Future<void> _tool(BuildContext context, String k) async {
     if (busy && k != 'edit') {
-      toolToast(context, 'Görsel üretimi bitince tekrar dene');
+      toolToast(context, tx('Görsel üretimi bitince tekrar dene'));
       return;
     }
     final nav = Navigator.of(context);
@@ -696,7 +697,7 @@ class _ImageViewer extends StatelessWidget {
         if (opts != null) nav.pop(opts);
       case 'nobg':
         nav.pop(ImageGenOpts(
-          prompt: 'Arka planı tamamen kaldır. Sadece öndeki ana ürünü veya kişiyi bırak; gökyüzü, binalar, bayraklar, süslemeler dahil geri kalan her şey şeffaf olsun. Dama deseni veya yeni bir fon ekleme.',
+          prompt: tx('Arka planı tamamen kaldır. Sadece öndeki ana ürünü veya kişiyi bırak; gökyüzü, binalar, bayraklar, süslemeler dahil geri kalan her şey şeffaf olsun. Dama deseni veya yeni bir fon ekleme.'),
           imageUrl: url,
           transparent: true,
           cutout: true,
@@ -710,8 +711,8 @@ class _ImageViewer extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 4), child: Text('Yeniden boyutlandır', style: c.text(17, weight: FontWeight.w800))),
-                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Kenarlar sahne uzatılarak doldurulur; hiçbir şey kesilmez.', style: c.text(12.5, color: c.muted))),
+                Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 4), child: Text(tx('Yeniden boyutlandır'), style: c.text(17, weight: FontWeight.w800))),
+                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text(tx('Kenarlar sahne uzatılarak doldurulur; hiçbir şey kesilmez.'), style: c.text(12.5, color: c.muted))),
                 for (final r in imageResizeChoices)
                   ListTile(title: Text(r.$1, style: c.text(15)), trailing: Text(r.$2, style: c.text(13, color: c.muted)), onTap: () => Navigator.of(ctx).pop(r)),
               ],
@@ -720,7 +721,7 @@ class _ImageViewer extends StatelessWidget {
         );
         if (pick != null) {
           nav.pop(ImageGenOpts(
-            prompt: 'Bu görseli ${pick.$1.toLowerCase()} ${pick.$2} oranında yeniden çerçevele. Konuyu, yazıları ve logoları olduğu gibi koru. Yeni kenarları sahneyi doğal uzatarak doldur, hiçbir şeyi kesme.',
+            prompt: tx('Bu görseli {0} {1} oranında yeniden çerçevele. Konuyu, yazıları ve logoları olduğu gibi koru. Yeni kenarları sahneyi doğal uzatarak doldur, hiçbir şeyi kesme.', [pick.$1.toLowerCase(), pick.$2]),
             imageUrl: url,
             size: pick.$3,
             aspect: pick.$2,
@@ -731,20 +732,20 @@ class _ImageViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const tools = [
-      ('edit', 'Düzenle', Icons.crop_rotate_rounded),
-      ('select', 'İşaretle', Icons.gesture_rounded),
-      ('comment', 'Yorum', Icons.add_comment_outlined),
-      ('nobg', 'Arka plan', Icons.layers_clear_outlined),
-      ('erase', 'Sil', Icons.auto_fix_normal_outlined),
-      ('resize', 'Boyut', Icons.aspect_ratio_rounded),
+    final tools = [
+      ('edit', tx('Düzenle'), Icons.crop_rotate_rounded),
+      ('select', tx('İşaretle'), Icons.gesture_rounded),
+      ('comment', tx('Yorum'), Icons.add_comment_outlined),
+      ('nobg', tx('Arka plan'), Icons.layers_clear_outlined),
+      ('erase', tx('Sil'), Icons.auto_fix_normal_outlined),
+      ('resize', tx('Boyut'), Icons.aspect_ratio_rounded),
     ];
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        actions: [IconButton(tooltip: 'Kaydet / paylaş', onPressed: () => _share(context), icon: const Icon(Icons.ios_share_rounded))],
+        actions: [IconButton(tooltip: tx('Kaydet / paylaş'), onPressed: () => _share(context), icon: const Icon(Icons.ios_share_rounded))],
       ),
       body: Column(
         children: [

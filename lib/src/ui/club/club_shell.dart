@@ -7,6 +7,7 @@ import '../mono.dart';
 import 'club_dashboard.dart';
 import 'club_modules.dart';
 import 'club_profile.dart';
+import '../../i18n/i18n.dart';
 
 /// ARCON Club'ın yerli ana kabuğu: Ana sayfa · Modüller · Profil.
 /// Modüllerin içi yerli karşılığı varsa yerli (ARCONNECT, TO-DO), yoksa WebView'de açılır.
@@ -78,10 +79,10 @@ class _ClubShellState extends State<ClubShell> {
         bottomNavigationBar: _ClubTabBar(
           index: _tab,
           onTap: _go,
-          items: const [
-            (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Ana sayfa'),
-            (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Modüller'),
-            (Icons.person_outline_rounded, Icons.person_rounded, 'Profil'),
+          items: [
+            (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, tx('Ana sayfa')),
+            (Icons.grid_view_outlined, Icons.grid_view_rounded, tx('Modüller')),
+            (Icons.person_outline_rounded, Icons.person_rounded, tx('Profil')),
           ],
         ),
       ),

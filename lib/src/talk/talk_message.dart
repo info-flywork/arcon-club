@@ -20,6 +20,7 @@ import 'talk_icons.dart';
 import 'talk_models.dart';
 import 'talk_theme.dart';
 import 'talk_widgets.dart';
+import '../i18n/i18n.dart';
 
 /// WhatsApp iOS balonu: 18 köşe; kuyruklu balonda alt köşeden dışarı kıvrılan uç (kendi mesajında sağda).
 class TalkBubbleShape extends ShapeBorder {
@@ -152,7 +153,7 @@ class TalkMessageView extends StatelessWidget {
         const SizedBox(width: 4),
       ],
       if (m.edited) ...[
-        Opacity(opacity: 0.65, child: Text('düzenlendi', style: talkText(10.88, FontWeight.w400, ink).copyWith(fontStyle: FontStyle.italic))),
+        Opacity(opacity: 0.65, child: Text(tx('düzenlendi'), style: talkText(10.88, FontWeight.w400, ink).copyWith(fontStyle: FontStyle.italic))),
         const SizedBox(width: 4),
       ],
       Opacity(
@@ -309,7 +310,7 @@ class TalkMessageView extends StatelessWidget {
     Widget fwdBtn() {
       final bg = c.dark ? const Color(0xFF2A3942) : const Color(0xFFECECEC);
       return Tooltip(
-        message: 'İlet',
+        message: tx('İlet'),
         child: GestureDetector(
           onTap: onForward,
           child: Container(
@@ -627,12 +628,12 @@ class _ReplyQuote extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(reply.displayName.isEmpty ? 'Mesaj' : reply.displayName,
+                  Text(reply.displayName.isEmpty ? tx('Mesaj') : reply.displayName,
                       style: talkText(12.48, FontWeight.w600, mine ? const Color(0xEBFFFFFF) : TalkColors.ticks)),
                   const SizedBox(height: 1),
                   Opacity(
                     opacity: 0.85,
-                    child: Text(reply.body.isEmpty ? 'Mesaj' : reply.body,
+                    child: Text(reply.body.isEmpty ? tx('Mesaj') : reply.body,
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: talkText(12.48, FontWeight.w400, ink)),
                   ),
                 ]),
@@ -703,9 +704,9 @@ class _EditBoxState extends State<_EditBox> {
         ),
         const SizedBox(height: 6),
         Row(mainAxisSize: MainAxisSize.min, children: [
-          _pill('İptal', const Color(0x33808080), widget.mine ? c.bubbleOutInk : c.bubbleInInk, widget.onCancel),
+          _pill(tx('İptal'), const Color(0x33808080), widget.mine ? c.bubbleOutInk : c.bubbleInInk, widget.onCancel),
           const SizedBox(width: 8),
-          _pill('Kaydet', c.dark ? const Color(0xFFE8EEFC) : Colors.white, const Color(0xFF111111), () => widget.onSave(_t.text)),
+          _pill(tx('Kaydet'), c.dark ? const Color(0xFFE8EEFC) : Colors.white, const Color(0xFF111111), () => widget.onSave(_t.text)),
         ]),
       ]),
     );
@@ -930,7 +931,7 @@ Future<void> openTalkFile(BuildContext context, String url, String name) async {
     await f.writeAsBytes(res.bodyBytes);
     await OpenFilex.open(f.path);
   } on Exception {
-    if (context.mounted) talkToast(context, 'Dosya açılamadı', error: true);
+    if (context.mounted) talkToast(context, tx('Dosya açılamadı'), error: true);
   }
 }
 
@@ -950,23 +951,23 @@ Future<String?> showTalkMessageMenu(
   Widget? preview,
 }) {
   final main = <(String, IconData, String, bool)>[
-    ('reply', CupertinoIcons.reply, 'Cevapla', false),
-    if (canForward) ('forward', CupertinoIcons.arrowshape_turn_up_right, 'İlet', false),
-    if (canCopy) ('copy', CupertinoIcons.doc_on_doc, 'Kopyala', false),
-    if (canEdit) ('edit', CupertinoIcons.pencil, 'Düzenle', false),
-    if (canAskAi) ('ask-ai', CupertinoIcons.sparkles, "ARCON AI'a Sor", false),
-    if (mine) ('delete', CupertinoIcons.trash, 'Sil', true),
+    ('reply', CupertinoIcons.reply, tx('Cevapla'), false),
+    if (canForward) ('forward', CupertinoIcons.arrowshape_turn_up_right, tx('İlet'), false),
+    if (canCopy) ('copy', CupertinoIcons.doc_on_doc, tx('Kopyala'), false),
+    if (canEdit) ('edit', CupertinoIcons.pencil, tx('Düzenle'), false),
+    if (canAskAi) ('ask-ai', CupertinoIcons.sparkles, tx("ARCON AI'a Sor"), false),
+    if (mine) ('delete', CupertinoIcons.trash, tx('Sil'), true),
   ];
   final extra = <(String, IconData, String, bool)>[
-    if (canTask) ('task', CupertinoIcons.checkmark_square, 'Görev olarak ekle', false),
-    if (decided != null) ('decision', CupertinoIcons.flag, decided ? 'Kararı kaldır' : 'Karar olarak ekle', false),
-    if (mine) ('info', CupertinoIcons.info_circle, 'Bilgi', false),
-    ('select', CupertinoIcons.checkmark_circle, 'Seç', false),
+    if (canTask) ('task', CupertinoIcons.checkmark_square, tx('Görev olarak ekle'), false),
+    if (decided != null) ('decision', CupertinoIcons.flag, decided ? tx('Kararı kaldır') : tx('Karar olarak ekle'), false),
+    if (mine) ('info', CupertinoIcons.info_circle, tx('Bilgi'), false),
+    ('select', CupertinoIcons.checkmark_circle, tx('Seç'), false),
   ];
   return showGeneralDialog<String>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Kapat',
+    barrierLabel: tx('Kapat'),
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (ctx, _, _) => rect != null && preview != null
@@ -1061,7 +1062,7 @@ class _TalkMsgMenuState extends State<_TalkMsgMenu> {
                 for (final e in talkQuickReact)
                   InkWell(
                     onTap: () => Navigator.pop(context, 'react:$e'),
-                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), child: Text(e, style: const TextStyle(fontSize: 21, fontFamilyFallback: talkEmojiFonts))),
+                    child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2), child: Text(e, style: TextStyle(fontSize: 21, fontFamilyFallback: talkEmojiFonts))),
                   ),
                 InkWell(
                   onTap: () => Navigator.pop(context, 'react-more'),
@@ -1094,7 +1095,7 @@ class _TalkMsgMenuState extends State<_TalkMsgMenu> {
               for (final it in rows) row(it),
               if (moreRow) ...[
                 Divider(height: 1, thickness: 0.5, color: c.dark ? const Color(0x33FFFFFF) : const Color(0x1A000000)),
-                row(('more', CupertinoIcons.ellipsis_circle, 'Daha fazla...', false), onTap: () => setState(() => _more = true)),
+                row(('more', CupertinoIcons.ellipsis_circle, tx('Daha fazla...'), false), onTap: () => setState(() => _more = true)),
               ],
               const SizedBox(height: 4),
             ]),
@@ -1200,7 +1201,7 @@ class _TalkLongMenuState extends State<_TalkLongMenu> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => Navigator.pop(context, 'react:$e'),
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(e, style: const TextStyle(fontSize: 30, height: 1.1, fontFamilyFallback: talkEmojiFonts))),
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(e, style: TextStyle(fontSize: 30, height: 1.1, fontFamilyFallback: talkEmojiFonts))),
               ),
             const SizedBox(width: 4),
             GestureDetector(
@@ -1249,7 +1250,7 @@ class _TalkLongMenuState extends State<_TalkLongMenu> {
             for (final it in rows) row(it),
             if (moreRow) ...[
               Divider(height: 1, thickness: 0.6, indent: 22, endIndent: 22, color: c.dark ? const Color(0x33FFFFFF) : const Color(0x1F000000)),
-              row(('more', CupertinoIcons.ellipsis_circle, 'Daha fazla...', false), onTap: () => setState(() => _more = true)),
+              row(('more', CupertinoIcons.ellipsis_circle, tx('Daha fazla...'), false), onTap: () => setState(() => _more = true)),
             ],
             const SizedBox(height: 6),
           ]),
@@ -1328,9 +1329,9 @@ class TalkCallLineView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = TalkColors.of(context);
     final ink = mine ? c.bubbleOutInk : c.bubbleInInk;
-    final kind = line.video ? 'Görüntülü arama' : 'Sesli arama';
-    final title = line.missed ? (mine ? kind : 'Cevapsız ${kind.toLowerCase()}') : kind;
-    final sub = line.missed ? (mine ? 'Cevap yok' : 'Geri aramak için dokun') : line.duration;
+    final kind = line.video ? tx('Görüntülü arama') : tx('Sesli arama');
+    final title = line.missed ? (mine ? kind : tx('Cevapsız {0}', [kind.toLowerCase()])) : kind;
+    final sub = line.missed ? (mine ? tx('Cevap yok') : tx('Geri aramak için dokun')) : line.duration;
     final red = line.missed && !mine;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,

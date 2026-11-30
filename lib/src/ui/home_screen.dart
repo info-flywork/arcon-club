@@ -10,6 +10,7 @@ import 'account_menu.dart';
 import 'club/club_shell.dart';
 import 'module_webview.dart';
 import 'theme.dart';
+import '../i18n/i18n.dart';
 
 /// Ana ekran. Menü tamamen sunucudan gelir (`/api/v1/modules`): webde açılan modül
 /// burada kendiliğinden görünür, uygulama güncellemesi gerekmez.
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: [
           NavigationDestination(icon: Icon(arconModuleIcon(start.icon)), label: start.title),
-          const NavigationDestination(icon: Icon(Icons.apps_rounded), label: 'Menü'),
+          NavigationDestination(icon: Icon(Icons.apps_rounded), label: tx('Menü')),
         ],
       ),
     );
@@ -135,7 +136,7 @@ class _ModuleMenu extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (user != null) ...[
-              Text('Merhaba, ${user.username}',
+              Text(tx('Merhaba, {0}', [user.username]),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(config.title, style: const TextStyle(color: ArconColors.muted)),
@@ -146,7 +147,7 @@ class _ModuleMenu extends StatelessWidget {
               const SizedBox(height: 24),
             ],
             if (ai.isNotEmpty) ...[
-              const _SectionTitle('AI Modüllerim'),
+              _SectionTitle(tx('AI Modüllerim')),
               Card(
                 child: Column(children: [
                   for (var i = 0; i < ai.length; i++) ...[

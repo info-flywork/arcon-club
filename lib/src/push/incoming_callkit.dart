@@ -4,6 +4,7 @@ import 'package:flutter_callkit_incoming/entities/entities.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 
 import 'push_service.dart';
+import '../i18n/i18n.dart';
 
 /// WhatsApp benzeri kilit ekranı gelen arama (Android tam ekran / iOS CallKit).
 class ArconCallkit {
@@ -73,35 +74,35 @@ class ArconCallkit {
   }) async {
     if (!enabled) return;
     listen();
-    final name = callerName.trim().isEmpty ? 'ARCONNECT' : callerName.trim();
+    final name = callerName.trim().isEmpty ? tx('ARCONNECT') : callerName.trim();
     await FlutterCallkitIncoming.showCallkitIncoming(CallKitParams(
       id: uuidFor(callId),
       nameCaller: name,
-      appName: 'ARCONNECT',
+      appName: tx('ARCONNECT'),
       avatar: avatarUrl.isEmpty ? null : avatarUrl,
-      handle: video ? 'Görüntülü arama' : 'Sesli arama',
+      handle: video ? tx('Görüntülü arama') : tx('Sesli arama'),
       type: video ? 1 : 0,
       duration: 45000,
       extra: <String, dynamic>{'call_id': '$callId', 'channel_id': '$channelId'},
-      missedCallNotification: const NotificationParams(
+      missedCallNotification: NotificationParams(
         showNotification: true,
         isShowCallback: false,
-        subtitle: 'Cevapsız arama',
+        subtitle: tx('Cevapsız arama'),
       ),
-      android: const AndroidParams(
+      android: AndroidParams(
         isCustomNotification: true,
         isShowLogo: false,
         ringtonePath: 'system_ringtone_default',
         backgroundColor: '#0B141A',
         actionColor: '#22C55E',
         textColor: '#ffffff',
-        incomingCallNotificationChannelName: 'Aramalar',
-        missedCallNotificationChannelName: 'Cevapsız arama',
+        incomingCallNotificationChannelName: tx('Aramalar'),
+        missedCallNotificationChannelName: tx('Cevapsız arama'),
         isShowFullLockedScreen: true,
         isFullScreen: true,
         isImportant: true,
-        textAccept: 'Kabul',
-        textDecline: 'Reddet',
+        textAccept: tx('Kabul'),
+        textDecline: tx('Reddet'),
       ),
       ios: const IOSParams(
         handleType: 'generic',
@@ -148,9 +149,9 @@ class ArconCallkit {
     if (!enabled) return;
     try {
       await FlutterCallkitIncoming.requestNotificationPermission({
-        'title': 'Bildirim izni',
-        'rationaleMessagePermission': 'Gelen aramalar ve mesajlar için bildirim gerekir.',
-        'postNotificationMessageRequired': 'Ayarlardan bildirim iznini aç.',
+        'title': tx('Bildirim izni'),
+        'rationaleMessagePermission': tx('Gelen aramalar ve mesajlar için bildirim gerekir.'),
+        'postNotificationMessageRequired': tx('Ayarlardan bildirim iznini aç.'),
       });
       final can = await FlutterCallkitIncoming.canUseFullScreenIntent();
       if (can != true) {

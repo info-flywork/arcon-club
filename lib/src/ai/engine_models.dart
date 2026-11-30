@@ -1,6 +1,7 @@
 /// ARCON AI motoru (arcon-ai-engine) veri modelleri.
 library;
 
+import '../i18n/i18n.dart';
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 String _str(Object? v) => v == null ? '' : '$v';
 List<Map<String, dynamic>> _maps(Object? v) =>
@@ -11,7 +12,7 @@ class EngineConversation {
 
   factory EngineConversation.fromJson(Map<String, dynamic> j) => EngineConversation(
         id: _str(j['id']),
-        title: _str(j['title']).isEmpty ? 'Yeni sohbet' : _str(j['title']),
+        title: _str(j['title']).isEmpty ? tx('Yeni sohbet') : _str(j['title']),
         projectId: j['project_id'] == null || '${j['project_id']}' == '' ? null : _str(j['project_id']),
         updatedAt: DateTime.tryParse(_str(j['updated_at']).replaceFirst(' ', 'T')),
         archived: j['archived'] == true,

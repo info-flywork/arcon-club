@@ -11,6 +11,7 @@ import '../config.dart';
 import '../ui/mono.dart';
 import '../ui/native_fallback.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 /* ============================== Deklarasyon ============================== */
 
@@ -127,17 +128,17 @@ class _DeclarationScreenState extends State<DeclarationScreen> {
     return ToolPage(
       title: widget.title,
       children: [
-        const ToolIntro(
-          title: 'Deklarasyon Excel',
-          text: 'Etiket onayı sonrası Sağlık Bakanlığı’na iletilecek ÜTS deklarasyon Excel’ini barkodlardan oluşturur.',
+        ToolIntro(
+          title: tx('Deklarasyon Excel'),
+          text: tx('Etiket onayı sonrası Sağlık Bakanlığı’na iletilecek ÜTS deklarasyon Excel’ini barkodlardan oluşturur.'),
         ),
         Row(
           children: [
-            Expanded(child: c.label('Barkodlar${n > 0 ? ' · $n' : ''}')),
+            Expanded(child: c.label(tx('Barkodlar{0}', [n > 0 ? ' · $n' : '']))),
             TextButton.icon(
               onPressed: _paste,
               icon: Icon(Icons.content_paste_rounded, size: 17, color: c.ink),
-              label: Text('Yapıştır', style: c.text(13, weight: FontWeight.w700)),
+              label: Text(tx('Yapıştır'), style: c.text(13, weight: FontWeight.w700)),
             ),
           ],
         ),
@@ -168,20 +169,20 @@ class _DeclarationScreenState extends State<DeclarationScreen> {
           child: TextButton.icon(
             onPressed: () => _addField(),
             icon: Icon(Icons.add_rounded, size: 19, color: c.ink),
-            label: Text('Barkod ekle', style: c.text(13.5, weight: FontWeight.w700)),
+            label: Text(tx('Barkod ekle'), style: c.text(13.5, weight: FontWeight.w700)),
           ),
         ),
         const SizedBox(height: 8),
-        Opacity(opacity: n == 0 ? 0.4 : 1, child: c.primaryButton(n > 1 ? '$n barkod için Excel oluştur' : 'Excel oluştur', busy: _busy, onPressed: _run)),
+        Opacity(opacity: n == 0 ? 0.4 : 1, child: c.primaryButton(n > 1 ? tx('{0} barkod için Excel oluştur', [n]) : tx('Excel oluştur'), busy: _busy, onPressed: _run)),
         if (_error != null) ...[const SizedBox(height: 12), c.errorBox(_error!)],
         if (_url != null) ...[
           const SizedBox(height: 14),
           ToolResult(
-            title: 'Excel hazır',
-            text: _missing.isEmpty ? 'Tüm barkodlar bulundu.' : '${_missing.length} barkod veritabanında bulunamadı: ${_missing.join(', ')}',
+            title: tx('Excel hazır'),
+            text: _missing.isEmpty ? tx('Tüm barkodlar bulundu.') : tx('{0} barkod veritabanında bulunamadı: {1}', [_missing.length, _missing.join(', ')]),
             actions: [
-              (Icons.open_in_new_rounded, 'Excel’i aç', () => toolOpenUrlFile(context, _url!)),
-              (Icons.ios_share_rounded, 'Bağlantıyı paylaş', () => launchUrl(Uri.parse(_url!), mode: LaunchMode.externalApplication)),
+              (Icons.open_in_new_rounded, tx('Excel’i aç'), () => toolOpenUrlFile(context, _url!)),
+              (Icons.ios_share_rounded, tx('Bağlantıyı paylaş'), () => launchUrl(Uri.parse(_url!), mode: LaunchMode.externalApplication)),
             ],
           ),
         ],
@@ -221,7 +222,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
     if (!mounted || files.isEmpty) return;
     final f = files.first;
     if (!RegExp(r'\.(xlsx|xls)$', caseSensitive: false).hasMatch(f.name) || f.path == null) {
-      toolToast(context, 'Excel dosyası (.xlsx / .xls) seçin');
+      toolToast(context, tx('Excel dosyası (.xlsx / .xls) seçin'));
       return;
     }
     setState(() {
@@ -242,7 +243,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
       final m = RegExp(r'"(?:error|message)"\s*:\s*"([^"]+)"').firstMatch(res.body);
       if (m != null) return m.group(1)!;
     } catch (_) {}
-    if (res.statusCode >= 500) return 'Belge servisine ulaşılamıyor, biraz sonra tekrar dene.';
+    if (res.statusCode >= 500) return tx('Belge servisine ulaşılamıyor, biraz sonra tekrar dene.');
     return fallback;
   }
 
@@ -261,7 +262,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
     try {
       final res = await _post('/api/generate', {'module': _module});
       if (res.statusCode != 200) {
-        setState(() => _error = _errorOf(res, 'Belgeler oluşturulamadı. Excel’in şablona uygun olduğundan emin ol.'));
+        setState(() => _error = _errorOf(res, tx('Belgeler oluşturulamadı. Excel’in şablona uygun olduğundan emin ol.')));
         return;
       }
       final name = _module == 'teslim' ? 'Teslim-Tutanaklari.zip' : 'Iade-Yazilari.zip';
@@ -275,7 +276,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
         'duration_ms': DateTime.now().difference(t0).inMilliseconds,
       });
     } on Exception {
-      if (mounted) setState(() => _error = 'Belge servisine ulaşılamadı. İnternet bağlantını kontrol et.');
+      if (mounted) setState(() => _error = tx('Belge servisine ulaşılamadı. İnternet bağlantını kontrol et.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -291,7 +292,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
     try {
       final res = await _post('/api/convert-excel', const {});
       if (res.statusCode != 200) {
-        setState(() => _error = _errorOf(res, 'Excel şablona çevrilemedi.'));
+        setState(() => _error = _errorOf(res, tx('Excel şablona çevrilemedi.')));
         return;
       }
       final base = _file!.name.replaceAll(RegExp(r'\.(xlsx|xls)$', caseSensitive: false), '');
@@ -299,7 +300,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
       _log({'doc_type': 'convert', 'action': 'convert', 'input_file': _file!.name, 'output_file': name, 'duration_ms': DateTime.now().difference(t0).inMilliseconds, 'used_ai': true});
       if (mounted) await toolShareBytes(context, res.bodyBytes, name);
     } on Exception {
-      if (mounted) setState(() => _error = 'Dönüştürme servisine ulaşılamadı.');
+      if (mounted) setState(() => _error = tx('Dönüştürme servisine ulaşılamadı.'));
     } finally {
       if (mounted) setState(() => _converting = false);
     }
@@ -312,19 +313,19 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
     return ToolPage(
       title: widget.title,
       children: [
-        const ToolIntro(
-          title: 'Teslim tutanağı ve iade yazısı',
-          text: 'Excel şablonundaki satırlardan Word belgelerini toplu hazırlar; hepsi tek ZIP dosyasında gelir.',
+        ToolIntro(
+          title: tx('Teslim tutanağı ve iade yazısı'),
+          text: tx('Excel şablonundaki satırlardan Word belgelerini toplu hazırlar; hepsi tek ZIP dosyasında gelir.'),
         ),
         ToolStep(
           n: 1,
-          title: 'Belge türü',
+          title: tx('Belge türü'),
           done: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ToolChoice<String>(
-                items: const [('iade', 'İade yazısı'), ('teslim', 'Teslim tutanağı')],
+                items: [('iade', tx('İade yazısı')), ('teslim', tx('Teslim tutanağı'))],
                 value: _module,
                 onChanged: (v) => setState(() {
                   _module = v;
@@ -334,8 +335,8 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
               const SizedBox(height: 10),
               Text(
                 teslim
-                    ? 'Aynı Takip No’lu satırlar gruplanır; her takip numarası için bir belge oluşturulur.'
-                    : 'Yalnızca “İNCELEMEDEN SONRA DURUM” sütunu RED olan satırlar işlenir; her satır ayrı belge olur.',
+                    ? tx('Aynı Takip No’lu satırlar gruplanır; her takip numarası için bir belge oluşturulur.')
+                    : tx('Yalnızca “İNCELEMEDEN SONRA DURUM” sütunu RED olan satırlar işlenir; her satır ayrı belge olur.'),
                 style: c.text(12.5, color: c.muted, height: 1.45),
               ),
             ],
@@ -343,12 +344,12 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
         ),
         ToolStep(
           n: 2,
-          title: 'Excel dosyası',
+          title: tx('Excel dosyası'),
           done: _file != null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ToolFilePick(label: 'Excel seç (.xlsx)', fileName: _file?.name, onPick: _pick),
+              ToolFilePick(label: tx('Excel seç (.xlsx)'), fileName: _file?.name, onPick: _pick),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -356,7 +357,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
                     child: TextButton.icon(
                       onPressed: () => toolOpenUrlFile(context, _template, fileName: 'ornek-veri.xlsx'),
                       icon: Icon(Icons.download_rounded, size: 17, color: c.ink),
-                      label: Text('Boş şablonu aç', style: c.text(12.5, weight: FontWeight.w700)),
+                      label: Text(tx('Boş şablonu aç'), style: c.text(12.5, weight: FontWeight.w700)),
                     ),
                   ),
                   Expanded(
@@ -365,7 +366,7 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
                       icon: _converting
                           ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink))
                           : Icon(Icons.auto_fix_high_rounded, size: 17, color: _file == null ? c.faint : c.ink),
-                      label: Text('Şablona çevir (AI)', style: c.text(12.5, weight: FontWeight.w700, color: _file == null ? c.faint : c.ink)),
+                      label: Text(tx('Şablona çevir (AI)'), style: c.text(12.5, weight: FontWeight.w700, color: _file == null ? c.faint : c.ink)),
                     ),
                   ),
                 ],
@@ -376,15 +377,15 @@ class _DeliveryReportScreenState extends State<DeliveryReportScreen> {
         const SizedBox(height: 4),
         Opacity(
           opacity: _file == null ? 0.4 : 1,
-          child: c.primaryButton(teslim ? 'Tutanakları oluştur' : 'İade yazılarını oluştur', busy: _busy, onPressed: _generate),
+          child: c.primaryButton(teslim ? tx('Tutanakları oluştur') : tx('İade yazılarını oluştur'), busy: _busy, onPressed: _generate),
         ),
         if (_error != null) ...[const SizedBox(height: 12), c.errorBox(_error!)],
         if (_result != null) ...[
           const SizedBox(height: 14),
           ToolResult(
-            title: 'Belgeler hazır',
-            text: '${_result!.$2} · ${(_result!.$1.length / 1024).ceil()} KB',
-            actions: [(Icons.ios_share_rounded, 'ZIP’i kaydet / paylaş', () => toolShareBytes(context, _result!.$1, _result!.$2))],
+            title: tx('Belgeler hazır'),
+            text: tx('{0} · {1} KB', [_result!.$2, (_result!.$1.length / 1024).ceil()]),
+            actions: [(Icons.ios_share_rounded, tx('ZIP’i kaydet / paylaş'), () => toolShareBytes(context, _result!.$1, _result!.$2))],
           ),
         ],
       ],

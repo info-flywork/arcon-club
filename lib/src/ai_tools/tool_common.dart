@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../ui/mono.dart';
+import '../i18n/i18n.dart';
 
 /// Küçük AI araçlarının (Deklarasyon, Teslim Tutanağı, Packing, Adaptly …) ortak parçaları.
 
@@ -35,7 +36,7 @@ Future<void> toolOpenUrlFile(BuildContext context, String url, {String? fileName
     await f.writeAsBytes(res.bodyBytes);
     await OpenFilex.open(f.path);
   } on Exception {
-    if (context.mounted) toolToast(context, 'Dosya açılamadı');
+    if (context.mounted) toolToast(context, tx('Dosya açılamadı'));
   }
 }
 

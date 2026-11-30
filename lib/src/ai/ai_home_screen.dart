@@ -7,11 +7,12 @@ import 'ai_chat_screen.dart';
 import 'ai_memories_screen.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON AI ana ekranı: sohbet geçmişi, projeler, arama, arşiv, hafıza.
 /// Webdeki ARCON AI modülünün aynı hesabı ve aynı sohbetleri.
 class AiHomeScreen extends StatefulWidget {
-  const AiHomeScreen({super.key, required this.session, this.title = 'ARCON AI'});
+  AiHomeScreen({super.key, required this.session, this.title = 'ARCON AI'});
 
   final SessionController session;
   final String title;
@@ -71,14 +72,14 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w700))),
-          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Yeniden adlandır'), onTap: () => Navigator.pop(ctx, 'rename')),
+          ListTile(leading: const Icon(Icons.edit_outlined), title: Text(tx('Yeniden adlandır')), onTap: () => Navigator.pop(ctx, 'rename')),
           if (_archived)
-            ListTile(leading: const Icon(Icons.unarchive_outlined), title: const Text('Arşivden çıkar'), onTap: () => Navigator.pop(ctx, 'restore'))
+            ListTile(leading: const Icon(Icons.unarchive_outlined), title: Text(tx('Arşivden çıkar')), onTap: () => Navigator.pop(ctx, 'restore'))
           else
-            ListTile(leading: const Icon(Icons.archive_outlined), title: const Text('Arşivle'), onTap: () => Navigator.pop(ctx, 'archive')),
+            ListTile(leading: const Icon(Icons.archive_outlined), title: Text(tx('Arşivle')), onTap: () => Navigator.pop(ctx, 'archive')),
           ListTile(
             leading: Icon(Icons.delete_outline, color: Theme.of(ctx).colorScheme.error),
-            title: Text('Sil', style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            title: Text(tx('Sil'), style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
             onTap: () => Navigator.pop(ctx, 'delete'),
           ),
         ]),
@@ -92,11 +93,11 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
           final name = await showDialog<String>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('Yeniden adlandır'),
+              title: Text(tx('Yeniden adlandır')),
               content: TextField(controller: ctrl, autofocus: true),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-                FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+                FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tx('Kaydet'))),
               ],
             ),
           );
@@ -109,11 +110,11 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
           final ok = await showDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
-              title: const Text('Sohbet silinsin mi?'),
-              content: const Text('Bu sohbet ve içindeki dosyalar kalıcı olarak silinir.'),
+              title: Text(tx('Sohbet silinsin mi?')),
+              content: Text(tx('Bu sohbet ve içindeki dosyalar kalıcı olarak silinir.')),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sil')),
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Sil'))),
               ],
             ),
           );
@@ -131,20 +132,20 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni proje'),
+        title: Text(tx('Yeni proje')),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Proje adı')),
+          TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tx('Proje adı'))),
           const SizedBox(height: 12),
           TextField(
             controller: instructions,
             minLines: 2,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Talimatlar (isteğe bağlı)', hintText: 'Bu projedeki sohbetlerde AI neye dikkat etsin?'),
+            decoration: InputDecoration(labelText: tx('Talimatlar (isteğe bağlı)'), hintText: tx('Bu projedeki sohbetlerde AI neye dikkat etsin?')),
           ),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Oluştur')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Oluştur'))),
         ],
       ),
     );
@@ -159,30 +160,30 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
   }
 
   String _group(DateTime? d) {
-    if (d == null) return 'Daha eski';
+    if (d == null) return tx('Daha eski');
     final now = DateTime.now();
     final day = DateTime(d.year, d.month, d.day);
     final today = DateTime(now.year, now.month, now.day);
     final diff = today.difference(day).inDays;
-    if (diff <= 0) return 'Bugün';
-    if (diff == 1) return 'Dün';
-    if (diff < 7) return 'Son 7 gün';
-    if (diff < 30) return 'Son 30 gün';
-    return 'Daha eski';
+    if (diff <= 0) return tx('Bugün');
+    if (diff == 1) return tx('Dün');
+    if (diff < 7) return tx('Son 7 gün');
+    if (diff < 30) return tx('Son 30 gün');
+    return tx('Daha eski');
   }
 
   @override
   Widget build(BuildContext context) {
     final groups = <String, List<EngineConversation>>{};
     for (final c in _items) {
-      groups.putIfAbsent(_query.isNotEmpty ? 'Arama sonuçları' : _group(c.updatedAt), () => []).add(c);
+      groups.putIfAbsent(_query.isNotEmpty ? tx('Arama sonuçları') : _group(c.updatedAt), () => []).add(c);
     }
     return Scaffold(
       appBar: AppBar(
         title: _searching
             ? TextField(
                 autofocus: true,
-                decoration: const InputDecoration(hintText: 'Sohbetlerde ara…', border: InputBorder.none, enabledBorder: InputBorder.none, filled: false),
+                decoration: InputDecoration(hintText: tx('Sohbetlerde ara…'), border: InputBorder.none, enabledBorder: InputBorder.none, filled: false),
                 onSubmitted: (q) {
                   _query = q.trim();
                   _load();
@@ -200,7 +201,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
               ]),
         actions: [
           IconButton(
-            tooltip: _searching ? 'Aramayı kapat' : 'Ara',
+            tooltip: _searching ? tx('Aramayı kapat') : tx('Ara'),
             icon: Icon(_searching ? Icons.close : Icons.search),
             onPressed: () {
               setState(() => _searching = !_searching);
@@ -220,8 +221,8 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
               }
             },
             itemBuilder: (_) => [
-              PopupMenuItem(value: 'archive', child: Text(_archived ? 'Aktif sohbetler' : 'Arşivlenmiş sohbetler')),
-              const PopupMenuItem(value: 'memory', child: Text('Hafıza')),
+              PopupMenuItem(value: 'archive', child: Text(_archived ? tx('Aktif sohbetler') : tx('Arşivlenmiş sohbetler'))),
+              PopupMenuItem(value: 'memory', child: Text(tx('Hafıza'))),
             ],
           ),
         ],
@@ -229,7 +230,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _open(),
         icon: const Icon(Icons.edit_square),
-        label: const Text('Yeni sohbet'),
+        label: Text(tx('Yeni sohbet')),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -244,7 +245,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(label: const Text('Tümü'), selected: _project == null, onSelected: (_) {
+                    child: ChoiceChip(label: Text(tx('Tümü')), selected: _project == null, onSelected: (_) {
                       setState(() => _project = null);
                       _load();
                     }),
@@ -262,14 +263,14 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                         },
                       ),
                     ),
-                  ActionChip(avatar: const Icon(Icons.add, size: 16), label: const Text('Proje'), onPressed: _newProject),
+                  ActionChip(avatar: const Icon(Icons.add, size: 16), label: Text(tx('Proje')), onPressed: _newProject),
                 ],
               ),
             ),
             if (_archived)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
-                child: Text('Arşivlenmiş sohbetler', style: TextStyle(color: ArconColors.muted)),
+                child: Text(tx('Arşivlenmiş sohbetler'), style: TextStyle(color: ArconColors.muted)),
               ),
             if (_loading)
               const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator()))
@@ -279,7 +280,7 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                 child: Column(children: [
                   Text(_error!, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _load, child: const Text('Tekrar dene')),
+                  OutlinedButton(onPressed: _load, child: Text(tx('Tekrar dene'))),
                 ]),
               )
             else if (_items.isEmpty)
@@ -288,9 +289,9 @@ class _AiHomeScreenState extends State<AiHomeScreen> {
                 child: Column(children: [
                   const Icon(Icons.forum_outlined, size: 40, color: ArconColors.muted),
                   const SizedBox(height: 12),
-                  Text(_query.isNotEmpty ? 'Sonuç bulunamadı' : 'Henüz sohbet yok', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(_query.isNotEmpty ? tx('Sonuç bulunamadı') : tx('Henüz sohbet yok'), style: const TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
-                  const Text('Yeni bir sohbet başlat; webdeki sohbetlerin de burada görünür.',
+                  Text(tx('Yeni bir sohbet başlat; webdeki sohbetlerin de burada görünür.'),
                       textAlign: TextAlign.center, style: TextStyle(color: ArconColors.muted)),
                 ]),
               )

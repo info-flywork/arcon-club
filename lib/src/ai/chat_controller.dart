@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../api/api_client.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
+import '../i18n/i18n.dart';
 
 /// Yüklenmekte olan / hazır ek.
 class PendingAttachment {
@@ -37,7 +38,7 @@ class ChatController extends ChangeNotifier {
   String? _conversationId;
   /// Karşılama ekranında geçmiş gösterme; ilk gönderide bu sohbete yaz.
   String? _continueConversationId;
-  String title = 'Yeni sohbet';
+  String title = tx('Yeni sohbet');
   final List<EngineMessage> messages = [];
   final List<PendingAttachment> attachments = [];
   List<EngineProvider> providers = const [];
@@ -305,16 +306,16 @@ class ChatController extends ChangeNotifier {
   static String friendlyError(String raw) {
     final s = raw.toLowerCase();
     if (s.contains('429') || s.contains('rate limit') || s.contains('too many requests')) {
-      return 'Model kotası doldu. Yaklaşık 1 dk bekleyip tekrar dene.';
+      return tx('Model kotası doldu. Yaklaşık 1 dk bekleyip tekrar dene.');
     }
     if (s.contains('401') || s.contains('unauthorized')) {
-      return 'Oturum doğrulanamadı. Yeniden giriş yapmayı dene.';
+      return tx('Oturum doğrulanamadı. Yeniden giriş yapmayı dene.');
     }
     if (s.contains('503') || s.contains('overloaded') || s.contains('capacity')) {
-      return 'Model şu an yoğun. Biraz sonra tekrar dene.';
+      return tx('Model şu an yoğun. Biraz sonra tekrar dene.');
     }
     if (raw.startsWith('OpenAI HTTP ') || raw.startsWith('HTTP ')) {
-      return 'Yanıt alınamadı ($raw). Biraz sonra tekrar dene.';
+      return tx('Yanıt alınamadı ({0}). Biraz sonra tekrar dene.', [raw]);
     }
     return raw;
   }
@@ -360,9 +361,9 @@ class ChatController extends ChangeNotifier {
     if (!opinion && !strictTextOnly) return userText;
     if (strictTextOnly) {
       // Araç çağırma; düz metin. Öneki modele "yanıt" diye yutturmamak için kısa tut.
-      return '$userText\n\n(Not: Bu turda görsel üretme; yalnızca metin cevap ver.)';
+      return tx('{0}\n\n(Not: Bu turda görsel üretme; yalnızca metin cevap ver.)', [userText]);
     }
-    return 'Yeni görsel üretme. Sohbetteki son görseli değerlendir; yalnızca metin yanıt ver.\n\n$userText';
+    return tx('Yeni görsel üretme. Sohbetteki son görseli değerlendir; yalnızca metin yanıt ver.\n\n{0}', [userText]);
   }
 
   /// Sızmış talimat / boş yanıt temizliği (UI'da da gizlenir)
@@ -514,7 +515,7 @@ class ChatController extends ChangeNotifier {
         );
         final userStopped = _cancel?.isCompleted == true && !_silentAbort;
         if (userStopped) {
-          if (bot.content.isEmpty && !bot.hasImageArtifact) bot.content = '_Durduruldu._';
+          if (bot.content.isEmpty && !bot.hasImageArtifact) bot.content = tx('_Durduruldu._');
           bot.generatingImage = false;
           break;
         }
@@ -523,12 +524,12 @@ class ChatController extends ChangeNotifier {
           if (!rateWaitUsed && !wantImage) {
             rateWaitUsed = true;
             const waitSec = 45;
-            final label = currentProvider?.label ?? 'ChatGPT';
+            final label = currentProvider?.label ?? tx('ChatGPT');
             for (var s = waitSec; s > 0; s--) {
               if (_cancel?.isCompleted == true && !_silentAbort) break;
               bot
                 ..error = null
-                ..status = '$label yoğun, $s sn sonra tekrar…';
+                ..status = tx('{0} yoğun, {1} sn sonra tekrar…', [label, s]);
               notifyListeners();
               await Future<void>.delayed(const Duration(seconds: 1));
             }
@@ -536,7 +537,7 @@ class ChatController extends ChangeNotifier {
             bot
               ..content = ''
               ..error = null
-              ..status = '$label tekrar deneniyor…'
+              ..status = tx('{0} tekrar deneniyor…', [label])
               ..generatingImage = false;
             notifyListeners();
             apiText = text;
@@ -544,7 +545,7 @@ class ChatController extends ChangeNotifier {
             _silentAbort = false;
             continue;
           }
-          bot.error ??= 'ChatGPT kotası dolu. Biraz bekleyip tekrar dene.';
+          bot.error ??= tx('ChatGPT kotası dolu. Biraz bekleyip tekrar dene.');
           bot.generatingImage = false;
           break;
         }
@@ -590,13 +591,13 @@ class ChatController extends ChangeNotifier {
       }
       if (_looksLikeLeakedInstruction(bot.content)) {
         bot.content = '';
-        bot.error ??= 'Yanıt alınamadı. Tekrar dene.';
+        bot.error ??= tx('Yanıt alınamadı. Tekrar dene.');
       } else if (wantImage && !bot.hasImageArtifact) {
         // Sahte "görsel ürettim" metnini gösterme
         bot.content = '';
-        bot.error ??= 'Görsel oluşturulamadı. Tekrar dene.';
+        bot.error ??= tx('Görsel oluşturulamadı. Tekrar dene.');
       } else if (bot.content.trim().isEmpty && !bot.hasImageArtifact) {
-        bot.error ??= 'Yanıt alınamadı. Tekrar dene.';
+        bot.error ??= tx('Yanıt alınamadı. Tekrar dene.');
       }
       // Geçici hatalarda sohbet id'sini silme — geçmiş kaybolmasın
     } on ArconApiException catch (e) {
@@ -637,8 +638,8 @@ class ChatController extends ChangeNotifier {
           )
           .timeout(streamLimit, onTimeout: (sink) {
         sink.addError(TimeoutException(bot.generatingImage || wantImage
-            ? 'Görsel üretimi zaman aşımına uğradı. Tekrar dene.'
-            : 'ARCON AI yanıt vermedi (zaman aşımı).'));
+            ? tx('Görsel üretimi zaman aşımına uğradı. Tekrar dene.')
+            : tx('ARCON AI yanıt vermedi (zaman aşımı).')));
         sink.close();
       })) {
         switch (ev.type) {
@@ -707,7 +708,7 @@ class ChatController extends ChangeNotifier {
     } on TimeoutException {
       outcome = _ChatOutcome.failed;
       if (bot.content.trim().isEmpty) {
-        bot.error = 'Yanıt zaman aşımına uğradı. Tekrar dene.';
+        bot.error = tx('Yanıt zaman aşımına uğradı. Tekrar dene.');
       }
     } on ArconApiException catch (e) {
       outcome = _isRateLimit(e.message) ? _ChatOutcome.rateLimited : _ChatOutcome.failed;
@@ -717,7 +718,7 @@ class ChatController extends ChangeNotifier {
     // Akış bitti ama ne token ne done — sunucu sessiz kapandı
     if (!gotDone && bot.content.trim().isEmpty && bot.error == null && outcome == _ChatOutcome.ok) {
       outcome = _ChatOutcome.failed;
-      bot.error = 'Yanıt alınamadı. Tekrar dene.';
+      bot.error = tx('Yanıt alınamadı. Tekrar dene.');
     }
     return outcome;
   }

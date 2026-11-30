@@ -8,6 +8,7 @@ import '../ui/theme.dart';
 import 'ai_widgets.dart';
 import 'chat_controller.dart';
 import 'engine_client.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON AI sohbet ekranı: akışlı cevap, model seçimi, dosya/fotoğraf ekleme, durdurma.
 class AiChatScreen extends StatefulWidget {
@@ -30,13 +31,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
-  static const _suggestions = [
-    ('Bir e-posta taslağı yaz', Icons.mail_outline),
-    ('Bu dosyayı özetle', Icons.summarize_outlined),
-    ('Satış verisini analiz et', Icons.insights_outlined),
-    ('Sunum hazırla', Icons.slideshow_outlined),
-    ('Web\'de araştır', Icons.travel_explore),
-    ('Görsel oluştur', Icons.image_outlined),
+  static List<(String, IconData)> get _suggestions => [
+    (tx('Bir e-posta taslağı yaz'), Icons.mail_outline),
+    (tx('Bu dosyayı özetle'), Icons.summarize_outlined),
+    (tx('Satış verisini analiz et'), Icons.insights_outlined),
+    (tx('Sunum hazırla'), Icons.slideshow_outlined),
+    (tx('Web\'de araştır'), Icons.travel_explore),
+    (tx('Görsel oluştur'), Icons.image_outlined),
   ];
 
   @override
@@ -69,12 +70,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Fotoğraf çek'), onTap: () => Navigator.pop(ctx, 'camera')),
-          ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Galeriden seç'), onTap: () => Navigator.pop(ctx, 'gallery')),
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tx('Fotoğraf çek')), onTap: () => Navigator.pop(ctx, 'camera')),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tx('Galeriden seç')), onTap: () => Navigator.pop(ctx, 'gallery')),
           ListTile(
             leading: const Icon(Icons.attach_file),
-            title: const Text('Dosya seç'),
-            subtitle: const Text('PDF, Excel, Word, PowerPoint, CSV…'),
+            title: Text(tx('Dosya seç')),
+            subtitle: Text(tx('PDF, Excel, Word, PowerPoint, CSV…')),
             onTap: () => Navigator.pop(ctx, 'file'),
           ),
         ]),
@@ -104,7 +105,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Model seç', style: TextStyle(fontWeight: FontWeight.w700))),
+          Padding(padding: EdgeInsets.only(bottom: 8), child: Text(tx('Model seç'), style: TextStyle(fontWeight: FontWeight.w700))),
           for (final p in _c.providers)
             ListTile(
               leading: Icon(p.id == _c.provider ? Icons.radio_button_checked : Icons.radio_button_off),
@@ -124,11 +125,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sohbeti yeniden adlandır'),
+        title: Text(tx('Sohbeti yeniden adlandır')),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tx('Kaydet'))),
         ],
       ),
     );
@@ -160,7 +161,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ]),
             actions: [
               if (_c.conversationId != null)
-                IconButton(tooltip: 'Yeniden adlandır', icon: const Icon(Icons.edit_outlined), onPressed: _rename),
+                IconButton(tooltip: tx('Yeniden adlandır'), icon: const Icon(Icons.edit_outlined), onPressed: _rename),
             ],
           ),
           body: SafeArea(
@@ -183,9 +184,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
       return ListView(padding: const EdgeInsets.fromLTRB(20, 40, 20, 20), children: [
         const Icon(Icons.auto_awesome, size: 36, color: ArconColors.green),
         const SizedBox(height: 14),
-        const Text('Bugün neye yardım edeyim?', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+        Text(tx('Bugün neye yardım edeyim?'), textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        const Text('Soru sor, dosya yükle, analiz ya da sunum iste.', textAlign: TextAlign.center, style: TextStyle(color: ArconColors.muted)),
+        Text(tx('Soru sor, dosya yükle, analiz ya da sunum iste.'), textAlign: TextAlign.center, style: TextStyle(color: ArconColors.muted)),
         const SizedBox(height: 24),
         Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
           for (final (s, icon) in _suggestions)
@@ -216,15 +217,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.4))),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        IconButton(tooltip: 'Ekle', icon: const Icon(Icons.add_circle_outline), onPressed: _c.sending ? null : _attach),
+        IconButton(tooltip: tx('Ekle'), icon: const Icon(Icons.add_circle_outline), onPressed: _c.sending ? null : _attach),
         Expanded(
           child: TextField(
             controller: _input,
             minLines: 1,
             maxLines: 6,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              hintText: 'ARCON AI\'ya sor…',
+            decoration: InputDecoration(
+              hintText: tx('ARCON AI\'ya sor…'),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -236,11 +237,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: _c.sending
-              ? IconButton.filled(tooltip: 'Durdur', icon: const Icon(Icons.stop_rounded), onPressed: _c.stop)
+              ? IconButton.filled(tooltip: tx('Durdur'), icon: const Icon(Icons.stop_rounded), onPressed: _c.stop)
               : ListenableBuilder(
                   listenable: _input,
                   builder: (_, _) => IconButton.filled(
-                    tooltip: 'Gönder',
+                    tooltip: tx('Gönder'),
                     style: IconButton.styleFrom(backgroundColor: scheme.primary),
                     icon: const Icon(Icons.arrow_upward_rounded),
                     onPressed: _input.text.trim().isEmpty || !_c.canSend ? null : _send,

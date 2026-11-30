@@ -13,6 +13,7 @@ import '../ui/mono.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -31,7 +32,7 @@ class VideoSizeScreen extends StatefulWidget {
 
 class _VideoSizeScreenState extends State<VideoSizeScreen> {
   static const _api = 'video-creater/api.php';
-  static const _aspects = [('9:16', 'Dikey 9:16'), ('1:1', 'Kare 1:1'), ('16:9', 'Yatay 16:9'), ('21:9', 'Sinema 21:9')];
+  static List<(String, String)> get _aspects => [('9:16', tx('Dikey 9:16')), ('1:1', tx('Kare 1:1')), ('16:9', tx('Yatay 16:9')), ('21:9', tx('Sinema 21:9'))];
 
   PlatformFile? _file;
   double _seconds = 0;
@@ -103,7 +104,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
     if (!mounted || files.isEmpty) return;
     final f = files.first;
     if (f.path == null || !RegExp(r'\.(mp4|mov|webm|m4v)$', caseSensitive: false).hasMatch(f.name)) {
-      toolToast(context, 'MP4, MOV ya da WEBM video seçin');
+      toolToast(context, tx('MP4, MOV ya da WEBM video seçin'));
       return;
     }
     // süre: 2–30 sn
@@ -117,7 +118,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
       await v.dispose();
     }
     if (secs > 0 && (secs < 2 || secs > 30.5)) {
-      if (mounted) toolToast(context, 'Video 2–30 saniye arasında olmalı (seçilen: ${secs.toStringAsFixed(0)} sn)');
+      if (mounted) toolToast(context, tx('Video 2–30 saniye arasında olmalı (seçilen: {0} sn)', [secs.toStringAsFixed(0)]));
       return;
     }
     setState(() {
@@ -161,7 +162,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
       });
       HapticFeedback.mediumImpact();
       if (!mounted) return;
-      toolToast(context, 'Video hazırlanıyor; birkaç dakika sürebilir.');
+      toolToast(context, tx('Video hazırlanıyor; birkaç dakika sürebilir.'));
       setState(() {
         _file = null;
         _uploaded = null;
@@ -182,41 +183,41 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
     return ToolPage(
       title: widget.title,
       children: [
-        const ToolIntro(title: 'Video boyutlandır', text: 'Videonu yükle, yeni oranı seç; yapay zekâ kadrajı ön plandaki öğeleri koruyarak yeniden oluştursun.'),
+        ToolIntro(title: tx('Video boyutlandır'), text: tx('Videonu yükle, yeni oranı seç; yapay zekâ kadrajı ön plandaki öğeleri koruyarak yeniden oluştursun.')),
         ToolStep(
           n: 1,
-          title: 'Video (2–30 sn)',
+          title: tx('Video (2–30 sn)'),
           done: _uploaded != null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ToolFilePick(label: 'Video seç', fileName: _file?.name, onPick: _pick, icon: Icons.video_library_outlined),
+              ToolFilePick(label: tx('Video seç'), fileName: _file?.name, onPick: _pick, icon: Icons.video_library_outlined),
               if (_uploading) ...[
                 const SizedBox(height: 10),
                 Row(
                   children: [
                     SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink)),
                     const SizedBox(width: 8),
-                    Text('Yükleniyor…', style: c.text(12.5, color: c.muted)),
+                    Text(tx('Yükleniyor…'), style: c.text(12.5, color: c.muted)),
                   ],
                 ),
               ] else if (_uploaded != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text('Yüklendi${_seconds > 0 ? ' · ${_seconds.toStringAsFixed(1)} sn' : ''}', style: c.text(12.5, color: c.muted)),
+                  child: Text(tx('Yüklendi{0}', [_seconds > 0 ? tx(' · {0} sn', [_seconds.toStringAsFixed(1)]) : '']), style: c.text(12.5, color: c.muted)),
                 ),
             ],
           ),
         ),
         ToolStep(
           n: 2,
-          title: 'Yeni oran',
+          title: tx('Yeni oran'),
           done: true,
           child: ToolChoice<String>(items: _aspects, value: _aspect, onChanged: (v) => setState(() => _aspect = v)),
         ),
         ToolStep(
           n: 3,
-          title: 'Ek not (isteğe bağlı)',
+          title: tx('Ek not (isteğe bağlı)'),
           done: _note.text.isNotEmpty,
           child: TextField(
             controller: _note,
@@ -227,15 +228,15 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
             style: c.text(14.5, height: 1.4),
             cursorColor: c.ink,
-            decoration: c.input('Ör. ürünü ortala, arka planı beyaz yap', null).copyWith(fillColor: c.bg),
+            decoration: c.input(tx('Ör. ürünü ortala, arka planı beyaz yap'), null).copyWith(fillColor: c.bg),
           ),
         ),
-        Opacity(opacity: _uploaded == null ? 0.4 : 1, child: c.primaryButton('Videoyu düzelt', busy: _creating, onPressed: _create)),
+        Opacity(opacity: _uploaded == null ? 0.4 : 1, child: c.primaryButton(tx('Videoyu düzelt'), busy: _creating, onPressed: _create)),
         if (_error != null) ...[const SizedBox(height: 12), c.errorBox(_error!)],
         const SizedBox(height: 24),
         Row(
           children: [
-            Text(trUpper('Videolarım'), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+            Text(trUpper(tx('Videolarım')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
             const SizedBox(width: 10),
             Expanded(child: Container(height: 1, color: c.line)),
           ],
@@ -244,7 +245,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
         if (jobs == null)
           const SkeletonList(count: 3, leading: false, thumbnail: true)
         else if (jobs.isEmpty)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('Henüz video yok', style: c.text(14, color: c.muted))))
+          Padding(padding: const EdgeInsets.symmetric(vertical: 20), child: Center(child: Text(tx('Henüz video yok'), style: c.text(14, color: c.muted))))
         else
           for (final j in jobs) _jobRow(c, j),
       ],
@@ -256,11 +257,11 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
     final ok = status == 'success' && _s(j['result_url']).isNotEmpty;
     final ratio = _s((j['params'] as Map?)?['aspect_ratio']);
     final label = switch (status) {
-      'success' => 'Hazır',
-      'fail' => _s(j['fail_msg']).isEmpty ? 'Başarısız' : _s(j['fail_msg']),
-      'generating' => 'Üretiliyor${j['progress'] != null ? ' · %${j['progress']}' : ''}',
-      'queuing' => 'Sırada',
-      _ => 'Bekliyor',
+      'success' => tx('Hazır'),
+      'fail' => _s(j['fail_msg']).isEmpty ? tx('Başarısız') : _s(j['fail_msg']),
+      'generating' => tx('Üretiliyor{0}', [j['progress'] != null ? ' · %${j['progress']}' : '']),
+      'queuing' => tx('Sırada'),
+      _ => tx('Bekliyor'),
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -269,7 +270,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: c.line)),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: ok ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _VideoPlayerPage(url: _abs(_s(j['result_url'])), title: ratio.isEmpty ? 'Video' : 'Video · $ratio'))) : null,
+          onTap: ok ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _VideoPlayerPage(url: _abs(_s(j['result_url'])), title: ratio.isEmpty ? tx('Video') : tx('Video · {0}', [ratio])))) : null,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
@@ -287,7 +288,7 @@ class _VideoSizeScreenState extends State<VideoSizeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(ratio.isEmpty ? 'Video' : '$ratio · ${j['duration']} sn', style: c.text(14, weight: FontWeight.w700)),
+                      Text(ratio.isEmpty ? tx('Video') : tx('{0} · {1} sn', [ratio, j['duration']]), style: c.text(14, weight: FontWeight.w700)),
                       Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12, color: status == 'fail' ? c.danger : c.muted)),
                     ],
                   ),
@@ -346,7 +347,7 @@ class _VideoPlayerPageState extends State<_VideoPlayerPage> {
         title: Text(widget.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         actions: [
           IconButton(
-            tooltip: 'Kaydet / paylaş',
+            tooltip: tx('Kaydet / paylaş'),
             onPressed: () => toolOpenUrlFile(context, widget.url, fileName: 'video.mp4'),
             icon: const Icon(Icons.ios_share_rounded),
           ),

@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'talk_share_kinds.dart';
 import 'talk_theme.dart';
 import 'talk_widgets.dart';
+import '../i18n/i18n.dart';
 
 /// Harita döşemeleri (CARTO, OpenStreetMap verisi; anahtar gerekmez). Koyu temada koyu harita.
 String talkMapTiles(bool dark) =>
@@ -79,17 +80,17 @@ Future<List<TalkPlace>> _search(String q, LatLng near) async {
 Future<String?> showTalkLocationPicker(BuildContext context) async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      if (context.mounted) talkToast(context, 'Telefonda konum servisi kapalı', error: true);
+      if (context.mounted) talkToast(context, tx('Telefonda konum servisi kapalı'), error: true);
       return null;
     }
     var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      if (context.mounted) talkToast(context, 'Konum izni verilmedi. Ayarlar › ARCONNECT › Konum', error: true);
+      if (context.mounted) talkToast(context, tx('Konum izni verilmedi. Ayarlar › ARCONNECT › Konum'), error: true);
       return null;
     }
   } on Exception {
-    if (context.mounted) talkToast(context, 'Konum alınamadı', error: true);
+    if (context.mounted) talkToast(context, tx('Konum alınamadı'), error: true);
     return null;
   }
   if (!context.mounted) return null;
@@ -151,7 +152,7 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
     } on Exception {
       if (!mounted) return;
       setState(() => _loading = false);
-      talkToast(context, 'Konum alınamadı', error: true);
+      talkToast(context, tx('Konum alınamadı'), error: true);
     }
   }
 
@@ -248,23 +249,23 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  hintText: 'Yer ara…',
+                  hintText: tx('Yer ara…'),
                   hintStyle: talkText(17, FontWeight.w400, c.muted),
                 ),
               )
-            : Text('Konum gönder', style: talkText(20, FontWeight.w600, ink)),
+            : Text(tx('Konum gönder'), style: talkText(20, FontWeight.w600, ink)),
         actions: [
-          if (!_searching) IconButton(tooltip: 'Ara', icon: const Icon(CupertinoIcons.search), onPressed: () => setState(() => _searching = true)),
+          if (!_searching) IconButton(tooltip: tx('Ara'), icon: const Icon(CupertinoIcons.search), onPressed: () => setState(() => _searching = true)),
           if (_searching && _q.text.isNotEmpty)
             IconButton(
-              tooltip: 'Temizle',
+              tooltip: tx('Temizle'),
               icon: const Icon(CupertinoIcons.xmark_circle_fill),
               onPressed: () => setState(() {
                 _q.clear();
                 _results = const [];
               }),
             ),
-          if (!_searching) IconButton(tooltip: 'Yenile', icon: const Icon(CupertinoIcons.refresh), onPressed: _locate),
+          if (!_searching) IconButton(tooltip: tx('Yenile'), icon: const Icon(CupertinoIcons.refresh), onPressed: _locate),
         ],
       ),
       body: Column(children: [
@@ -312,12 +313,12 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
                         ),
                       ),
                     ),
-                  Positioned(left: 14, top: 14, child: _roundBtn(c, _big ? CupertinoIcons.fullscreen_exit : CupertinoIcons.fullscreen, 'Büyüt', () => setState(() => _big = !_big))),
-                  Positioned(right: 14, top: 14, child: _roundBtn(c, CupertinoIcons.scope, 'Konumuma git', _recenter)),
+                  Positioned(left: 14, top: 14, child: _roundBtn(c, _big ? CupertinoIcons.fullscreen_exit : CupertinoIcons.fullscreen, tx('Büyüt'), () => setState(() => _big = !_big))),
+                  Positioned(right: 14, top: 14, child: _roundBtn(c, CupertinoIcons.scope, tx('Konumuma git'), _recenter)),
                   Positioned(
                     right: 6,
                     bottom: 4,
-                    child: Text('© OpenStreetMap © CARTO', style: talkText(9.5, FontWeight.w400, c.dark ? const Color(0xAAFFFFFF) : const Color(0x99000000))),
+                    child: Text(tx('© OpenStreetMap © CARTO'), style: talkText(9.5, FontWeight.w400, c.dark ? const Color(0xAAFFFFFF) : const Color(0x99000000))),
                   ),
                 ]),
         ),
@@ -378,7 +379,7 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
     return ListView(padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 12), children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-        child: Text('Yakındaki yerler', style: talkText(15, FontWeight.w500, c.muted)),
+        child: Text(tx('Yakındaki yerler'), style: talkText(15, FontWeight.w500, c.muted)),
       ),
       if (at != null)
         _row(
@@ -390,8 +391,8 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.accent, width: 2)),
             child: Center(child: Container(width: 20, height: 20, decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle))),
           ),
-          title: _moved ? 'Bu konumu gönder' : 'Mevcut konumunu gönder',
-          subtitle: _moved ? _centerAddress : (me == null ? '' : '${me.accuracy.round()} metre hassasiyetle'),
+          title: _moved ? tx('Bu konumu gönder') : tx('Mevcut konumunu gönder'),
+          subtitle: _moved ? _centerAddress : (me == null ? '' : tx('{0} metre hassasiyetle', [me.accuracy.round()])),
           onTap: () => _send(at.latitude, at.longitude, _centerAddress),
         ),
       if (_loading && _places.isEmpty)
@@ -403,10 +404,10 @@ class _TalkLocationPickerScreenState extends State<TalkLocationPickerScreen> {
 
   Widget _searchList(TalkColors c, Color ink) {
     if (_q.text.trim().length < 2) {
-      return Center(child: Text('Bir yer adı yaz', style: talkText(15, FontWeight.w400, c.muted)));
+      return Center(child: Text(tx('Bir yer adı yaz'), style: talkText(15, FontWeight.w400, c.muted)));
     }
     if (_results.isEmpty) {
-      return Center(child: Text('Sonuç yok', style: talkText(15, FontWeight.w400, c.muted)));
+      return Center(child: Text(tx('Sonuç yok'), style: talkText(15, FontWeight.w400, c.muted)));
     }
     return ListView(children: [for (final p in _results) _row(c, ink, icon: _pinIcon(c), title: p.name, subtitle: p.address, onTap: () => _sendPlace(p))]);
   }

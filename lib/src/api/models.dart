@@ -10,6 +10,7 @@ class ArconUser {
     required this.isBeta,
     this.accountMenu = const [],
     this.avatarUrl,
+    this.lang = '',
   });
 
   factory ArconUser.fromJson(Map<String, dynamic> j) => ArconUser(
@@ -21,6 +22,7 @@ class ArconUser {
         isAdmin: j['is_admin'] == true,
         isBeta: j['is_beta'] == true,
         avatarUrl: j['avatar_url'] as String?,
+        lang: j['lang'] as String? ?? '',
         accountMenu: ((j['account_menu'] as List?) ?? const [])
             .cast<Map>()
             .map((m) => AccountMenuSection.fromJson(m.cast<String, dynamic>()))
@@ -40,6 +42,9 @@ class ArconUser {
 
   /// Profil fotoğrafı (ARCONNECT ile ortak); yoksa null.
   final String? avatarUrl;
+
+  /// Hesap dili (webdeki TR/EN seçimi): `tr`, `en` ya da hiç seçilmediyse boş.
+  final String lang;
 
   String get initials {
     final s = username.trim();

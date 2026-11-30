@@ -4,6 +4,7 @@ import '../api/api_client.dart';
 import '../ui/theme.dart';
 import 'engine_client.dart';
 import 'engine_models.dart';
+import '../i18n/i18n.dart';
 
 /// ARCON AI'nın kullanıcı hakkında hatırladıkları (webdeki "Hafıza").
 class AiMemoriesScreen extends StatefulWidget {
@@ -38,16 +39,16 @@ class _AiMemoriesScreenState extends State<AiMemoriesScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hatırlanacak bilgi'),
+        title: Text(tx('Hatırlanacak bilgi')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           maxLines: 3,
-          decoration: const InputDecoration(hintText: 'Ör. Raporları her zaman Türkçe ve madde madde istiyorum.'),
+          decoration: InputDecoration(hintText: tx('Ör. Raporları her zaman Türkçe ve madde madde istiyorum.')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(tx('Kaydet'))),
         ],
       ),
     );
@@ -73,26 +74,26 @@ class _AiMemoriesScreenState extends State<AiMemoriesScreen> {
   Widget build(BuildContext context) {
     final items = _items;
     return Scaffold(
-      appBar: AppBar(title: const Text('Hafıza')),
-      floatingActionButton: FloatingActionButton(onPressed: _add, tooltip: 'Ekle', child: const Icon(Icons.add)),
+      appBar: AppBar(title: Text(tx('Hafıza'))),
+      floatingActionButton: FloatingActionButton(onPressed: _add, tooltip: tx('Ekle'), child: const Icon(Icons.add)),
       body: _error != null
           ? Center(child: Text(_error!))
           : items == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 96), children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(bottom: 12),
-                    child: Text('ARCON AI sohbetlerde bunları hatırlar. İstemediğini sil.', style: TextStyle(color: ArconColors.muted)),
+                    child: Text(tx('ARCON AI sohbetlerde bunları hatırlar. İstemediğini sil.'), style: TextStyle(color: ArconColors.muted)),
                   ),
                   if (items.isEmpty)
-                    const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: Text('Henüz kayıtlı bilgi yok.'))),
+                    Padding(padding: EdgeInsets.only(top: 40), child: Center(child: Text(tx('Henüz kayıtlı bilgi yok.')))),
                   for (final m in items)
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: const Icon(Icons.bookmark_outline),
                         title: Text(m.content),
-                        trailing: IconButton(tooltip: 'Sil', icon: const Icon(Icons.delete_outline), onPressed: () => _delete(m)),
+                        trailing: IconButton(tooltip: tx('Sil'), icon: const Icon(Icons.delete_outline), onPressed: () => _delete(m)),
                       ),
                     ),
                 ]),

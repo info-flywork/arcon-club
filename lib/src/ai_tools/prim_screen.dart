@@ -11,11 +11,12 @@ import '../ui/skeleton.dart';
 import 'prim_admin_screens.dart';
 import 'prim_upload_screen.dart';
 import 'tool_common.dart';
+import '../i18n/i18n.dart';
 
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 String _s(Object? v) => v == null ? '' : '$v';
 
-const _months = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+List<String> get _months => ['', tx('Ocak'), tx('Şubat'), tx('Mart'), tx('Nisan'), tx('Mayıs'), tx('Haziran'), tx('Temmuz'), tx('Ağustos'), tx('Eylül'), tx('Ekim'), tx('Kasım'), tx('Aralık')];
 
 /// ₺ biçimi: 12.345,67
 String _tl(double v, {bool decimals = false}) {
@@ -82,7 +83,7 @@ class _PrimScreenState extends State<PrimScreen> {
       setState(() => _periods = list);
       if (pick != null) _selectPeriod(pick);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Prim sistemine ulaşılamadı.');
+      if (mounted) setState(() => _error = tx('Prim sistemine ulaşılamadı.'));
     }
   }
 
@@ -96,16 +97,16 @@ class _PrimScreenState extends State<PrimScreen> {
       final rows = [for (final r in (await _get('/rapor/ozet/${p['id']}') as List).whereType<Map>()) r.cast<String, dynamic>()];
       if (mounted && _period == p) setState(() => _rows = rows);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Prim raporu alınamadı.');
+      if (mounted) setState(() => _error = tx('Prim raporu alınamadı.'));
     }
   }
 
   String _periodName(Map<String, dynamic> p) => _s(p['ad']).isNotEmpty ? _s(p['ad']) : '${_months[_n(p['ay']).toInt().clamp(0, 12)]} ${_n(p['yil']).toInt()}';
 
   String _statusLabel(String s) => switch (s) {
-        'hesaplandi' => 'Hesaplandı',
-        'kapandi' => 'Kapandı',
-        _ => 'Açık',
+        'hesaplandi' => tx('Hesaplandı'),
+        'kapandi' => tx('Kapandı'),
+        _ => tx('Açık'),
       };
 
   /// Uzman bazında topla (bir uzman birden çok mağazada olabilir).
@@ -136,9 +137,9 @@ class _PrimScreenState extends State<PrimScreen> {
     try {
       final res = await http.get(Uri.parse('${PrimScreen.api}/rapor/ozet/${p['id']}?format=xlsx')).timeout(const Duration(minutes: 2));
       if (res.statusCode != 200) throw Exception();
-      if (mounted) await toolShareBytes(context, res.bodyBytes, 'Prim-Raporu-${_periodName(p).replaceAll(' ', '-')}.xlsx');
+      if (mounted) await toolShareBytes(context, res.bodyBytes, tx('Prim-Raporu-{0}.xlsx', [_periodName(p).replaceAll(' ', '-')]));
     } catch (_) {
-      if (mounted) toolToast(context, 'Excel alınamadı');
+      if (mounted) toolToast(context, tx('Excel alınamadı'));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -171,7 +172,7 @@ class _PrimScreenState extends State<PrimScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: Text('Dönem', style: c.text(18, weight: FontWeight.w800))),
+            Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: Text(tx('Dönem'), style: c.text(18, weight: FontWeight.w800))),
             for (final p in _periods ?? const <Map<String, dynamic>>[])
               ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -198,12 +199,12 @@ class _PrimScreenState extends State<PrimScreen> {
       title: widget.title,
       actions: [
         IconButton(
-          tooltip: 'Veri yükleme ve hesaplama',
+          tooltip: tx('Veri yükleme ve hesaplama'),
           onPressed: _openUpload,
           icon: Icon(Icons.upload_file_rounded, color: c.ink),
         ),
         IconButton(
-          tooltip: 'Prim yönetimi (kurallar, veri kontrolü)',
+          tooltip: tx('Prim yönetimi (kurallar, veri kontrolü)'),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => PrimAdminHubScreen(api: PrimScreen.api, periodId: _period == null ? null : _n(_period!['id']).toInt()),
           )),
@@ -228,7 +229,7 @@ class _PrimScreenState extends State<PrimScreen> {
                   onTap: _pickPeriod,
                   child: Row(
                     children: [
-                      Text(p == null ? 'Dönem seç' : _periodName(p), style: c.text(22, weight: FontWeight.w800, color: fg, spacing: -0.5)),
+                      Text(p == null ? tx('Dönem seç') : _periodName(p), style: c.text(22, weight: FontWeight.w800, color: fg, spacing: -0.5)),
                       Icon(Icons.expand_more_rounded, color: fg),
                       const Spacer(),
                       if (p != null)
@@ -242,7 +243,7 @@ class _PrimScreenState extends State<PrimScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(_rows == null ? '—' : _tl(total), style: c.text(30, weight: FontWeight.w800, color: fg, spacing: -1)),
-                Text('toplam prim · ${experts.length} uzman', style: c.text(12.5, color: fg.withValues(alpha: 0.7))),
+                Text(tx('toplam prim · {0} uzman', [experts.length]), style: c.text(12.5, color: fg.withValues(alpha: 0.7))),
               ],
             ),
           ),
@@ -255,7 +256,7 @@ class _PrimScreenState extends State<PrimScreen> {
                   keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                   style: c.text(15),
                   cursorColor: c.ink,
-                  decoration: c.input('Uzman ya da mağaza ara', Icons.search_rounded),
+                  decoration: c.input(tx('Uzman ya da mağaza ara'), Icons.search_rounded),
                 ),
               ),
               const SizedBox(width: 8),
@@ -283,7 +284,7 @@ class _PrimScreenState extends State<PrimScreen> {
               padding: const EdgeInsets.only(top: 30),
               child: Center(
                 child: Text(
-                  _rows!.isEmpty ? 'Bu dönem için henüz hesaplama yok.\nVeriler web panelinden yüklenip hesaplanır.' : 'Aramaya uyan uzman yok',
+                  _rows!.isEmpty ? tx('Bu dönem için henüz hesaplama yok.\nVeriler web panelinden yüklenip hesaplanır.') : tx('Aramaya uyan uzman yok'),
                   textAlign: TextAlign.center,
                   style: c.text(14, color: c.muted, height: 1.5),
                 ),
@@ -406,25 +407,25 @@ class _PrimExpertScreenState extends State<_PrimExpertScreen> {
                 Text(_s(s['prim_magaza']), style: c.text(15, weight: FontWeight.w800)),
                 Text([_s(s['bolum_adi']), _s(s['marka_grubu_adi']), _s(s['bayi'])].where((e) => e.isNotEmpty).join(' · '), style: c.text(12, color: c.muted)),
                 const SizedBox(height: 8),
-                kv('Prime esas ciro', _n(s['prime_esas_toplam'])),
-                kv('Satış primi (%${_n(s['satis_prim_oran']).toStringAsFixed(2)})', _n(s['satis_prim'])),
-                kv('Hedef primi', _n(s['hedef_prim'])),
-                kv('Sıralama primi', _n(s['siralama_prim'])),
-                kv('Bonus', _n(s['bonus_prim'])),
-                if (_n(s['ek_prim']) != 0) kv('Ek prim', _n(s['ek_prim'])),
-                if (_n(s['devreden_prim']) != 0) kv('Devreden', _n(s['devreden_prim'])),
+                kv(tx('Prime esas ciro'), _n(s['prime_esas_toplam'])),
+                kv(tx('Satış primi (%{0})', [_n(s['satis_prim_oran']).toStringAsFixed(2)]), _n(s['satis_prim'])),
+                kv(tx('Hedef primi'), _n(s['hedef_prim'])),
+                kv(tx('Sıralama primi'), _n(s['siralama_prim'])),
+                kv(tx('Bonus'), _n(s['bonus_prim'])),
+                if (_n(s['ek_prim']) != 0) kv(tx('Ek prim'), _n(s['ek_prim'])),
+                if (_n(s['devreden_prim']) != 0) kv(tx('Devreden'), _n(s['devreden_prim'])),
                 Divider(color: c.line, height: 16),
-                kv('Toplam prim · efektif %${_n(s['toplam_oran']).toStringAsFixed(2)}', _n(s['toplam_prim']), strong: true),
+                kv(tx('Toplam prim · efektif %{0}', [_n(s['toplam_oran']).toStringAsFixed(2)]), _n(s['toplam_prim']), strong: true),
               ],
             ),
           ),
         const SizedBox(height: 8),
-        Text(trUpper('Satış satırları'), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+        Text(trUpper(tx('Satış satırları')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
         const SizedBox(height: 8),
         if (_lines == null)
           const SkeletonList(count: 5, leading: false)
         else if (_lines!.isEmpty)
-          Text('Satır bulunamadı.', style: c.text(13.5, color: c.muted))
+          Text(tx('Satır bulunamadı.'), style: c.text(13.5, color: c.muted))
         else
           for (final l in _lines!)
             Padding(
@@ -436,7 +437,7 @@ class _PrimExpertScreenState extends State<_PrimExpertScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_s(l['urun_adi']).isEmpty ? (_s(l['aciklama']).isEmpty ? 'Ürün' : _s(l['aciklama'])) : _s(l['urun_adi']),
+                        Text(_s(l['urun_adi']).isEmpty ? (_s(l['aciklama']).isEmpty ? tx('Ürün') : _s(l['aciklama'])) : _s(l['urun_adi']),
                             maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(13, weight: FontWeight.w600)),
                         Text(
                           [_s(l['marka']), '${_n(l['prim_adet']).toInt()}/${_n(l['beyan_adet']).toInt()} adet', if (_s(l['aciklama']).isNotEmpty && _s(l['urun_adi']).isNotEmpty) _s(l['aciklama'])]

@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../api/api_client.dart';
 import '../auth/session_controller.dart';
@@ -8,7 +12,10 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../admin/panels_skor_talk.dart';
+import 'skor_form_editor.dart';
 import 'skor_screens.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 List<Map<String, dynamic>> _maps(Object? v) => ((v as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
@@ -94,7 +101,7 @@ class _SkorHomeScreenState extends State<SkorHomeScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_data == null && serverLacksApi(e)) {
-        openWebFallback(context, session: widget.session, config: widget.config, title: 'ARCON SCORE', path: 'arcon-skor', replace: true);
+        openWebFallback(context, session: widget.session, config: widget.config, title: tx('ARCON SCORE'), path: 'arcon-skor', replace: true);
         return;
       }
       setState(() => _error = e.message);
@@ -126,14 +133,14 @@ class _SkorHomeScreenState extends State<SkorHomeScreen> {
               _topBar(
                 context,
                 c,
-                'ARCON SCORE',
+                tx('ARCON SCORE'),
                 actions: [
                   if (d?['can_manage'] == true)
                     TextButton.icon(
                       onPressed: _openAdmin,
                       style: TextButton.styleFrom(foregroundColor: c.ink),
                       icon: const Icon(Icons.insights_outlined, size: 18),
-                      label: Text('Anketler', style: c.text(13.5, weight: FontWeight.w700)),
+                      label: Text(tx('Anketler'), style: c.text(13.5, weight: FontWeight.w700)),
                     ),
                 ],
               ),
@@ -176,28 +183,28 @@ class _SkorHomeScreenState extends State<SkorHomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trUpper('Anketler'), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
+            Text(trUpper(tx('Anketler')), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
             const SizedBox(height: 4),
             Text(
-              pending.isEmpty ? 'Bekleyen anketin yok' : '${pending.length} anket seni bekliyor',
+              pending.isEmpty ? tx('Bekleyen anketin yok') : tx('{0} anket seni bekliyor', [pending.length]),
               style: c.text(23, weight: FontWeight.w800, color: fg, spacing: -0.5),
             ),
             const SizedBox(height: 6),
             Text(
-              'Sana gönderilen anketler burada ve Arconnect’te görünür. Cevapların birkaç dakikanı alır.',
+              tx('Sana gönderilen anketler burada ve Arconnect’te görünür. Cevapların birkaç dakikanı alır.'),
               style: c.text(13, color: fg.withValues(alpha: 0.75), height: 1.45),
             ),
           ],
         ),
       ),
       if (pending.isNotEmpty) ...[
-        _sectionHead(c, 'Sana gönderilenler'),
+        _sectionHead(c, tx('Sana gönderilenler')),
         for (final f in pending) ...[_pendingTile(c, f), const SizedBox(height: 10)],
       ],
-      _sectionHead(c, 'Aylık anket'),
+      _sectionHead(c, tx('Aylık anket')),
       _aiDurumTile(c),
       if (answered.isNotEmpty) ...[
-        _sectionHead(c, 'Cevapladıkların'),
+        _sectionHead(c, tx('Cevapladıkların')),
         for (final f in answered)
           InkWell(
             onTap: () => _openForm(_i(f['id'])),
@@ -251,9 +258,9 @@ class _SkorHomeScreenState extends State<SkorHomeScreen> {
                       const SizedBox(height: 6),
                       Text(
                         [
-                          '${_i(f['count'])} soru',
-                          if (f['anonymous'] == true) 'Anonim',
-                          if (closes != null && '$closes'.isNotEmpty) 'Son gün ${_day(closes)}',
+                          tx('{0} soru', [_i(f['count'])]),
+                          if (f['anonymous'] == true) tx('Anonim'),
+                          if (closes != null && '$closes'.isNotEmpty) tx('Son gün {0}', [_day(closes)]),
                         ].join(' · '),
                         style: c.text(12, weight: FontWeight.w600, color: c.muted),
                       ),
@@ -294,9 +301,9 @@ class _SkorHomeScreenState extends State<SkorHomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('AI-Durum Anketi', style: c.text(15.5, weight: FontWeight.w800)),
+                    Text(tx('AI-Durum Anketi'), style: c.text(15.5, weight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text('Arcon AI kullanımını ve etkisini 1–5 arası puanla.', style: c.text(12.5, color: c.muted)),
+                    Text(tx('Arcon AI kullanımını ve etkisini 1–5 arası puanla.'), style: c.text(12.5, color: c.muted)),
                   ],
                 ),
               ),
@@ -367,7 +374,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
   Future<void> _submit() async {
     final missing = _questions.where((q) => q['required'] == true && !_filled(q)).toList();
     if (missing.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('“${missing.first['title']}” sorusunu cevapla.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx('“{0}” sorusunu cevapla.', [missing.first['title']]))));
       return;
     }
     setState(() => _sending = true);
@@ -400,7 +407,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
         bottom: false,
         child: Column(
           children: [
-            _topBar(context, c, form != null ? '${form['title']}' : 'ARCON SCORE'),
+            _topBar(context, c, form != null ? '${form['title']}' : tx('ARCON SCORE')),
             Expanded(
               child: SkeletonSwitcher(
                 loading: d == null && _error == null,
@@ -416,7 +423,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
               Container(
                 padding: EdgeInsets.fromLTRB(20, 10, 20, 10 + pad.bottom),
                 decoration: BoxDecoration(color: c.bg, border: Border(top: BorderSide(color: c.line))),
-                child: c.primaryButton('Gönder', busy: _sending, onPressed: _submit),
+                child: c.primaryButton(tx('Gönder'), busy: _sending, onPressed: _submit),
               ),
           ],
         ),
@@ -426,11 +433,11 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
 
   Widget _stateView(ArconMono c, String state, Map<String, dynamic>? form) {
     final (icon, title, sub) = switch (state) {
-      'thanks' => (Icons.check_circle_rounded, 'Teşekkürler!', 'Cevapların kaydedildi.'),
-      'done' => (Icons.check_circle_rounded, 'Bu anketi cevapladın', 'Cevapların aşağıda.'),
-      'closed' => (Icons.lock_outline_rounded, 'Bu anket kapandı', 'Artık cevap kabul edilmiyor.'),
-      'not_target' => (Icons.block_rounded, 'Bu anket sana gönderilmemiş', ''),
-      _ => (Icons.help_outline_rounded, 'Anket bulunamadı', 'Silinmiş ya da henüz yayınlanmamış olabilir.'),
+      'thanks' => (Icons.check_circle_rounded, tx('Teşekkürler!'), tx('Cevapların kaydedildi.')),
+      'done' => (Icons.check_circle_rounded, tx('Bu anketi cevapladın'), tx('Cevapların aşağıda.')),
+      'closed' => (Icons.lock_outline_rounded, tx('Bu anket kapandı'), tx('Artık cevap kabul edilmiyor.')),
+      'not_target' => (Icons.block_rounded, tx('Bu anket sana gönderilmemiş'), ''),
+      _ => (Icons.help_outline_rounded, tx('Anket bulunamadı'), tx('Silinmiş ya da henüz yayınlanmamış olabilir.')),
     };
     final mine = (_data?['my_answers'] as Map?)?.cast<String, dynamic>();
     final pad = MediaQuery.paddingOf(context);
@@ -446,7 +453,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
         ],
         if (state == 'thanks') ...[
           const SizedBox(height: 24),
-          c.primaryButton('Tamam', busy: false, onPressed: () => Navigator.of(context).maybePop()),
+          c.primaryButton(tx('Tamam'), busy: false, onPressed: () => Navigator.of(context).maybePop()),
         ],
         if (state == 'done' && form != null && mine != null) ...[
           const SizedBox(height: 18),
@@ -485,7 +492,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
       children: [
         if (desc.isNotEmpty) ...[Text(desc, style: c.text(14, color: c.muted, height: 1.45)), const SizedBox(height: 8)],
         Text(
-          [if (form['anonymous'] == true) 'Cevapların anonim', '* zorunlu soru'].join(' · '),
+          [if (form['anonymous'] == true) tx('Cevapların anonim'), tx('* zorunlu soru')].join(' · '),
           style: c.text(12, weight: FontWeight.w600, color: c.faint),
         ),
         const SizedBox(height: 12),
@@ -637,7 +644,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       icon: const Icon(Icons.event_outlined, size: 18),
-      label: Text(cur == null ? 'Tarih seç' : _day(cur), style: c.text(14, weight: FontWeight.w700)),
+      label: Text(cur == null ? tx('Tarih seç') : _day(cur), style: c.text(14, weight: FontWeight.w700)),
     );
   }
 
@@ -651,7 +658,7 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
       style: c.text(14.5),
       cursorColor: c.ink,
       keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
-      decoration: c.input(long ? 'Cevabın' : 'Kısa cevap', null).copyWith(counterText: ''),
+      decoration: c.input(long ? tx('Cevabın') : tx('Kısa cevap'), null).copyWith(counterText: ''),
       onChanged: (v) => setState(() => _answers[id] = v),
     );
   }
@@ -659,13 +666,13 @@ class _SkorFormScreenState extends State<SkorFormScreen> {
 
 /* ============================== Yönetim: anketler ============================== */
 
-/// Yetkililer (web arcon-skor_anketler): anket listesi, sonuçlar, kapat / kopyala / sil.
-/// Yeni anket oluşturma ve soru düzenleme webde (sürükle-bırak editör).
+/// Yetkililer (web arcon-skor_anketler): "Yeni anket başlat" (boş / hazır şablonlar), son anketler,
+/// taslağı düzenle, sonuçlar, kapat / kopyala / sil. Eski aylık AI-Durum dönem yönetimi menüde.
 class SkorFormsAdminScreen extends StatefulWidget {
-  const SkorFormsAdminScreen({super.key, required this.session, required this.config});
+  const SkorFormsAdminScreen({super.key, required this.session, this.config});
 
   final SessionController session;
-  final ArconAppConfig config;
+  final ArconAppConfig? config;
 
   @override
   State<SkorFormsAdminScreen> createState() => _SkorFormsAdminScreenState();
@@ -673,6 +680,7 @@ class SkorFormsAdminScreen extends StatefulWidget {
 
 class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
   List<Map<String, dynamic>>? _forms;
+  List<Map<String, dynamic>> _templates = const [];
   String? _error;
 
   @override
@@ -687,6 +695,7 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
       if (mounted) {
         setState(() {
           _forms = _maps(j['forms']);
+          _templates = _maps(j['templates']);
           _error = null;
         });
       }
@@ -696,14 +705,16 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
     }
   }
 
-  void _openWeb() => openWebFallback(
-    context,
-    session: widget.session,
-    config: widget.config,
-    title: 'ARCON SCORE · Anketler',
-    path: 'arcon-skor_anketler',
-    replace: false,
-  );
+  Future<void> _edit({int id = 0, String template = ''}) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(builder: (_) => SkorFormEditScreen(session: widget.session, formId: id, template: template)),
+    );
+    if (mounted) _load(); // taslak kaydedilmiş / yayınlanmış olabilir
+  }
+
+  void _results(int id) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => SkorFormResultsScreen(session: widget.session, formId: id)),
+  ).then((_) => _load());
 
   Future<void> _act(String action, Map<String, dynamic> f) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -711,23 +722,28 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(action == 'delete' ? 'Anket silinsin mi?' : 'Anket kapatılsın mı?'),
+          title: Text(action == 'delete' ? tx('Anket silinsin mi?') : tx('Anket kapatılsın mı?')),
           content: Text(
-            action == 'delete' ? '“${f['title']}” ve tüm cevapları silinir. Geri alınamaz.' : '“${f['title']}” artık cevap kabul etmez.',
+            action == 'delete' ? tx('“{0}” ve tüm cevapları silinir. Geri alınamaz.', [f['title']]) : tx('“{0}” artık cevap kabul etmez.', [f['title']]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Vazgeç')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action == 'delete' ? 'Sil' : 'Kapat')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action == 'delete' ? tx('Sil') : tx('Kapat'))),
           ],
         ),
       );
       if (ok != true) return;
     }
     try {
-      await widget.session.api.skorFormAction(action, _i(f['id']));
+      final r = await widget.session.api.skorFormAction(action, _i(f['id']));
       messenger.showSnackBar(
-        SnackBar(content: Text(switch (action) { 'delete' => 'Anket silindi', 'close' => 'Anket kapatıldı', _ => 'Taslak kopya oluşturuldu' })),
+        SnackBar(content: Text(switch (action) { 'delete' => tx('Anket silindi'), 'close' => tx('Anket kapatıldı'), _ => tx('Taslak kopya oluşturuldu') })),
       );
+      // Web gibi: kopya taslak olarak düzenlemeye açılır
+      if (action == 'duplicate' && _i(r['id']) > 0) {
+        await _edit(id: _i(r['id']));
+        return;
+      }
       _load();
     } on ArconApiException catch (e) {
       await widget.session.handleError(e);
@@ -736,9 +752,9 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
   }
 
   static String _status(String s) => switch (s) {
-    'active' => 'Açık',
-    'closed' => 'Kapalı',
-    'draft' => 'Taslak',
+    'active' => tx('Yayında'),
+    'closed' => tx('Kapandı'),
+    'draft' => tx('Taslak'),
     _ => s,
   };
 
@@ -756,13 +772,14 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
             _topBar(
               context,
               c,
-              'Anketler',
+              tx('ARCON SCORE · Anketler'),
               actions: [
-                TextButton.icon(
-                  onPressed: _openWeb,
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text('Yeni anket', style: c.text(13.5, weight: FontWeight.w700)),
+                PopupMenuButton<String>(
+                  icon: Icon(Icons.more_vert_rounded, color: c.ink),
+                  onSelected: (_) => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => SkorAdminScreen(session: widget.session)),
+                  ),
+                  itemBuilder: (_) => [PopupMenuItem(value: 'aidurum', child: Text(tx('AI-Durum dönemleri (aylık anket)')))],
                 ),
               ],
             ),
@@ -777,19 +794,45 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
                         onRefresh: _load,
                         child: ListView(
                           physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
-                          padding: EdgeInsets.fromLTRB(20, 6, 20, 24 + pad.bottom),
+                          padding: EdgeInsets.fromLTRB(0, 6, 0, 24 + pad.bottom),
                           children: [
-                            Text(
-                              'Sonuçları buradan izle. Anket oluşturma ve soruları düzenleme webdeki editörde.',
-                              style: c.text(13, color: c.muted, height: 1.45),
+                            // Önce son anketler, sonra şablonlar (2'li ızgara)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                              child: Text(tx('Son anketler'), style: c.text(17, weight: FontWeight.w800)),
                             ),
-                            const SizedBox(height: 10),
                             if (forms.isEmpty)
                               Padding(
-                                padding: const EdgeInsets.only(top: 40),
-                                child: Center(child: Text('Henüz anket yok', style: c.text(14, color: c.muted))),
+                                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                                child: Text(
+                                  'Henüz anket yok. Aşağıdan boş bir anket ya da hazır şablon seçerek başla. Yayınladığın anket, '
+                                  'seçtiğin kişilere mail ve “ARCON SCORE”dan Arconnect mesajı olarak gider.',
+                                  style: c.text(13.5, color: c.muted, height: 1.45),
+                                ),
                               ),
                             for (final f in forms) _row(c, f),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
+                              child: Text(tx('Yeni anket başlat'), style: c.text(17, weight: FontWeight.w800)),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20),
+                              child: GridView(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 10,
+                                  crossAxisSpacing: 10,
+                                  mainAxisExtent: 148,
+                                ),
+                                children: [
+                                  _tpl(c, '', tx('Boş anket'), tx('Sıfırdan, kendi sorularınla'), null, () => _edit()),
+                                  for (final t in _templates)
+                                    _tpl(c, '${t['key']}', '${t['title']}', '${t['blurb']}', _i(t['count']), () => _edit(template: '${t['key']}')),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -801,18 +844,81 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
     );
   }
 
+  /// Şablona göre ikon (web şablon anahtarları).
+  static IconData _tplIcon(String key) => switch (key) {
+    '' => Icons.add_rounded,
+    'ai_durum' => Icons.auto_awesome_outlined,
+    'nabiz' => Icons.monitor_heart_outlined,
+    'onay' => Icons.how_to_vote_outlined,
+    'memnuniyet' => Icons.sentiment_satisfied_alt_outlined,
+    'etkinlik' => Icons.celebration_outlined,
+    'egitim' => Icons.school_outlined,
+    'tarih' => Icons.calendar_month_outlined,
+    'yemek' => Icons.restaurant_outlined,
+    _ => Icons.assignment_outlined,
+  };
+
+  /// Şablon kartı (web .sf-tpl): ikon + soru sayısı, başlık, kısa açıklama. "Boş anket" koyu (ana eylem).
+  Widget _tpl(ArconMono c, String key, String title, String blurb, int? count, VoidCallback onTap) {
+    final blank = count == null;
+    final fg = blank ? c.bg : c.ink;
+    final sub = blank ? c.bg.withValues(alpha: 0.7) : c.muted;
+    return PressScale(
+      child: Material(
+        color: blank ? c.ink : c.field,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: blank ? c.ink : c.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: blank ? c.bg.withValues(alpha: 0.14) : c.bg,
+                        borderRadius: BorderRadius.circular(12),
+                        border: blank ? null : Border.all(color: c.line),
+                      ),
+                      child: Icon(_tplIcon(key), size: 20, color: fg),
+                    ),
+                    const Spacer(),
+                    if (!blank)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line)),
+                        child: Text(tx('{0} soru', [count]), style: c.text(11, weight: FontWeight.w700, color: c.muted)),
+                      ),
+                  ],
+                ),
+                const Spacer(),
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w800, color: fg, height: 1.2)),
+                const SizedBox(height: 3),
+                Text(blurb, maxLines: 2, overflow: TextOverflow.ellipsis, style: c.text(12, color: sub, height: 1.3)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _row(ArconMono c, Map<String, dynamic> f) {
     final status = '${f['status']}';
     final target = _i(f['target']);
     final resp = _i(f['responses']);
     return InkWell(
-      onTap: () => status == 'draft'
-          ? _openWeb()
-          : Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => SkorFormResultsScreen(session: widget.session, formId: _i(f['id']))),
-            ),
+      onTap: () => status == 'draft' ? _edit(id: _i(f['id'])) : _results(_i(f['id'])),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.fromLTRB(20, 12, 8, 12),
         child: Row(
           children: [
             Expanded(
@@ -834,8 +940,18 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(_day(f['published_at'] ?? f['created_at']), style: c.text(11.5, color: c.muted)),
-                      if (f['anonymous'] == true) Text(' · Anonim', style: c.text(11.5, color: c.muted)),
+                      Flexible(
+                        child: Text(
+                          [
+                            _day(f['published_at'] ?? f['created_at']),
+                            tx('{0} soru', [_i(f['count'])]),
+                            if (f['anonymous'] == true) tx('Anonim'),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: c.text(11.5, color: c.muted),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 5),
@@ -856,20 +972,27 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Text('$resp/$target yanıt', style: c.text(12, weight: FontWeight.w600, color: c.muted)),
+                        Text(tx('{0}/{1} yanıt', [resp, target]), style: c.text(12, weight: FontWeight.w600, color: c.muted)),
                       ],
-                    ),
+                    )
+                  else
+                    Text(tx('Dokun ve düzenle'), style: c.text(12, weight: FontWeight.w600, color: c.muted)),
                 ],
               ),
             ),
             PopupMenuButton<String>(
               icon: Icon(Icons.more_vert_rounded, color: c.muted),
-              onSelected: (a) => a == 'edit' ? _openWeb() : _act(a, f),
+              onSelected: (a) => switch (a) {
+                'edit' => _edit(id: _i(f['id'])),
+                'results' => _results(_i(f['id'])),
+                _ => _act(a, f),
+              },
               itemBuilder: (_) => [
-                if (status == 'draft') const PopupMenuItem(value: 'edit', child: Text('Webde düzenle')),
-                if (status == 'active') const PopupMenuItem(value: 'close', child: Text('Kapat')),
-                const PopupMenuItem(value: 'duplicate', child: Text('Kopyala')),
-                const PopupMenuItem(value: 'delete', child: Text('Sil')),
+                if (status == 'draft') PopupMenuItem(value: 'edit', child: Text(tx('Düzenle'))),
+                if (status != 'draft') PopupMenuItem(value: 'results', child: Text(tx('Sonuçlar'))),
+                if (status == 'active') PopupMenuItem(value: 'close', child: Text(tx('Kapat'))),
+                PopupMenuItem(value: 'duplicate', child: Text(tx('Kopyala'))),
+                PopupMenuItem(value: 'delete', child: Text(tx('Sil'))),
               ],
             ),
           ],
@@ -881,7 +1004,7 @@ class _SkorFormsAdminScreenState extends State<SkorFormsAdminScreen> {
 
 /* ============================== Yönetim: sonuçlar ============================== */
 
-/// Soru soru özet (Google Form "Yanıtlar" sekmesi gibi): seçenek çubukları, ölçek ortalaması, metin cevaplar.
+/// Web ?sonuc=: yanıt / gönderildi / katılım, Özet (soru soru) ve Kişiler (anonim değilse) sekmeleri, CSV.
 class SkorFormResultsScreen extends StatefulWidget {
   const SkorFormResultsScreen({super.key, required this.session, required this.formId});
 
@@ -895,6 +1018,8 @@ class SkorFormResultsScreen extends StatefulWidget {
 class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
   Map<String, dynamic>? _data;
   String? _error;
+  bool _people = false;
+  bool _csvBusy = false;
 
   @override
   void initState() {
@@ -912,6 +1037,46 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
     }
   }
 
+  /// CSV indir → paylaş (Excel / Drive / mail).
+  Future<void> _csv(String title) async {
+    if (_csvBusy) return;
+    setState(() => _csvBusy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final bytes = await widget.session.api.skorFormCsv(widget.formId);
+      final dir = await getTemporaryDirectory();
+      final safe = title.replaceAll(RegExp(r'[^\wğüşıöçĞÜŞİÖÇ\- ]'), '').trim();
+      final f = File('${dir.path}/arcon-score-${safe.isEmpty ? widget.formId : safe}.csv');
+      await f.writeAsBytes(bytes);
+      await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'text/csv')], subject: title));
+    } on ArconApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _csvBusy = false);
+    }
+  }
+
+  Future<void> _close(Map<String, dynamic> form) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tx('Anket kapatılsın mı?')),
+        content: Text(tx('“{0}” artık cevap kabul etmez.', [form['title']])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Vazgeç'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx('Kapat'))),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.session.api.skorFormAction('close', widget.formId);
+      _load();
+    } on ArconApiException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
@@ -919,18 +1084,37 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
     final d = _data;
     final form = (d?['form'] as Map?)?.cast<String, dynamic>();
     final res = (d?['results'] as Map?)?.cast<String, dynamic>();
+    final anon = form?['anonymous'] == true;
+    final people = _maps(res?['people']);
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            _topBar(context, c, form != null ? '${form['title']}' : 'Sonuçlar'),
+            _topBar(
+              context,
+              c,
+              form != null ? '${form['title']}' : tx('Sonuçlar'),
+              actions: [
+                if (form != null) ...[
+                  IconButton(
+                    tooltip: tx('CSV indir'),
+                    onPressed: () => _csv('${form['title']}'),
+                    icon: _csvBusy
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink))
+                        : Icon(Icons.file_download_outlined, color: c.ink),
+                  ),
+                  if (form['status'] == 'active')
+                    IconButton(tooltip: tx('Anketi kapat'), onPressed: () => _close(form), icon: Icon(Icons.lock_outline_rounded, color: c.ink)),
+                ],
+              ],
+            ),
             Expanded(
               child: SkeletonSwitcher(
                 loading: d == null && _error == null,
                 skeleton: const SkeletonList(count: 4, leading: false),
-                child: res == null
+                child: res == null || form == null
                     ? Center(child: Text(_error ?? '', style: c.text(14, color: c.muted)))
                     : RefreshIndicator(
                         color: c.ink,
@@ -939,21 +1123,22 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
                           physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
                           padding: EdgeInsets.fromLTRB(20, 6, 20, 24 + pad.bottom),
                           children: [
-                            Text(
-                              '${_i(res['total'])}',
-                              style: c.text(34, weight: FontWeight.w800, spacing: -1),
-                            ),
-                            Text(
-                              '${_i(res['target'])} kişiden yanıt${form?['anonymous'] == true ? ' · anonim' : ''}',
-                              style: c.text(13, color: c.muted),
-                            ),
+                            _stats(c, form, res),
                             const SizedBox(height: 14),
-                            for (final q in _maps(res['questions'])) ...[_q(c, q), const SizedBox(height: 12)],
-                            Text(
-                              'Kişi kişi cevaplar ve Excel (CSV) çıktısı webdeki Anketler panelinde.',
-                              textAlign: TextAlign.center,
-                              style: c.text(12, color: c.faint),
-                            ),
+                            if (!anon) ...[_tabs(c, people.length), const SizedBox(height: 12)],
+                            if (_people && !anon)
+                              ..._peopleView(c, form, people)
+                            else ...[
+                              if (_i(res['total']) == 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    tx('Henüz yanıt yok. Seçilen kişilere mail ve “ARCON SCORE”dan Arconnect mesajı gitti.'),
+                                    style: c.text(13.5, color: c.muted, height: 1.45),
+                                  ),
+                                ),
+                              for (final q in _maps(res['questions'])) ...[_q(c, q), const SizedBox(height: 12)],
+                            ],
                           ],
                         ),
                       ),
@@ -965,11 +1150,119 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
     );
   }
 
+  Widget _stats(ArconMono c, Map<String, dynamic> form, Map<String, dynamic> res) {
+    final total = _i(res['total']);
+    final target = _i(res['target']);
+    final mail = (form['mail'] as Map?)?.cast<String, dynamic>();
+    Widget stat(String n, String label) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(n, style: c.text(26, weight: FontWeight.w800, spacing: -0.8)),
+          Text(label, style: c.text(12, color: c.muted)),
+        ],
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if ('${form['description'] ?? ''}'.trim().isNotEmpty) ...[
+            Text('${form['description']}', style: c.text(13.5, color: c.muted, height: 1.45)),
+            const SizedBox(height: 12),
+          ],
+          Row(
+            children: [
+              stat('$total', tx('yanıt')),
+              stat('$target', tx('kişiye gönderildi')),
+              stat('%${target > 0 ? (total * 100 / target).round() : 0}', tx('katılım')),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            [
+              if (form['published_at'] != null) tx('Yayın: {0}', [_day(form['published_at'])]),
+              if (form['closes_at'] != null) tx('Bitiş: {0}', [_day(form['closes_at'])]),
+              if (form['anonymous'] == true) tx('Anonim'),
+              if (mail != null)
+                mail['test'] == true ? tx('Mail test modunda (kişilere gitmedi)') : tx('Mail: {0}/{1} kişiye gönderildi', [_i(mail['sent']), _i(mail['total'])]),
+            ].join(' · '),
+            style: c.text(12, color: c.muted, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabs(ArconMono c, int n) {
+    Widget seg(bool people, String label) => Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _people = people),
+        child: Container(
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: _people == people ? c.ink : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+          child: Text(label, style: c.text(13, weight: FontWeight.w700, color: _people == people ? c.bg : c.ink)),
+        ),
+      ),
+    );
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(13), border: Border.all(color: c.line)),
+      child: Row(children: [seg(false, tx('Özet')), seg(true, tx('Kişiler ({0})', [n]))]),
+    );
+  }
+
+  /// Kişi kişi cevaplar (web tablosu yerine telefonda kart kart).
+  List<Widget> _peopleView(ArconMono c, Map<String, dynamic> form, List<Map<String, dynamic>> people) {
+    if (people.isEmpty) return [Text(tx('Henüz yanıt yok.'), style: c.text(13.5, color: c.muted))];
+    final qs = _maps(form['questions']);
+    String show(Object? v) => v == null ? '—' : (v is List ? v.join(', ') : (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch('$v') ? _day(v) : '$v'));
+    return [
+      for (final p in people)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line)),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              shape: const Border(),
+              collapsedShape: const Border(),
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+              childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              title: Text('${p['name']}', style: c.text(14.5, weight: FontWeight.w700)),
+              subtitle: Text(
+                ['${p['dept'] ?? ''}', _day(p['at'])].where((e) => e.isNotEmpty).join(' · '),
+                style: c.text(12, color: c.muted),
+              ),
+              children: [
+                for (final q in qs)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${q['title']}', style: c.text(12.5, weight: FontWeight.w600, color: c.muted)),
+                        const SizedBox(height: 2),
+                        Text(show(((p['answers'] as Map?) ?? const {})['${q['id']}']), style: c.text(14)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+    ];
+  }
+
   Widget _q(ArconMono c, Map<String, dynamic> q) {
     final type = '${q['type']}';
     final answered = _i(q['answered']);
     final rows = _maps(q['counts'] ?? q['dist']);
     final maxN = rows.fold<int>(0, (m, r) => _i(r['n']) > m ? _i(r['n']) : m);
+    final pctBase = type == 'multi' || type == 'scale' ? answered : rows.fold<int>(0, (m, r) => m + _i(r['n']));
     final texts = _maps(q['texts']);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -981,8 +1274,8 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
           const SizedBox(height: 2),
           Text(
             [
-              '$answered yanıt',
-              if (type == 'scale' && q['avg'] != null) 'ortalama ${(q['avg'] as num).toStringAsFixed(2)} / ${q['max']}',
+              tx('{0} yanıt', [answered]),
+              if (type == 'scale' && q['avg'] != null) tx('ortalama {0} / {1}', [(q['avg'] as num).toStringAsFixed(2), q['max']]),
             ].join(' · '),
             style: c.text(12, color: c.muted),
           ),
@@ -1011,14 +1304,19 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      width: 28,
-                      child: Text('${_i(r['n'])}', textAlign: TextAlign.right, style: c.text(12.5, weight: FontWeight.w700)),
+                      width: 62,
+                      child: Text(
+                        // Web: "n · %x" (çoklu seçimde yanıtlayan kişi sayısına göre)
+                        '${_i(r['n'])} · %${pctBase > 0 ? (_i(r['n']) * 100 / pctBase).round() : 0}',
+                        textAlign: TextAlign.right,
+                        style: c.text(12, weight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),
               )
           else if (texts.isEmpty)
-            Text('Henüz yanıt yok', style: c.text(13, color: c.faint))
+            Text(tx('Henüz yanıt yok'), style: c.text(13, color: c.faint))
           else
             for (final t in texts.take(30))
               Container(
@@ -1037,7 +1335,7 @@ class _SkorFormResultsScreenState extends State<SkorFormResultsScreen> {
                   ],
                 ),
               ),
-          if (texts.length > 30) Text('+${texts.length - 30} yanıt daha (webde)', style: c.text(12, color: c.muted)),
+          if (texts.length > 30) Text(tx('+{0} yanıt daha (Kişiler sekmesinde ya da CSV\'de)', [texts.length - 30]), style: c.text(12, color: c.muted)),
         ],
       ),
     );

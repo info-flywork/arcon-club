@@ -11,6 +11,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import 'tool_common.dart';
 import 'uts_screens.dart';
+import '../i18n/i18n.dart';
 
 /// Packing markası — webdeki tools/packing/app.js ile aynı: PDF paket listesi → marka servisinde dönüştürme.
 class PackingBrand {
@@ -21,13 +22,13 @@ class PackingBrand {
   final List<String> prefer;
   final String downloadLabel;
 
-  static const all = [
-    PackingBrand('dior', 'Dior', 'https://packaging.fly-work.com/api/convert', ['json_url', 'csv_url', 'xlsx_url'], 'Sonucu aç'),
-    PackingBrand('givenchy', 'Givenchy', 'https://givenchy.fly-work.com/api/convert', ['json_url', 'csv_url', 'xlsx_url'], 'Sonucu aç'),
-    PackingBrand('hermes', 'Hermès', 'https://hermes.fly-work.com/api/convert', ['xlsx_url'], 'Excel’i aç'),
-    PackingBrand('puig', 'Puig', 'https://puigpackage.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], 'Sonucu aç'),
-    PackingBrand('dg', 'Dolce&Gabbana', 'https://dgpackage.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], 'Sonucu aç'),
-    PackingBrand('sisley', 'Sisley', 'https://sisleypacking.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], 'Sonucu aç'),
+  static List<PackingBrand> get all => [
+    PackingBrand('dior', tx('Dior'), 'https://packaging.fly-work.com/api/convert', ['json_url', 'csv_url', 'xlsx_url'], tx('Sonucu aç')),
+    PackingBrand('givenchy', tx('Givenchy'), 'https://givenchy.fly-work.com/api/convert', ['json_url', 'csv_url', 'xlsx_url'], tx('Sonucu aç')),
+    PackingBrand('hermes', tx('Hermès'), 'https://hermes.fly-work.com/api/convert', ['xlsx_url'], tx('Excel’i aç')),
+    PackingBrand('puig', tx('Puig'), 'https://puigpackage.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], tx('Sonucu aç')),
+    PackingBrand('dg', tx('Dolce&Gabbana'), 'https://dgpackage.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], tx('Sonucu aç')),
+    PackingBrand('sisley', tx('Sisley'), 'https://sisleypacking.fly-work.com/api/convert', ['xlsx_url', 'json_url', 'csv_url'], tx('Sonucu aç')),
   ];
 
   UtsBrand get logo => UtsBrand.all.firstWhere((b) => b.id == id);
@@ -46,7 +47,7 @@ class PackingHubScreen extends StatelessWidget {
     return ToolPage(
       title: title,
       children: [
-        const ToolIntro(title: 'Marka seç', text: 'PDF paket listesini yükle; markanın formatında çeki listesine dönüştürülsün.'),
+        ToolIntro(title: tx('Marka seç'), text: tx('PDF paket listesini yükle; markanın formatında çeki listesine dönüştürülsün.')),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -107,7 +108,7 @@ class _PackingScreenState extends State<PackingScreen> {
     if (!mounted || files.isEmpty) return;
     final f = files.first;
     if (f.path == null || !f.name.toLowerCase().endsWith('.pdf')) {
-      toolToast(context, 'PDF dosyası seçin');
+      toolToast(context, tx('PDF dosyası seçin'));
       return;
     }
     setState(() {
@@ -142,9 +143,9 @@ class _PackingScreenState extends State<PackingScreen> {
       } catch (_) {}
       if (data == null) {
         setState(() => _error = switch (res.statusCode) {
-              504 => 'İşlem zaman aşımına uğradı.',
-              413 => 'Dosya boyutu çok büyük.',
-              _ => 'Sunucu hatası: ${res.statusCode}.',
+              504 => tx('İşlem zaman aşımına uğradı.'),
+              413 => tx('Dosya boyutu çok büyük.'),
+              _ => tx('Sunucu hatası: {0}.', [res.statusCode]),
             });
         return;
       }
@@ -172,7 +173,7 @@ class _PackingScreenState extends State<PackingScreen> {
         'duration_ms': DateTime.now().difference(t0).inMilliseconds,
       }).catchError((_) => <String, dynamic>{});
     } on Exception {
-      if (mounted) setState(() => _error = 'Dönüştürme servisine ulaşılamadı.');
+      if (mounted) setState(() => _error = tx('Dönüştürme servisine ulaşılamadı.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -182,26 +183,26 @@ class _PackingScreenState extends State<PackingScreen> {
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
     return ToolPage(
-      title: '${_b.label} — Paket listesi',
+      title: tx('{0} — Paket listesi', [_b.label]),
       children: [
         Center(child: UtsBrandLogo(session: widget.session, brand: _b.logo, size: 84)),
         const SizedBox(height: 14),
-        ToolIntro(title: '${_b.label} çeki listesi', text: 'PDF paket listeni yükle; ${_b.label} için otomatik olarak dönüştürülsün.'),
-        ToolStep(n: 1, title: 'PDF paket listesi', done: _file != null, child: ToolFilePick(label: 'PDF seç', fileName: _file?.name, onPick: _pick)),
-        Opacity(opacity: _file == null ? 0.4 : 1, child: c.primaryButton('Dönüştür', busy: _busy, onPressed: _run)),
+        ToolIntro(title: tx('{0} çeki listesi', [_b.label]), text: tx('PDF paket listeni yükle; {0} için otomatik olarak dönüştürülsün.', [_b.label])),
+        ToolStep(n: 1, title: tx('PDF paket listesi'), done: _file != null, child: ToolFilePick(label: tx('PDF seç'), fileName: _file?.name, onPick: _pick)),
+        Opacity(opacity: _file == null ? 0.4 : 1, child: c.primaryButton(tx('Dönüştür'), busy: _busy, onPressed: _run)),
         if (_busy) ...[
           const SizedBox(height: 10),
-          Text('PDF işleniyor; büyük dosyalarda birkaç dakika sürebilir.', textAlign: TextAlign.center, style: c.text(12.5, color: c.muted)),
+          Text(tx('PDF işleniyor; büyük dosyalarda birkaç dakika sürebilir.'), textAlign: TextAlign.center, style: c.text(12.5, color: c.muted)),
         ],
         if (_error != null) ...[const SizedBox(height: 12), c.errorBox(_error!)],
         if (_resultUrl != null) ...[
           const SizedBox(height: 14),
           ToolResult(
-            title: 'Dönüştürme tamamlandı',
+            title: tx('Dönüştürme tamamlandı'),
             text: _resultName,
             actions: [
               (Icons.open_in_new_rounded, _b.downloadLabel, () => toolOpenUrlFile(context, _resultUrl!, fileName: _resultName)),
-              (Icons.ios_share_rounded, 'Bağlantıyı tarayıcıda aç', () => launchUrl(Uri.parse(_resultUrl!), mode: LaunchMode.externalApplication)),
+              (Icons.ios_share_rounded, tx('Bağlantıyı tarayıcıda aç'), () => launchUrl(Uri.parse(_resultUrl!), mode: LaunchMode.externalApplication)),
             ],
           ),
         ],

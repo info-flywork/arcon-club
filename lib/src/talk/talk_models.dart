@@ -1,6 +1,7 @@
 /// ARCONNECT (arcon_talk_api) veri modelleri — alan adları web API ile birebir.
 library;
 
+import '../i18n/i18n.dart';
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 String _s(Object? v) => v == null ? '' : '$v';
 bool _b(Object? v) => v == true || v == 1 || v == '1';
@@ -91,7 +92,7 @@ class TalkChannel {
         .replaceAll(RegExp(r'\[\[gif:[^\]]+\]\]', caseSensitive: false), 'GIF')
         .replaceAll(RegExp(r'\[\[chip:[^\]]+\]\]', caseSensitive: false), '')
         .trim();
-    if (body.isEmpty) return isDm ? 'Yazışma başlat' : 'Grup oluşturdu';
+    if (body.isEmpty) return isDm ? tx('Yazışma başlat') : tx('Grup oluşturdu');
     if (body.length > 56) body = '${body.substring(0, 54)}…';
     return body;
   }
@@ -187,8 +188,8 @@ class TalkMessage {
 
   /// "Karar Kaydı" / "Toplantı Özeti" etiketleri
   List<String> get chips => [
-        if (body.contains('[[chip:karar]]')) 'Karar Kaydı',
-        if (body.contains('[[chip:ozet]]')) 'Toplantı Özeti',
+        if (body.contains('[[chip:karar]]')) tx('Karar Kaydı'),
+        if (body.contains('[[chip:ozet]]')) tx('Toplantı Özeti'),
       ];
 
   /// Ekranda gösterilecek düz metin (gif / chip işaretleri çıkarılmış)
@@ -217,7 +218,7 @@ class TalkSidebar {
         tasks = _l(j['tasks']).map(TalkTask.fromJson).toList(),
         disappearPresets = (j['disappear_presets'] is Map)
             ? (j['disappear_presets'] as Map).map((k, v) => MapEntry(_i(k), _s(v)))
-            : const {86400: '24 saat', 604800: '7 gün', 7776000: '90 gün', 0: 'Kapalı'};
+            : {86400: tx('24 saat'), 604800: tx('7 gün'), 7776000: tx('90 gün'), 0: tx('Kapalı')};
 
   final Map<String, dynamic> channel;
   final List<TalkAttachment> files;
@@ -244,7 +245,7 @@ class TalkSidebar {
   /// Kısıtlı sohbet: mesajlar başka sohbete iletilemez, sohbet dışa aktarılamaz
   bool get restricted => _b(channel['restricted']);
   String get disappearLabel =>
-      _s(channel['disappear_label']).isNotEmpty ? _s(channel['disappear_label']) : (disappearPresets[disappearSec] ?? 'Kapalı');
+      _s(channel['disappear_label']).isNotEmpty ? _s(channel['disappear_label']) : (disappearPresets[disappearSec] ?? tx('Kapalı'));
 }
 
 class TalkTyping {

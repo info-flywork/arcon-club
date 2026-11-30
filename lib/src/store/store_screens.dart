@@ -10,6 +10,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 String _s(Object? v) => v == null ? '' : '$v';
 
@@ -73,7 +74,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_data == null && serverLacksApi(e)) {
-        openWebFallback(context, session: widget.session, config: widget.config, title: 'ARCON STORE', path: 'arcon-store', replace: true);
+        openWebFallback(context, session: widget.session, config: widget.config, title: tx('ARCON STORE'), path: 'arcon-store', replace: true);
         return;
       }
       setState(() => _error = e.message);
@@ -119,7 +120,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
             for (final o in ['', ...options])
               ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                title: Text(o.isEmpty ? 'Tümü' : o, style: c.text(15, weight: o == current ? FontWeight.w800 : FontWeight.w500)),
+                title: Text(o.isEmpty ? tx('Tümü') : o, style: c.text(15, weight: o == current ? FontWeight.w800 : FontWeight.w500)),
                 trailing: o == current ? Icon(Icons.check_rounded, color: c.ink) : null,
                 onTap: () => Navigator.of(ctx).pop(o),
               ),
@@ -148,7 +149,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
-                    Text('ARCON STORE', style: c.text(19, weight: FontWeight.w800, spacing: 0.4)),
+                    Text(tx('ARCON STORE'), style: c.text(19, weight: FontWeight.w800, spacing: 0.4)),
                   ],
                 ),
               ),
@@ -214,7 +215,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
         physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
         padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
         children: [
-          Text('ARCON ürünlerinin satıldığı mağazalar ve AVM içindeki katları.', style: c.text(13.5, color: c.muted, height: 1.45)),
+          Text(tx('ARCON ürünlerinin satıldığı mağazalar ve AVM içindeki katları.'), style: c.text(13.5, color: c.muted, height: 1.45)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
@@ -223,7 +224,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
               borderRadius: BorderRadius.circular(18),
               border: c.dark ? Border.all(color: c.line) : null,
             ),
-            child: Row(children: [stat(stats['stores'], 'mağaza'), stat(stats['malls'], 'AVM'), stat(stats['cities'], 'şehir'), stat(stats['with_floor'], 'kat bilgili')]),
+            child: Row(children: [stat(stats['stores'], tx('mağaza')), stat(stats['malls'], 'AVM'), stat(stats['cities'], tx('şehir')), stat(stats['with_floor'], tx('kat bilgili'))]),
           ),
           if (empty)
             Padding(
@@ -232,7 +233,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
                 children: [
                   Icon(Icons.storefront_outlined, size: 44, color: c.faint),
                   const SizedBox(height: 10),
-                  Text('Henüz mağaza eklenmedi', style: c.text(15, weight: FontWeight.w700)),
+                  Text(tx('Henüz mağaza eklenmedi'), style: c.text(15, weight: FontWeight.w700)),
                 ],
               ),
             )
@@ -245,7 +246,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
               style: c.text(15),
               cursorColor: c.ink,
               decoration: c.input(
-                'Mağaza, AVM, ilçe ara…',
+                tx('Mağaza, AVM, ilçe ara…'),
                 Icons.search_rounded,
                 suffix: _q.text.isEmpty ? null : IconButton(onPressed: _q.clear, icon: Icon(Icons.close_rounded, size: 18, color: c.muted)),
               ),
@@ -256,7 +257,7 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  chip('Tümü', _retailer.isEmpty, () => setState(() => _retailer = '')),
+                  chip(tx('Tümü'), _retailer.isEmpty, () => setState(() => _retailer = '')),
                   for (final r in retailers) chip('${r['label']}', _retailer == r['key'], () => setState(() => _retailer = _retailer == r['key'] ? '' : '${r['key']}')),
                 ],
               ),
@@ -267,19 +268,19 @@ class _StoreHomeScreenState extends State<StoreHomeScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  chip(_city.isEmpty ? 'Tüm şehirler' : _city, _city.isNotEmpty, () => _pick('Şehir', cities, _city, (v) => _city = v), icon: Icons.expand_more_rounded),
+                  chip(_city.isEmpty ? tx('Tüm şehirler') : _city, _city.isNotEmpty, () => _pick(tx('Şehir'), cities, _city, (v) => _city = v), icon: Icons.expand_more_rounded),
                   if (brands.isNotEmpty)
-                    chip(_brand.isEmpty ? 'Tüm markalar' : _brand, _brand.isNotEmpty, () => _pick('ARCON markası', brands, _brand, (v) => _brand = v), icon: Icons.expand_more_rounded),
+                    chip(_brand.isEmpty ? tx('Tüm markalar') : _brand, _brand.isNotEmpty, () => _pick(tx('ARCON markası'), brands, _brand, (v) => _brand = v), icon: Icons.expand_more_rounded),
                 ],
               ),
             ),
             const SizedBox(height: 14),
-            Text('${list.length} mağaza', style: c.text(12, weight: FontWeight.w700, color: c.muted)),
+            Text(tx('{0} mağaza', [list.length]), style: c.text(12, weight: FontWeight.w700, color: c.muted)),
             const SizedBox(height: 8),
             if (list.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 30),
-                child: Center(child: Text('Filtrelere uyan mağaza yok', style: c.text(14, color: c.muted))),
+                child: Center(child: Text(tx('Filtrelere uyan mağaza yok'), style: c.text(14, color: c.muted))),
               )
             else
               for (final s in list) ...[_row(c, s), const SizedBox(height: 10)],
@@ -429,7 +430,7 @@ class _StoreDetailScreen extends StatelessWidget {
             sliver: SliverList.list(
               children: [
                 if (_s(s['image_credit']).isNotEmpty)
-                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Fotoğraf: ${s['image_credit']}', style: c.text(11, color: c.faint))),
+                  Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(tx('Fotoğraf: {0}', [s['image_credit']]), style: c.text(11, color: c.faint))),
                 Text(trUpper(_s(s['retailer_label'])), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.4)),
                 const SizedBox(height: 4),
                 Text(_s(s['store_name']), style: c.text(26, weight: FontWeight.w800, height: 1.15, spacing: -0.7)),
@@ -438,12 +439,12 @@ class _StoreDetailScreen extends StatelessWidget {
                   Text(_s(s['mall']), style: c.text(15, color: c.muted)),
                 ],
                 const SizedBox(height: 22),
-                kv(Icons.layers_outlined, 'Kat', [_s(s['floor_label']), _s(s['zone'])].where((e) => e.isNotEmpty).join(' · ')),
-                kv(Icons.place_outlined, 'Adres', [_s(s['address']), [_s(s['district']), _s(s['city'])].where((e) => e.isNotEmpty).join(' / ')].where((e) => e.isNotEmpty).join('\n')),
-                kv(Icons.call_outlined, 'Telefon', phone),
-                kv(Icons.notes_rounded, 'Not', _s(s['notes'])),
+                kv(Icons.layers_outlined, tx('Kat'), [_s(s['floor_label']), _s(s['zone'])].where((e) => e.isNotEmpty).join(' · ')),
+                kv(Icons.place_outlined, tx('Adres'), [_s(s['address']), [_s(s['district']), _s(s['city'])].where((e) => e.isNotEmpty).join(' / ')].where((e) => e.isNotEmpty).join('\n')),
+                kv(Icons.call_outlined, tx('Telefon'), phone),
+                kv(Icons.notes_rounded, tx('Not'), _s(s['notes'])),
                 if (brands.isNotEmpty) ...[
-                  Text(trUpper('ARCON markaları'), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                  Text(trUpper(tx('ARCON markaları')), style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
@@ -460,7 +461,7 @@ class _StoreDetailScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                 ],
                 const SizedBox(height: 6),
-                c.primaryButton('Haritada aç', busy: false, onPressed: () {
+                c.primaryButton(tx('Haritada aç'), busy: false, onPressed: () {
                   launchUrl(
                     Uri.https('maps.apple.com', '/', {'q': mapQuery}),
                     mode: LaunchMode.externalApplication,
@@ -477,7 +478,7 @@ class _StoreDetailScreen extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.call_outlined, size: 18),
-                    label: Text('Ara', style: c.text(14.5, weight: FontWeight.w700)),
+                    label: Text(tx('Ara'), style: c.text(14.5, weight: FontWeight.w700)),
                   ),
                 ],
               ],

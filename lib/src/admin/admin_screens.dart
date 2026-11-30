@@ -7,6 +7,7 @@ import '../auth/session_controller.dart';
 import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 String _s(Object? v) => v == null ? '' : '$v';
@@ -19,9 +20,9 @@ String _ago(String? iso) {
   if (t == null) return '';
   String two(int n) => n.toString().padLeft(2, '0');
   final d = DateTime.now().difference(t);
-  if (d.inMinutes < 1) return 'şimdi';
-  if (d.inMinutes < 60) return '${d.inMinutes} dk önce';
-  if (d.inHours < 24) return '${d.inHours} sa önce';
+  if (d.inMinutes < 1) return tx('şimdi');
+  if (d.inMinutes < 60) return tx('{0} dk önce', [d.inMinutes]);
+  if (d.inHours < 24) return tx('{0} sa önce', [d.inHours]);
   return '${two(t.day)}.${two(t.month)}.${t.year} ${two(t.hour)}:${two(t.minute)}';
 }
 
@@ -36,8 +37,8 @@ Future<bool> _confirm(BuildContext context, String title, String text, {String o
         title: Text(title),
         content: Text(text),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.of(ctx).pop(true), child: Text(ok)),
+          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
+          CupertinoDialogAction(isDestructiveAction: true, onPressed: () => Navigator.of(ctx).pop(true), child: Text(tx(ok))),
         ],
       ),
     ) ??
@@ -178,7 +179,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         _error = null;
       });
     } on ArconApiException catch (e) {
-      if (mounted) setState(() => _error = e.code == 'tool_unavailable' ? 'Yönetim servisi sunucuda henüz yok.' : e.message);
+      if (mounted) setState(() => _error = e.code == 'tool_unavailable' ? tx('Yönetim servisi sunucuda henüz yok.') : e.message);
     }
   }
 
@@ -190,7 +191,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     int? role = u == null ? null : _i(u['role_id']);
     var busy = false;
     String? err;
-    final saved = await _sheet<bool>(context, u == null ? 'Yeni kullanıcı' : 'Kullanıcıyı düzenle', (ctx, set) {
+    final saved = await _sheet<bool>(context, u == null ? tx('Yeni kullanıcı') : tx('Kullanıcıyı düzenle'), (ctx, set) {
       Future<void> save() async {
         set(() {
           busy = true;
@@ -217,10 +218,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field(c, name, 'Kullanıcı adı (Ad Soyad)', Icons.person_outline_rounded),
-          _field(c, email, 'E-posta', Icons.mail_outline_rounded, type: TextInputType.emailAddress),
-          _field(c, pass, u == null ? 'Şifre (en az 6 karakter)' : 'Yeni şifre (boş bırak: değişmez)', Icons.lock_outline_rounded, obscure: true),
-          c.label('Rol'),
+          _field(c, name, tx('Kullanıcı adı (Ad Soyad)'), Icons.person_outline_rounded),
+          _field(c, email, tx('E-posta'), Icons.mail_outline_rounded, type: TextInputType.emailAddress),
+          _field(c, pass, u == null ? tx('Şifre (en az 6 karakter)') : tx('Yeni şifre (boş bırak: değişmez)'), Icons.lock_outline_rounded, obscure: true),
+          c.label(tx('Rol')),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -241,17 +242,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 ),
             ],
           ),
-          if (u == null && role == null) ...[const SizedBox(height: 6), Text('Rol seçmezsen varsayılan yeni üye rolü verilir.', style: c.text(12, color: c.muted))],
+          if (u == null && role == null) ...[const SizedBox(height: 6), Text(tx('Rol seçmezsen varsayılan yeni üye rolü verilir.'), style: c.text(12, color: c.muted))],
           if (err != null) ...[const SizedBox(height: 12), c.errorBox(err!)],
           const SizedBox(height: 16),
-          c.primaryButton('Kaydet', busy: busy, onPressed: save),
+          c.primaryButton(tx('Kaydet'), busy: busy, onPressed: save),
           if (u != null && u['is_me'] != true) ...[
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: busy
                   ? null
                   : () async {
-                      if (!await _confirm(ctx, 'Kullanıcı silinsin mi?', '${u['username']} kalıcı olarak silinecek.')) return;
+                      if (!await _confirm(ctx, tx('Kullanıcı silinsin mi?'), tx('{0} kalıcı olarak silinecek.', [u['username']]))) return;
                       try {
                         await widget.session.api.webCall(_api, jsonBody: {'action': 'user_delete', 'id': u['id']});
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
@@ -260,7 +261,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                       }
                     },
               icon: Icon(Icons.delete_outline_rounded, color: c.danger),
-              label: Text('Kullanıcıyı sil', style: c.text(14, weight: FontWeight.w700, color: c.danger)),
+              label: Text(tx('Kullanıcıyı sil'), style: c.text(14, weight: FontWeight.w700, color: c.danger)),
             ),
           ],
         ],
@@ -271,7 +272,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     pass.dispose();
     if (saved == true) {
       HapticFeedback.mediumImpact();
-      if (mounted) _toast(context, 'Kaydedildi');
+      if (mounted) _toast(context, tx('Kaydedildi'));
       _load();
     }
   }
@@ -285,7 +286,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         .toList();
     final pad = MediaQuery.paddingOf(context);
     return _Page(
-      title: 'Kullanıcılar',
+      title: tx('Kullanıcılar'),
       actions: [
         TextButton.icon(
           onPressed: () async {
@@ -293,10 +294,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             _load();
           },
           icon: Icon(Icons.badge_outlined, size: 18, color: c.ink),
-          label: Text('Roller', style: c.text(13.5, weight: FontWeight.w700)),
+          label: Text(tx('Roller'), style: c.text(13.5, weight: FontWeight.w700)),
         ),
       ],
-      fab: _canAdd ? _fab(c, 'Yeni kullanıcı', () => _edit()) : null,
+      fab: _canAdd ? _fab(c, tx('Yeni kullanıcı'), () => _edit()) : null,
       body: _users == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 10, leadingSize: 40))
           : RefreshIndicator(
@@ -311,7 +312,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                     style: c.text(15),
                     cursorColor: c.ink,
-                    decoration: c.input('Ad ya da e-posta ara', Icons.search_rounded),
+                    decoration: c.input(tx('Ad ya da e-posta ara'), Icons.search_rounded),
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
@@ -319,7 +320,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
-                        for (final (id, label) in [(null, 'Tümü ${_users!.length}'), for (final r in _roles) (_i(r['id']), '${r['name']} ${r['user_count']}')])
+                        for (final (id, label) in [(null, tx('Tümü {0}', [_users!.length])), for (final r in _roles) (_i(r['id']), '${r['name']} ${r['user_count']}')])
                           Padding(
                             padding: const EdgeInsets.only(right: 6),
                             child: GestureDetector(
@@ -341,7 +342,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text('${list.length} kullanıcı', style: c.text(12, weight: FontWeight.w700, color: c.muted)),
+                  Text(tx('{0} kullanıcı', [list.length]), style: c.text(12, weight: FontWeight.w700, color: c.muted)),
                   const SizedBox(height: 6),
                   for (final u in list)
                     InkWell(
@@ -364,7 +365,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(u['is_me'] == true ? '${u['username']} (sen)' : _s(u['username']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w700)),
+                                  Text(u['is_me'] == true ? tx('{0} (sen)', [u['username']]) : _s(u['username']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(14.5, weight: FontWeight.w700)),
                                   Text(_s(u['email']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(12, color: c.muted)),
                                 ],
                               ),
@@ -419,14 +420,14 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     final name = TextEditingController(text: _s(r?['name']));
     var busy = false;
     String? err;
-    final saved = await _sheet<bool>(context, r == null ? 'Yeni rol' : 'Rolü düzenle', (ctx, set) {
+    final saved = await _sheet<bool>(context, r == null ? tx('Yeni rol') : tx('Rolü düzenle'), (ctx, set) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _field(c, name, 'Rol adı (ör. Pazarlama)', Icons.badge_outlined),
+          _field(c, name, tx('Rol adı (ör. Pazarlama)'), Icons.badge_outlined),
           if (err != null) ...[const SizedBox(height: 4), c.errorBox(err!)],
           const SizedBox(height: 12),
-          c.primaryButton('Kaydet', busy: busy, onPressed: () async {
+          c.primaryButton(tx('Kaydet'), busy: busy, onPressed: () async {
             set(() => busy = true);
             try {
               await widget.session.api.webCall(_api, jsonBody: {'action': 'role_save', 'id': ?r?['id'], 'name': name.text.trim()});
@@ -446,7 +447,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> r) async {
-    if (!await _confirm(context, 'Rol silinsin mi?', '“${r['name']}” rolü silinecek.')) return;
+    if (!await _confirm(context, tx('Rol silinsin mi?'), tx('“{0}” rolü silinecek.', [r['name']]))) return;
     try {
       await widget.session.api.webCall(_api, jsonBody: {'action': 'role_delete', 'id': r['id']});
       _load();
@@ -460,8 +461,8 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     final c = ArconMono.of(context);
     final pad = MediaQuery.paddingOf(context);
     return _Page(
-      title: 'Roller',
-      fab: _fab(c, 'Yeni rol', () => _edit()),
+      title: tx('Roller'),
+      fab: _fab(c, tx('Yeni rol'), () => _edit()),
       body: _roles == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leadingSize: 36))
           : RefreshIndicator(
@@ -489,7 +490,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(_s(r['name']), style: c.text(15, weight: FontWeight.w700)),
-                                      Text('${r['user_count']} kullanıcı · ID ${r['id']}', style: c.text(12, color: c.muted)),
+                                      Text(tx('{0} kullanıcı · ID {1}', [r['user_count'], r['id']]), style: c.text(12, color: c.muted)),
                                     ],
                                   ),
                                 ),
@@ -567,8 +568,8 @@ class _AdminModulesScreenState extends State<AdminModulesScreen> {
     final q = _q.text.trim().toLowerCase();
     final list = (_mods ?? const <Map<String, dynamic>>[]).where((m) => q.isEmpty || _s(m['name']).toLowerCase().contains(q)).toList();
     return _Page(
-      title: 'Modül yönetimi',
-      fab: _fab(c, 'Yeni modül', () => _open()),
+      title: tx('Modül yönetimi'),
+      fab: _fab(c, tx('Yeni modül'), () => _open()),
       body: _mods == null
           ? (_error != null ? Center(child: Text(_error!, style: c.text(14, color: c.muted))) : const SkeletonList(count: 8, leadingSize: 40))
           : RefreshIndicator(
@@ -583,7 +584,7 @@ class _AdminModulesScreenState extends State<AdminModulesScreen> {
                     keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
                     style: c.text(15),
                     cursorColor: c.ink,
-                    decoration: c.input('Modül ara', Icons.search_rounded),
+                    decoration: c.input(tx('Modül ara'), Icons.search_rounded),
                   ),
                   const SizedBox(height: 12),
                   for (final m in list)
@@ -611,10 +612,10 @@ class _AdminModulesScreenState extends State<AdminModulesScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   _ids(m['roles']).isEmpty && _ids(m['users']).isEmpty
-                                      ? 'Herkes görür'
+                                      ? tx('Herkes görür')
                                       : [
                                           if (_ids(m['roles']).isNotEmpty) _ids(m['roles']).map((id) => _roleNames[id] ?? '#$id').join(', '),
-                                          if (_ids(m['users']).isNotEmpty) '${_ids(m['users']).length} kişi',
+                                          if (_ids(m['users']).isNotEmpty) tx('{0} kişi', [_ids(m['users']).length]),
                                         ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -666,7 +667,7 @@ class _AccessPicker extends StatelessWidget {
                     onChanged: (_) => set(() {}),
                     style: c.text(15),
                     cursorColor: c.ink,
-                    decoration: c.input('Kişi ara', Icons.search_rounded),
+                    decoration: c.input(tx('Kişi ara'), Icons.search_rounded),
                   ),
                 ),
                 Expanded(
@@ -700,7 +701,7 @@ class _AccessPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(selRoles.isEmpty && selUsers.isEmpty ? 'Herkes görür' : 'Yalnızca seçilen roller ve kişiler görür', style: c.text(12, color: c.muted)),
+        Text(selRoles.isEmpty && selUsers.isEmpty ? tx('Herkes görür') : tx('Yalnızca seçilen roller ve kişiler görür'), style: c.text(12, color: c.muted)),
         const SizedBox(height: 8),
         Wrap(
           spacing: 6,
@@ -734,7 +735,7 @@ class _AccessPicker extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
-          label: Text(selUsers.isEmpty ? 'Kişi ekle' : '${selUsers.length} kişi seçili', style: c.text(13, weight: FontWeight.w700)),
+          label: Text(selUsers.isEmpty ? tx('Kişi ekle') : tx('{0} kişi seçili', [selUsers.length]), style: c.text(13, weight: FontWeight.w700)),
         ),
       ],
     );
@@ -851,7 +852,7 @@ class _ModuleEditorState extends State<_ModuleEditor> {
   }
 
   Future<void> _delete() async {
-    if (!await _confirm(context, 'Modül silinsin mi?', '“${_name.text}” ve tüm içerik blokları kalıcı olarak silinecek.')) return;
+    if (!await _confirm(context, tx('Modül silinsin mi?'), tx('“{0}” ve tüm içerik blokları kalıcı olarak silinecek.', [_name.text]))) return;
     try {
       await widget.session.api.webCall(_api, jsonBody: {'action': 'module_delete', 'id': widget.id});
       if (mounted) Navigator.of(context).pop(true);
@@ -865,7 +866,7 @@ class _ModuleEditorState extends State<_ModuleEditor> {
     final c = ArconMono.of(context);
     final pad = MediaQuery.paddingOf(context);
     return _Page(
-      title: widget.id == null ? 'Yeni modül' : 'Modülü düzenle',
+      title: widget.id == null ? tx('Yeni modül') : tx('Modülü düzenle'),
       actions: [if (widget.id != null) IconButton(onPressed: _delete, icon: Icon(Icons.delete_outline_rounded, color: c.danger))],
       body: _loading
           ? const SkeletonArticle()
@@ -873,24 +874,24 @@ class _ModuleEditorState extends State<_ModuleEditor> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + pad.bottom),
               children: [
-                c.label('Modül adı'),
+                c.label(tx('Modül adı')),
                 const SizedBox(height: 6),
-                _field(c, _name, 'Ör. HR - AI', Icons.widgets_outlined),
-                c.label('Açıklama'),
+                _field(c, _name, tx('Ör. HR - AI'), Icons.widgets_outlined),
+                c.label(tx('Açıklama')),
                 const SizedBox(height: 6),
-                _field(c, _desc, 'Modül kartında görünen kısa açıklama', Icons.notes_rounded, lines: 2),
+                _field(c, _desc, tx('Modül kartında görünen kısa açıklama'), Icons.notes_rounded, lines: 2),
                 const SizedBox(height: 4),
-                c.label('Kimler görür'),
+                c.label(tx('Kimler görür')),
                 const SizedBox(height: 6),
                 _AccessPicker(roles: _allRoles, users: _allUsers, selRoles: _roles, selUsers: _users, onChanged: () => setState(() {})),
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    Expanded(child: c.label('İçerik blokları (HTML)')),
+                    Expanded(child: c.label(tx('İçerik blokları (HTML)'))),
                     TextButton.icon(
                       onPressed: () => setState(() => _blocks.add(_Block()..open = true)),
                       icon: Icon(Icons.add_rounded, color: c.ink, size: 18),
-                      label: Text('Blok ekle', style: c.text(13, weight: FontWeight.w700)),
+                      label: Text(tx('Blok ekle'), style: c.text(13, weight: FontWeight.w700)),
                     ),
                   ],
                 ),
@@ -902,7 +903,7 @@ class _ModuleEditorState extends State<_ModuleEditor> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ListTile(
-                          title: Text(b.title.text.isEmpty ? 'Başlıksız blok' : b.title.text, style: c.text(14, weight: FontWeight.w700)),
+                          title: Text(b.title.text.isEmpty ? tx('Başlıksız blok') : b.title.text, style: c.text(14, weight: FontWeight.w700)),
                           subtitle: Text('${b.content.text.length} karakter', style: c.text(11.5, color: c.muted)),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -924,7 +925,7 @@ class _ModuleEditorState extends State<_ModuleEditor> {
                                   onChanged: (_) => setState(() {}),
                                   style: c.text(14.5),
                                   cursorColor: c.ink,
-                                  decoration: c.input('Blok başlığı (sekme adı)', null).copyWith(fillColor: c.bg),
+                                  decoration: c.input(tx('Blok başlığı (sekme adı)'), null).copyWith(fillColor: c.bg),
                                 ),
                                 const SizedBox(height: 8),
                                 TextField(
@@ -947,7 +948,7 @@ class _ModuleEditorState extends State<_ModuleEditor> {
                   ),
                 if (_error != null) ...[const SizedBox(height: 14), c.errorBox(_error!)],
                 const SizedBox(height: 20),
-                c.primaryButton('Kaydet', busy: _saving, onPressed: _save),
+                c.primaryButton(tx('Kaydet'), busy: _saving, onPressed: _save),
               ],
             ),
     );
@@ -1068,14 +1069,14 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
           ),
         );
     return _Page(
-      title: 'Loglar',
+      title: tx('Loglar'),
       body: Column(
         children: [
           Container(
             margin: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(13), border: Border.all(color: c.line)),
-            child: Row(children: [seg('system', 'Sistem'), seg('tools', 'AI araçları')]),
+            child: Row(children: [seg('system', tx('Sistem')), seg('tools', tx('AI araçları'))]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -1086,7 +1087,7 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
               keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
               style: c.text(15),
               cursorColor: c.ink,
-              decoration: c.input('Kullanıcı ya da işlem ara (Enter)', Icons.search_rounded),
+              decoration: c.input(tx('Kullanıcı ya da işlem ara (Enter)'), Icons.search_rounded),
             ),
           ),
           if (_source == 'tools' && _modules.isNotEmpty)
@@ -1112,7 +1113,7 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                             borderRadius: BorderRadius.circular(9),
                             border: Border.all(color: _module == m ? c.ink : c.line),
                           ),
-                          child: Text(m.isEmpty ? 'Tümü' : m, style: c.text(12, weight: FontWeight.w700, color: _module == m ? c.bg : c.ink)),
+                          child: Text(m.isEmpty ? tx('Tümü') : m, style: c.text(12, weight: FontWeight.w700, color: _module == m ? c.bg : c.ink)),
                         ),
                       ),
                     ),
@@ -1141,7 +1142,7 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                                 child: Center(
                                   child: _more
                                       ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.ink))
-                                      : Text(_items.isEmpty ? 'Kayıt yok' : (_next == null ? 'Hepsi bu kadar' : ''), style: c.text(12.5, color: c.muted)),
+                                      : Text(_items.isEmpty ? tx('Kayıt yok') : (_next == null ? tx('Hepsi bu kadar') : ''), style: c.text(12.5, color: c.muted)),
                                 ),
                               );
                             }
@@ -1155,7 +1156,7 @@ class _AdminLogsScreenState extends State<AdminLogsScreen> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: Text(_s(x['user']).isEmpty ? 'Sistem' : _s(x['user']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w700)),
+                                        child: Text(_s(x['user']).isEmpty ? tx('Sistem') : _s(x['user']), maxLines: 1, overflow: TextOverflow.ellipsis, style: c.text(13.5, weight: FontWeight.w700)),
                                       ),
                                       Text(_ago(_s(x['at'])), style: c.text(11.5, color: c.faint)),
                                     ],

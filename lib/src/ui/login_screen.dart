@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
+import '../i18n/i18n.dart';
 import '../api/api_client.dart';
 import '../auth/phone_verifier.dart';
 import '../auth/session_controller.dart';
@@ -110,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       }
       final code = returned.queryParameters['code']?.trim() ?? '';
       if (code.isEmpty) {
-        if (mounted) setState(() => _error = l10n('Microsoft girişinden kod alınamadı.', en: 'No authorization code received from Microsoft sign-in.', fr: 'Aucun code d\'autorisation reçu de la connexion Microsoft.'));
+        if (mounted) setState(() => _error = l10n(tx('Microsoft girişinden kod alınamadı.'), en: tx('No authorization code received from Microsoft sign-in.'), fr: tx('Aucun code d\'autorisation reçu de la connexion Microsoft.')));
         return;
       }
       await widget.session.loginWithCode(code, deviceName: _deviceName);
@@ -121,7 +122,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       if (msg.contains('CANCELED') || msg.contains('canceled') || msg.contains('cancelled')) {
         // Kullanıcı tarayıcıyı kapattı — hata gösterme.
       } else if (mounted) {
-        setState(() => _error = l10n('Microsoft girişi tamamlanamadı.', en: 'Microsoft sign-in could not be completed.', fr: 'La connexion Microsoft n\'a pas pu aboutir.'));
+        setState(() => _error = l10n(tx('Microsoft girişi tamamlanamadı.'), en: tx('Microsoft sign-in could not be completed.'), fr: tx('La connexion Microsoft n\'a pas pu aboutir.')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -143,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     if (phone.isEmpty) {
       setState(() {
         _error = null;
-        _phoneHint = l10n('Cep telefonu numaranı 533 123 45 67 biçiminde gir.', en: 'Enter your mobile number as 533 123 45 67.', fr: 'Entrez votre numéro au format 533 123 45 67.');
+        _phoneHint = l10n(tx('Cep telefonu numaranı 533 123 45 67 biçiminde gir.'), en: tx('Enter your mobile number as 533 123 45 67.'), fr: tx('Entrez votre numéro au format 533 123 45 67.'));
       });
       return;
     }
@@ -163,8 +164,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       if (mounted) {
         setState(() {
           _phoneCodeSent = true;
-          _phoneHint = l10n('${PhoneTR.format(phone)} numarasına 6 haneli kod gönderildi.',
-              en: 'A 6-digit code was sent to ${PhoneTR.format(phone)}.', fr: 'Un code à 6 chiffres a été envoyé au ${PhoneTR.format(phone)}.');
+          _phoneHint = l10n(tx('{0} numarasına 6 haneli kod gönderildi.', [PhoneTR.format(phone)]),
+              en: tx('A 6-digit code was sent to {0}.', [PhoneTR.format(phone)]), fr: tx('Un code à 6 chiffres a été envoyé au {0}.', [PhoneTR.format(phone)]));
         });
       }
     } on ArconApiException catch (e) {
@@ -180,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     if (_busy) return;
     final code = _smsCode.text.trim();
     if (_phoneDigits.isEmpty || code.length != 6) {
-      setState(() => _phoneHint = l10n('Telefon ve 6 haneli SMS kodu gerekli.', en: 'Phone number and the 6-digit SMS code are required.', fr: 'Le numéro et le code SMS à 6 chiffres sont requis.'));
+      setState(() => _phoneHint = l10n(tx('Telefon ve 6 haneli SMS kodu gerekli.'), en: tx('Phone number and the 6-digit SMS code are required.'), fr: tx('Le numéro et le code SMS à 6 chiffres sont requis.')));
       return;
     }
     setState(() {
@@ -271,8 +272,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                     0.0,
                                     Column(
                                       children: [
-                                        const Text(
-                                          'ARCON CLUB',
+                                        Text(
+                                          tx('ARCON CLUB'),
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             color: Colors.white,
@@ -284,9 +285,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                                         ),
                                         const SizedBox(height: 8),
                                         Text(
-                                          l10n('Arcon Kozmetik Dijital Kültür Platformu',
-                                              en: 'Arcon Cosmetics digital culture platform',
-                                              fr: 'Plateforme de culture numérique Arcon Kozmetik'),
+                                          l10n(tx('Arcon Kozmetik Dijital Kültür Platformu'),
+                                              en: tx('Arcon Cosmetics digital culture platform'),
+                                              fr: tx('Plateforme de culture numérique Arcon Kozmetik')),
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
                                             color: Colors.white.withValues(alpha: 0.55),
@@ -324,13 +325,13 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            l10n('Hesabın yok mu? ', en: "Don't have an account? ", fr: 'Pas encore de compte ? '),
+            l10n(tx('Hesabın yok mu? '), en: tx("Don't have an account? "), fr: tx('Pas encore de compte ? ')),
             style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13.5, fontWeight: FontWeight.w500),
           ),
           GestureDetector(
             onTap: _busy ? null : _openRegister,
             child: Text(
-              l10n('Kayıt ol', en: 'Register', fr: "S'inscrire"),
+              l10n(tx('Kayıt ol'), en: tx('Register'), fr: tx("S'inscrire")),
               style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700, decoration: TextDecoration.underline, decorationColor: Color(0x99FFFFFF)),
             ),
           ),
@@ -346,10 +347,10 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   }
 
   Widget _glassCard(ThemeData theme) {
-    final requiredField = l10n('Bu alan gerekli', en: 'This field is required', fr: 'Ce champ est obligatoire');
-    final passwordRequired = l10n('Şifre gerekli', en: 'Password is required', fr: 'Le mot de passe est requis');
-    final showPw = l10n('Şifreyi göster', en: 'Show password', fr: 'Afficher le mot de passe');
-    final hidePw = l10n('Şifreyi gizle', en: 'Hide password', fr: 'Masquer le mot de passe');
+    final requiredField = l10n(tx('Bu alan gerekli'), en: tx('This field is required'), fr: tx('Ce champ est obligatoire'));
+    final passwordRequired = l10n(tx('Şifre gerekli'), en: tx('Password is required'), fr: tx('Le mot de passe est requis'));
+    final showPw = l10n(tx('Şifreyi göster'), en: tx('Show password'), fr: tx('Afficher le mot de passe'));
+    final hidePw = l10n(tx('Şifreyi gizle'), en: tx('Hide password'), fr: tx('Masquer le mot de passe'));
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
@@ -373,7 +374,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 autocorrect: false,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  labelText: l10n('Kullanıcı adı veya e-posta', en: 'Username or email', fr: 'Nom d\'utilisateur ou e-mail'),
+                  labelText: l10n(tx('Kullanıcı adı veya e-posta'), en: tx('Username or email'), fr: tx('Nom d\'utilisateur ou e-mail')),
                   prefixIcon: const Icon(Icons.person_outline),
                 ),
                 validator: (v) => (v == null || v.trim().isEmpty) ? requiredField : null,
@@ -388,7 +389,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 textInputAction: TextInputAction.done,
                 onFieldSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: l10n('Şifre', en: 'Password', fr: 'Mot de passe'),
+                  labelText: l10n(tx('Şifre'), en: tx('Password'), fr: tx('Mot de passe')),
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     tooltip: _obscure ? showPw : hidePw,
@@ -452,7 +453,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           const _MicrosoftLogo(size: 18),
           const SizedBox(width: 10),
           Text(
-            l10n('Microsoft hesabı ile giriş yap', en: 'Sign in with Microsoft', fr: 'Se connecter avec Microsoft'),
+            l10n(tx('Microsoft hesabı ile giriş yap'), en: tx('Sign in with Microsoft'), fr: tx('Se connecter avec Microsoft')),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: fg),
           ),
         ]),
@@ -483,7 +484,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           Icon(Icons.smartphone_outlined, size: 20, color: fg),
           const SizedBox(width: 10),
           Text(
-            l10n('Telefon numarası ile giriş yap', en: 'Sign in with phone number', fr: 'Se connecter avec le numéro de téléphone'),
+            l10n(tx('Telefon numarası ile giriş yap'), en: tx('Sign in with phone number'), fr: tx('Se connecter avec le numéro de téléphone')),
             style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: fg),
           ),
         ]),
@@ -494,8 +495,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
   Widget _phonePanel({required bool dark}) {
     final hintColor = dark ? const Color(0xB3FFFFFF) : _Web.muted;
     final fieldStyle = TextStyle(color: dark ? Colors.white : _Web.ink, fontWeight: FontWeight.w600, fontSize: 15);
-    final mobileLabel = l10n('Cep telefonu', en: 'Mobile phone', fr: 'Téléphone mobile');
-    final smsLabel = l10n('SMS kodu', en: 'SMS code', fr: 'Code SMS');
+    final mobileLabel = l10n(tx('Cep telefonu'), en: tx('Mobile phone'), fr: tx('Téléphone mobile'));
+    final smsLabel = l10n(tx('SMS kodu'), en: tx('SMS code'), fr: tx('Code SMS'));
     InputDecoration deco(String label, {String? hint, bool phoneIcon = false}) {
       if (dark) {
         return InputDecoration(
@@ -568,8 +569,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 )
               : Text(
                   _phoneCodeSent
-                      ? l10n('Giriş yap', en: 'Sign in', fr: 'Se connecter')
-                      : l10n('Kod gönder', en: 'Send code', fr: 'Envoyer le code'),
+                      ? l10n(tx('Giriş yap'), en: tx('Sign in'), fr: tx('Se connecter'))
+                      : l10n(tx('Kod gönder'), en: tx('Send code'), fr: tx('Envoyer le code')),
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
                 ),
         ),
@@ -579,7 +580,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
         TextButton(
           onPressed: _busy ? null : _sendPhoneCode,
           child: Text(
-            l10n('Kodu tekrar gönder', en: 'Resend code', fr: 'Renvoyer le code'),
+            l10n(tx('Kodu tekrar gönder'), en: tx('Resend code'), fr: tx('Renvoyer le code')),
             style: TextStyle(color: dark ? const Color(0xB3FFFFFF) : _Web.green, fontWeight: FontWeight.w600),
           ),
         ),
@@ -589,11 +590,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 }
 
 
-/// Basit çeviri: uygulamanın diline göre (arcon_app.dart'ta Club Türkçe sabit; telefon dili değil).
-String _t(BuildContext context, String tr, {String? en, String? fr}) {
-  final lang = Localizations.maybeLocaleOf(context)?.languageCode ?? 'tr';
-  return switch (lang) { 'en' => en ?? tr, 'fr' => fr ?? tr, _ => tr };
-}
+/// Basit çeviri: uygulama diline göre (İngilizcesi yerinde verilmediyse sözlükten).
+String _t(BuildContext context, String tr, {String? en, String? fr}) => AppLang.isEn ? (en ?? tx(tr)) : tr;
 
 class _MicrosoftLogo extends StatelessWidget {
   const _MicrosoftLogo({this.size = 18});
@@ -729,7 +727,7 @@ class _ConnectButtonState extends State<_ConnectButton> with SingleTickerProvide
                       child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0B0D10)),
                     )
                   : Text(
-                      _t(context, 'Giriş yap', en: 'Sign in', fr: 'Se connecter'),
+                      _t(context, 'Giriş yap', en: tx('Sign in'), fr: tx('Se connecter')),
                       style: const TextStyle(color: Color(0xFF0B0D10), fontWeight: FontWeight.w800, fontSize: 16),
                     ),
             ),

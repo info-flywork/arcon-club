@@ -35,6 +35,7 @@ import '../api/models.dart';
 import '../auth/session_controller.dart';
 import '../config.dart';
 import 'theme_scope.dart';
+import '../i18n/i18n.dart';
 
 /// Bir web modülünü uygulama içinde açar. Kullanıcı tekrar şifre girmez:
 /// API'den tek kullanımlık giriş linki alınır, WebView normal web oturumuyla açılır.
@@ -85,8 +86,8 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       // Webdeki "Açık/Koyu tema" düğmesi → uygulamanın teması
       // Profil sayfasındaki fotoğraf kutusu → telefonun fotoğraf seçicisi (yalnızca uygulamada)
-      ..addJavaScriptChannel('ArconProfilePhoto', onMessageReceived: (_) => _pickProfilePhoto())
-      ..addJavaScriptChannel('ArconTheme', onMessageReceived: (m) {
+      ..addJavaScriptChannel(tx('ArconProfilePhoto'), onMessageReceived: (_) => _pickProfilePhoto())
+      ..addJavaScriptChannel(tx('ArconTheme'), onMessageReceived: (m) {
         if (mounted) ArconThemeScope.of(context).setDark(m.message == 'dark');
       })
       ..setNavigationDelegate(NavigationDelegate(
@@ -102,7 +103,7 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
         onNavigationRequest: _onNavigation,
         onWebResourceError: (e) {
           if (e.isForMainFrame ?? true) {
-            if (mounted) setState(() => _error = 'Sayfa yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.');
+            if (mounted) setState(() => _error = tx('Sayfa yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.'));
           }
         },
       ));
@@ -190,18 +191,18 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
     final choice = await showCupertinoModalPopup<String>(
       context: context,
       builder: (ctx) => CupertinoActionSheet(
-        title: const Text('Profil fotoğrafı'),
+        title: Text(tx('Profil fotoğrafı')),
         actions: [
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: const Text('Fotoğraf Arşivi')),
-          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: const Text('Fotoğraf Çek')),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'gallery'), child: Text(tx('Fotoğraf Arşivi'))),
+          CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx, 'camera'), child: Text(tx('Fotoğraf Çek'))),
           if (hasPhoto)
             CupertinoActionSheetAction(
               isDestructiveAction: true,
               onPressed: () => Navigator.pop(ctx, 'remove'),
-              child: const Text('Fotoğrafı Kaldır'),
+              child: Text(tx('Fotoğrafı Kaldır')),
             ),
         ],
-        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(ctx), child: Text(tx('Vazgeç'))),
       ),
     );
     if (choice == null || !mounted) return;
@@ -222,7 +223,7 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
       _injectProfilePhoto();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(choice == 'remove' ? 'Profil fotoğrafı kaldırıldı.' : 'Profil fotoğrafı güncellendi.'),
+          content: Text(choice == 'remove' ? tx('Profil fotoğrafı kaldırıldı.') : tx('Profil fotoğrafı güncellendi.')),
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -233,8 +234,8 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
       }
     } on Exception {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Fotoğrafa erişilemedi. Ayarlardan izin verip tekrar dene.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tx('Fotoğrafa erişilemedi. Ayarlardan izin verip tekrar dene.')),
           behavior: SnackBarBehavior.floating,
         ));
       }
@@ -342,7 +343,7 @@ class ModuleWebViewState extends State<ModuleWebView> with AutomaticKeepAliveCli
             const SizedBox(height: 12),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            OutlinedButton(onPressed: reload, child: const Text('Tekrar dene')),
+            OutlinedButton(onPressed: reload, child: Text(tx('Tekrar dene'))),
           ]),
         ),
       );
@@ -371,7 +372,7 @@ class ModuleScreen extends StatefulWidget {
       if (done || !context.mounted) return;
       // Club'da ARCONNECT uygulama içinde açılmaz (arama izinleri yalnızca ARCONNECT uygulamasında)
       if (m.key == 'arconnect' && !c.calls) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('ARCONNECT uygulaması açılamadı. Mağazadan yükleyebilirsin.')));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tx('ARCONNECT uygulaması açılamadı. Mağazadan yükleyebilirsin.'))));
         return;
       }
       await _openInApp(context, m, s, c);

@@ -17,6 +17,7 @@ import '../../akademi/akademi_screens.dart';
 import '../../feedback/feedback_screen.dart';
 import '../../helpdesk/helpdesk_screens.dart';
 import '../../kariyer/kariyer_screens.dart';
+import '../../skor/skor_form_editor.dart';
 import '../../skor/skor_forms.dart';
 import '../../store/store_screens.dart';
 import '../../mag/mag_home_sections.dart';
@@ -25,6 +26,7 @@ import '../../mag/mag_screens.dart';
 import '../../people/people_screen.dart';
 import '../../search/search_screen.dart';
 import '../motion.dart';
+import '../../i18n/i18n.dart';
 
 /// Ürün anahtarı → ikon (webdeki dashboard kartlarıyla aynı anlam).
 /// Iconsax (BSD-3) çizgi stili — ana sayfa, Modüller, profildeki "Arcon'un diğer ürünleri" ve giriş çekmecesi aynı ikonları kullanır.
@@ -58,17 +60,17 @@ String clubShortName(String title) {
 }
 
 /// Ürün kartları API'den gelmezse (eski sunucu) modül listesinden kurulur.
-const Map<String, String> clubFeatureFallbackText = {
-  'ai_hub': 'Marka modülleri, chatbot’lar ve iş araçlarını tek panelden aç.',
-  'arconnect': 'Kanallar, mesajlar ve dosyalar — ekip içi iletişim tek yerde.',
-  'people': 'Kişiler dizini — departman, unvan ve iletişim bilgileri.',
-  'todo': 'Bireysel ve ekip görevlerini panoda planla.',
-  'mag': 'Ürün duyuruları, başarılar ve kültürümüzden anlar.',
-  'akademi': 'Kısa eğitimler, videolar ve testlerle ustalaş; sertifikanı al.',
-  'idea': 'Eklenmesini istediğin özellikleri öner.',
-  'feedback': 'Hata, şikayet, övgü veya önerini paylaş.',
-  'skor': 'Sana gönderilen anketleri cevapla, sonuçlara katkı ver.',
-  'search': 'Formu, kişiyi, haberi bul ya da sor; cevap kaynaklarıyla gelsin.',
+Map<String, String> get clubFeatureFallbackText => {
+  'ai_hub': tx('Marka modülleri, chatbot’lar ve iş araçlarını tek panelden aç.'),
+  'arconnect': tx('Kanallar, mesajlar ve dosyalar — ekip içi iletişim tek yerde.'),
+  'people': tx('Kişiler dizini — departman, unvan ve iletişim bilgileri.'),
+  'todo': tx('Bireysel ve ekip görevlerini panoda planla.'),
+  'mag': tx('Ürün duyuruları, başarılar ve kültürümüzden anlar.'),
+  'akademi': tx('Kısa eğitimler, videolar ve testlerle ustalaş; sertifikanı al.'),
+  'idea': tx('Eklenmesini istediğin özellikleri öner.'),
+  'feedback': tx('Hata, şikayet, övgü veya önerini paylaş.'),
+  'skor': tx('Sana gönderilen anketleri cevapla, sonuçlara katkı ver.'),
+  'search': tx('Formu, kişiyi, haberi bul ya da sor; cevap kaynaklarıyla gelsin.'),
 };
 
 /// Modülü açar: yerli ekranı varsa o, yoksa WebView. Modül listede yoksa [path] ile WebView açılır.
@@ -296,20 +298,20 @@ void clubToast(BuildContext context, String message, {bool error = false}) {
 String clubRoleLabel(String role) {
   final key = role.trim().toLowerCase().replaceAll(RegExp(r'[\s_\-]+'), ' ');
   return switch (key) {
-    'admin' || 'administrator' => 'Yönetici',
-    'super admin' || 'superadmin' => 'Süper Yönetici',
-    'user' || 'users' => 'Kullanıcı',
-    'member' => 'Üye',
-    'new member' => 'Yeni Üye',
-    'editor' => 'Editör',
-    'moderator' => 'Moderatör',
-    'manager' => 'Müdür',
-    'viewer' => 'İzleyici',
-    'guest' => 'Misafir',
-    'developer' || 'dev' => 'Geliştirici',
-    'owner' => 'Sahip',
-    'support' => 'Destek',
-    'advanced' || 'advanced user' => 'İleri Kullanıcı',
+    'admin' || 'administrator' => tx('Yönetici'),
+    'super admin' || 'superadmin' => tx('Süper Yönetici'),
+    'user' || 'users' => tx('Kullanıcı'),
+    'member' => tx('Üye'),
+    'new member' => tx('Yeni Üye'),
+    'editor' => tx('Editör'),
+    'moderator' => tx('Moderatör'),
+    'manager' => tx('Müdür'),
+    'viewer' => tx('İzleyici'),
+    'guest' => tx('Misafir'),
+    'developer' || 'dev' => tx('Geliştirici'),
+    'owner' => tx('Sahip'),
+    'support' => tx('Destek'),
+    'advanced' || 'advanced user' => tx('İleri Kullanıcı'),
     _ => role.trim(),
   };
 }
@@ -324,7 +326,7 @@ bool _openMagPath(BuildContext context, SessionController session, ArconAppConfi
       session.modules.where((m) => m.key == 'mag').firstOrNull ??
       ArconModule(
         key: 'mag',
-        title: 'ARCON MAG',
+        title: tx('ARCON MAG'),
         group: 'main',
         icon: 'news',
         render: 'webview',
@@ -370,8 +372,18 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
   final page = uri.path.replaceAll('.php', '').replaceAll(RegExp(r'^/+'), '').replaceAll(RegExp(r'^app/'), '');
   void open(BuildContext ctx, String p, String t) => clubOpen(ctx, session: session, config: config, path: p, title: t);
   final Widget? screen = switch (page) {
-    'arcon-people' || 'arcon-people-demo' => PeopleScreen(session: session, config: config),
-    'arcon-people_profil' => PeopleScreen(session: session, config: config, openUserId: int.tryParse(uri.queryParameters['id'] ?? '')),
+    'arcon-people' || 'arcon-people-demo' => PeopleScreen(
+      session: session,
+      config: config,
+      initialDept: uri.queryParameters['dept'],
+      initialBrand: uri.queryParameters['marka'],
+    ),
+    'arcon-people_profil' => PeopleScreen(
+      session: session,
+      config: config,
+      openUserId: int.tryParse(uri.queryParameters['id'] ?? ''),
+      openRosterId: int.tryParse(uri.queryParameters['rid'] ?? ''),
+    ),
     'arcon-idea' => FeedbackScreen(session: session, config: config, kind: 'idea'),
     'arcon-idea_admin' => FeedbackScreen(session: session, config: config, kind: 'idea', openInbox: true),
     'arcon-feedback' => FeedbackScreen(session: session, config: config, kind: 'feedback'),
@@ -386,6 +398,15 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
       config: config,
       onOpenPath: open,
       initialTab: switch (uri.queryParameters['view']) { 'yol' || 'yol-haritam' => 1, 'ilerleme' => 2, 'liderlik' || 'siralama' => 3, _ => 0 },
+      // Web menüsündeki kategori bağlantıları: ?cat=ai#akCatalog, #akComingClub / Connect / Brand / Welcome / Ai
+      initialTrack: switch (uri.fragment) {
+        'akComingClub' => 'club',
+        'akComingConnect' => 'connect',
+        'akComingBrand' => 'brand',
+        'akComingWelcome' => 'welcome',
+        'akComingAi' => 'ai',
+        _ => uri.queryParameters['cat'],
+      },
     ),
     'ai-akademi_detay' when (uri.queryParameters['m'] ?? '').isNotEmpty =>
       AkademiModuleScreen(session: session, config: config, slug: uri.queryParameters['m']!, onOpenPath: open),
@@ -408,6 +429,13 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
     // Anket bağlantısı (Arconnect mesajı / mail): arcon-skor_cevapla?id=
     'arcon-skor_cevapla' when int.tryParse(uri.queryParameters['id'] ?? '') != null =>
       SkorFormScreen(session: session, formId: int.parse(uri.queryParameters['id']!)),
+    // Web ?yeni=1&sablon= / ?duzenle= / ?sonuc= bağlantıları
+    'arcon-skor_anketler' when int.tryParse(uri.queryParameters['sonuc'] ?? '') != null =>
+      SkorFormResultsScreen(session: session, formId: int.parse(uri.queryParameters['sonuc']!)),
+    'arcon-skor_anketler' when int.tryParse(uri.queryParameters['duzenle'] ?? '') != null =>
+      SkorFormEditScreen(session: session, formId: int.parse(uri.queryParameters['duzenle']!)),
+    'arcon-skor_anketler' when uri.queryParameters.containsKey('yeni') =>
+      SkorFormEditScreen(session: session, template: uri.queryParameters['sablon'] ?? ''),
     'arcon-skor_anketler' => SkorFormsAdminScreen(session: session, config: config),
     'arcon-store' => StoreHomeScreen(session: session, config: config, openStoreId: int.tryParse(uri.queryParameters['s'] ?? '')),
     'kariyer' || 'kariyer_admin' || 'kariyer/basvurular' =>

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../ui/mono.dart';
 import '../ui/motion.dart';
+import '../i18n/i18n.dart';
 
 /// Yönetim panellerinin ortak parçaları.
 
@@ -31,8 +32,8 @@ Future<bool> pConfirm(BuildContext context, String title, String text, {String o
         title: Text(title),
         content: Text(text),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Vazgeç')),
-          CupertinoDialogAction(isDestructiveAction: destructive, isDefaultAction: !destructive, onPressed: () => Navigator.of(ctx).pop(true), child: Text(ok)),
+          CupertinoDialogAction(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tx('Vazgeç'))),
+          CupertinoDialogAction(isDestructiveAction: destructive, isDefaultAction: !destructive, onPressed: () => Navigator.of(ctx).pop(true), child: Text(tx(ok))),
         ],
       ),
     ) ??

@@ -8,6 +8,7 @@ import '../ui/mono.dart';
 import '../ui/motion.dart';
 import '../ui/native_fallback.dart';
 import '../ui/skeleton.dart';
+import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
@@ -46,7 +47,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
       await widget.session.handleError(e);
       if (!mounted) return;
       if (_data == null && serverLacksApi(e)) {
-        openWebFallback(context, session: widget.session, config: widget.config, title: 'ARCON SCORE', path: 'arcon-skor', replace: true);
+        openWebFallback(context, session: widget.session, config: widget.config, title: tx('ARCON SCORE'), path: 'arcon-skor', replace: true);
         return;
       }
       setState(() => _error = e.message);
@@ -64,7 +65,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
       final d = _data;
       final done = d != null && _i(d['total']) > 0 && _i(d['answered']) >= _i(d['total']);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(done ? 'Teşekkürler, tüm başlıkları puanladın.' : 'Grup kaydedildi; diğer gruplara devam edebilirsin.'),
+        content: Text(done ? tx('Teşekkürler, tüm başlıkları puanladın.') : tx('Grup kaydedildi; diğer gruplara devam edebilirsin.')),
       ));
     }
   }
@@ -87,7 +88,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
                 child: Row(
                   children: [
                     IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.arrow_back_rounded, color: c.ink)),
-                    Text('ARCON SCORE', style: c.text(19, weight: FontWeight.w800, spacing: 0.4)),
+                    Text(tx('ARCON SCORE'), style: c.text(19, weight: FontWeight.w800, spacing: 0.4)),
                   ],
                 ),
               ),
@@ -119,9 +120,9 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
         const SizedBox(height: 70),
         Icon(Icons.star_outline_rounded, size: 46, color: c.faint),
         const SizedBox(height: 12),
-        Center(child: Text('Şu an açık bir anket yok', style: c.text(16, weight: FontWeight.w700))),
+        Center(child: Text(tx('Şu an açık bir anket yok'), style: c.text(16, weight: FontWeight.w700))),
         const SizedBox(height: 4),
-        Center(child: Text('Yeni dönem başladığında burada görünür.', style: c.text(13, color: c.muted))),
+        Center(child: Text(tx('Yeni dönem başladığında burada görünür.'), style: c.text(13, color: c.muted))),
         ..._history(c, d),
       ];
 
@@ -142,12 +143,12 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trUpper('AI-Durum Anketi'), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
+            Text(trUpper(tx('AI-Durum Anketi')), style: c.text(10.5, weight: FontWeight.w700, color: fg.withValues(alpha: 0.6), spacing: 1.2)),
             const SizedBox(height: 4),
             Text('${round['period_label']}', style: c.text(24, weight: FontWeight.w800, color: fg, spacing: -0.6)),
             const SizedBox(height: 6),
             Text(
-              'Bir gruba gir, gruptaki tüm soruları 1–5 arası puanla. $answered/$total tamamlandı.',
+              tx('Bir gruba gir, gruptaki tüm soruları 1–5 arası puanla. {0}/{1} tamamlandı.', [answered, total]),
               style: c.text(13, color: fg.withValues(alpha: 0.75), height: 1.45),
             ),
             const SizedBox(height: 14),
@@ -166,13 +167,13 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
       if (groups.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 30),
-          child: Center(child: Text('Bu dönemde henüz soru yok', style: c.text(14, color: c.muted))),
+          child: Center(child: Text(tx('Bu dönemde henüz soru yok'), style: c.text(14, color: c.muted))),
         )
       else
         for (final g in groups) ...[_groupTile(c, g), const SizedBox(height: 10)],
       ..._history(c, d),
       const SizedBox(height: 16),
-      Text('Daha iyi bir AI deneyimi için geri bildirimin çok değerli.', textAlign: TextAlign.center, style: c.text(12.5, color: c.faint)),
+      Text(tx('Daha iyi bir AI deneyimi için geri bildirimin çok değerli.'), textAlign: TextAlign.center, style: c.text(12.5, color: c.faint)),
     ];
   }
 
@@ -206,7 +207,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(trUpper('Grup'), style: c.text(9.5, weight: FontWeight.w700, color: c.muted, spacing: 1)),
+                      Text(trUpper(tx('Grup')), style: c.text(9.5, weight: FontWeight.w700, color: c.muted, spacing: 1)),
                       const SizedBox(height: 2),
                       Text('${g['label']}', style: c.text(15.5, weight: FontWeight.w800)),
                       const SizedBox(height: 8),
@@ -219,7 +220,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Text('$done/$total soru', style: c.text(12, weight: FontWeight.w600, color: c.muted)),
+                          Text(tx('{0}/{1} soru', [done, total]), style: c.text(12, weight: FontWeight.w600, color: c.muted)),
                         ],
                       ),
                     ],
@@ -242,7 +243,7 @@ class _SkorAiDurumScreenState extends State<SkorAiDurumScreen> {
       const SizedBox(height: 22),
       Row(
         children: [
-          Text(trUpper('Geçmiş puanların'), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
+          Text(trUpper(tx('Geçmiş puanların')), style: c.text(11, weight: FontWeight.w700, color: c.muted, spacing: 1.2)),
           const SizedBox(width: 10),
           Expanded(child: Container(height: 1, color: c.line)),
         ],
@@ -289,7 +290,7 @@ class _SkorGroupScreenState extends State<_SkorGroupScreen> {
 
   Future<void> _save() async {
     if (_scores.length < _qs.length) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${_qs.length - _scores.length} soru puanlanmadı')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tx('{0} soru puanlanmadı', [_qs.length - _scores.length]))));
       return;
     }
     setState(() => _saving = true);
@@ -346,7 +347,7 @@ class _SkorGroupScreenState extends State<_SkorGroupScreen> {
                 separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (_, i) {
                   if (i == 0) {
-                    return Text('1 = Çok düşük · 5 = Çok yüksek', style: c.text(12.5, color: c.muted));
+                    return Text(tx('1 = Çok düşük · 5 = Çok yüksek'), style: c.text(12.5, color: c.muted));
                   }
                   return _question(c, i, _qs[i - 1]);
                 },
@@ -357,7 +358,7 @@ class _SkorGroupScreenState extends State<_SkorGroupScreen> {
               decoration: BoxDecoration(color: c.bg, border: Border(top: BorderSide(color: c.line))),
               child: Opacity(
                 opacity: done < _qs.length ? 0.5 : 1,
-                child: c.primaryButton(_wasComplete ? 'Güncelle' : 'Kaydet', busy: _saving, onPressed: _save),
+                child: c.primaryButton(_wasComplete ? tx('Güncelle') : tx('Kaydet'), busy: _saving, onPressed: _save),
               ),
             ),
           ],
@@ -395,7 +396,7 @@ class _SkorGroupScreenState extends State<_SkorGroupScreen> {
                 Semantics(
                   button: true,
                   selected: score == s,
-                  label: '$s yıldız',
+                  label: tx('{0} yıldız', [s]),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
@@ -420,9 +421,9 @@ class _SkorGroupScreenState extends State<_SkorGroupScreen> {
           ),
           Row(
             children: [
-              Text('Çok düşük', style: c.text(11, color: c.faint)),
+              Text(tx('Çok düşük'), style: c.text(11, color: c.faint)),
               const Spacer(),
-              Text('Çok yüksek', style: c.text(11, color: c.faint)),
+              Text(tx('Çok yüksek'), style: c.text(11, color: c.faint)),
             ],
           ),
         ],
