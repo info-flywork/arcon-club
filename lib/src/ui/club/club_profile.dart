@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
+import 'package:share_plus/share_plus.dart';
 
 import '../../api/api_client.dart';
 import '../../api/models.dart';
@@ -15,6 +16,7 @@ import '../../push/push_service.dart';
 import '../mono.dart';
 import '../skeleton.dart';
 import '../external_app.dart';
+import '../linked_devices_screen.dart';
 import '../locale_scope.dart';
 import '../theme_scope.dart';
 import 'club_common.dart';
@@ -254,6 +256,23 @@ class ClubProfileState extends State<ClubProfile> {
           _group(c, [
             _row(c, Icons.badge_outlined, tx('Bilgilerini düzenle'), sub: tx('Kullanıcı adı ve e-posta'), onTap: _editInfo),
             _row(c, Icons.lock_outline_rounded, tx('Şifre değiştir'), sub: tx('En az 8 karakter'), onTap: _changePassword),
+            _row(
+              c,
+              Icons.qr_code_scanner_rounded,
+              tx('Bağlı cihazlar'),
+              sub: tx('Web panele QR ile giriş'),
+              onTap: () => LinkedDevicesScreen.open(context, _s),
+            ),
+            // Chrome uzantısı telefona kurulmaz: bağlantı bilgisayara gönderilsin diye paylaşılır.
+            // Uzantıyı bağlamış olanlarda görünmez.
+            if (!(_s.user?.extLinked ?? false))
+              _row(
+                c,
+                Iconsax.monitor_copy,
+                tx('Chrome uzantısı'),
+                sub: tx('Bilgisayarındaki tarayıcıya ekle — bağlantıyı gönder'),
+                onTap: _shareExtension,
+              ),
             _row(
               c,
               c.dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
@@ -588,6 +607,15 @@ class ClubProfileState extends State<ClubProfile> {
   );
 
   /// TR | EN seçici: seçim hesaba yazılır (web de aynı dile geçer), uygulama yeni dille açılır.
+  static const _extensionUrl = 'https://chromewebstore.google.com/detail/arcon-ai/begaokbigbpfeahodicdmapebocdpemh';
+
+  void _shareExtension() {
+    SharePlus.instance.share(ShareParams(
+      text: tx('ARCON AI Chrome uzantısı: {0}', [_extensionUrl]),
+      subject: 'ARCON AI',
+    ));
+  }
+
   Widget _langSwitch(ArconMono c) {
     final locale = ArconLocaleScope.maybeOf(context);
     Widget opt(String code, String label) {

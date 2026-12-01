@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
 import '../auth/session_controller.dart';
+import '../i18n/i18n.dart';
 import '../ui/mono.dart';
 import '../ui/skeleton.dart';
-import '../i18n/i18n.dart';
 
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
@@ -75,8 +75,9 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
           (j['types'] as List).isEmpty) {
         if (mounted) {
           setState(
-            () => _error =
-                tx('Anket editörü sunucuda henüz güncel değil. Biraz sonra tekrar dene.'),
+            () => _error = tx(
+              'Anket editörü sunucuda henüz güncel değil. Biraz sonra tekrar dene.',
+            ),
           );
         }
         return;
@@ -201,8 +202,13 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
         builder: (ctx) => AlertDialog(
           title: Text(tx('Anket yayınlansın mı?')),
           content: Text(
-            tx('“{0}” {1} kişiye Arconnect mesajı ve mail olarak gidecek. Yayınlanan anketin soruları değiştirilemez.',
-                [_title.trim().isEmpty ? tx('Adsız anket') : _title.trim(), _targetCount]),
+            tx(
+              '“{0}” {1} kişiye Arconnect mesajı ve mail olarak gidecek. Yayınlanan anketin soruları değiştirilemez.',
+              [
+                _title.trim().isEmpty ? tx('Adsız anket') : _title.trim(),
+                _targetCount,
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -233,7 +239,9 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              tx('Anket yayınlandı; kişilere Arconnect mesajı ve mail gidiyor.'),
+              tx(
+                'Anket yayınlandı; kişilere Arconnect mesajı ve mail gidiyor.',
+              ),
             ),
           ),
         );
@@ -438,7 +446,10 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
       maxLines: 5,
       style: c.text(14.5, color: c.muted),
       cursorColor: c.ink,
-      decoration: _dec(c, tx('Açıklama (isteğe bağlı)')).copyWith(counterText: ''),
+      decoration: _dec(
+        c,
+        tx('Açıklama (isteğe bağlı)'),
+      ).copyWith(counterText: ''),
       onChanged: (v) => _touch(() => _desc = v),
     ),
   ]);
@@ -683,7 +694,10 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(tx('Soru türü'), style: c.text(15, weight: FontWeight.w800)),
+                Text(
+                  tx('Soru türü'),
+                  style: c.text(15, weight: FontWeight.w800),
+                ),
                 const SizedBox(height: 6),
                 for (final t in _types)
                   ListTile(
@@ -786,10 +800,15 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
           ),
           icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
           label: Text(
-            _audUsers.isEmpty ? tx('Kişi seç') : tx('{0} kişi seçili', [_audUsers.length]),
+            _audUsers.isEmpty
+                ? tx('Kişi seç')
+                : tx('{0} kişi seçili', [_audUsers.length]),
           ),
         ),
-      Text(tx('{0} kişiye gidecek', [_targetCount]), style: c.text(12.5, color: c.muted)),
+      Text(
+        tx('{0} kişiye gidecek', [_targetCount]),
+        style: c.text(12.5, color: c.muted),
+      ),
       const Divider(height: 24),
       Row(
         children: [
@@ -797,7 +816,10 @@ class _SkorFormEditScreenState extends State<SkorFormEditScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tx('Anonim'), style: c.text(14.5, weight: FontWeight.w700)),
+                Text(
+                  tx('Anonim'),
+                  style: c.text(14.5, weight: FontWeight.w700),
+                ),
                 Text(
                   tx('Sonuçlarda isimler görünmez'),
                   style: c.text(12.5, color: c.muted),

@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:arcon_club/arcon_core.dart';
 import 'package:arcon_club/src/ui/login_screen.dart';
 import 'package:arcon_club/src/ui/phone_tr.dart';
+import 'package:arcon_club/src/auth/install_id.dart';
 import 'package:arcon_club/src/auth/phone_verifier.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -36,6 +38,12 @@ class _FakeVerifier implements PhoneVerifier {
 
 /// ARCONNECT'teki giriş ekranının aynısı: kullanıcı adı/şifre, Microsoft, telefon (SMS) ve kayıt.
 void main() {
+  setUp(() {
+    // Kurulum kimliği güvenli depoda; testte bellek içi sahte depo
+    FlutterSecureStorage.setMockInitialValues({});
+    InstallId.resetForTest();
+  });
+
   late _FakeVerifier verifier;
   late List<http.Request> calls;
 
@@ -112,6 +120,7 @@ void main() {
     final body = jsonDecode(login.body) as Map<String, dynamic>;
     expect(body['id_token'], 'firebase-id-token');
     expect(body['app'], 'club');
+    expect(body['install_id'], matches(RegExp(r'^[0-9a-f]{32}$'))); // aynı kurulumun eski oturumu kapansın diye
     expect(verifier.wasReset, isTrue); // Firebase oturumu kapatıldı
     // webdeki gibi biçimlendirildi
     expect(t.widget<TextField>(find.widgetWithText(TextField, 'Cep telefonu')).controller!.text, '533 123 45 67');

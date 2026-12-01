@@ -7,6 +7,7 @@ import '../mag/mag_models.dart';
 import '../i18n/i18n.dart';
 import 'api_cache.dart';
 import 'models.dart';
+import '../auth/install_id.dart';
 
 /// Sunucunun döndürdüğü hata (`{"ok":false,"error":{"code","message"}}`) ya da bağlantı hatası.
 class ArconApiException implements Exception {
@@ -139,6 +140,7 @@ class ArconApi {
       'password': password,
       'app': appKey,
       'device_name': deviceName,
+      ...await InstallId.field(),
     });
     return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
   }
@@ -149,6 +151,7 @@ class ArconApi {
       'code': code,
       'app': appKey,
       'device_name': deviceName,
+      ...await InstallId.field(),
     });
     return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
   }
@@ -165,6 +168,7 @@ class ArconApi {
       'code': code,
       'app': appKey,
       'device_name': deviceName,
+      ...await InstallId.field(),
     });
     return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
   }
@@ -200,6 +204,7 @@ class ArconApi {
       'id_token': idToken,
       'app': appKey,
       'device_name': deviceName,
+      ...await InstallId.field(),
     });
     return LoginResult(j['token'] as String, ArconUser.fromJson(j['user'] as Map<String, dynamic>));
   }
@@ -238,6 +243,25 @@ class ArconApi {
   }
 
   Future<void> logout() => _post('logout');
+
+  /// Web giriş QR'ını onaylar (`POST /api/v1/qr_login_approve`). QR: `arcon-login:<32hex>`.
+  Future<void> approveQrLogin(String qrOrCode) => _post('qr_login_approve', {'qr': qrOrCode});
+
+  /// Bağlı oturumlar (Hesap › Bağlı cihazlar). Endpoint yoksa boş liste döner.
+  Future<List<Map<String, dynamic>>> listLinkedDevices() async {
+    try {
+      final j = await _get('linked_devices');
+      final raw = j['devices'];
+      if (raw is! List) return const [];
+      return raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList(growable: false);
+    } on ArconApiException catch (e) {
+      if (e.code == 'bad_response' || e.status == 404 || e.code == 'not_found') return const [];
+      rethrow;
+    }
+  }
+
+  /// Belirli bir bağlı oturumu kapatır.
+  Future<void> revokeLinkedDevice(String id) => _post('linked_devices', {'action': 'revoke', 'id': id});
 
   /// Oturumdaki hesabı kalıcı olarak siler (`DELETE /api/v1/profile`).
   Future<void> deleteAccount() =>

@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../api/models.dart';
 import '../auth/session_controller.dart';
 import '../config.dart';
+import 'linked_devices_screen.dart';
 import 'module_webview.dart';
 import 'theme.dart';
 import 'theme_scope.dart';
@@ -103,6 +104,10 @@ Future<void> showAccountMenu(
               );
               ModuleScreen.open(nav.context, m, session, config);
             },
+            onLinkedDevices: () {
+              Navigator.of(ctx).pop();
+              LinkedDevicesScreen.open(nav.context, session);
+            },
             onLogout: () {
               Navigator.of(ctx).pop();
               session.logout();
@@ -130,6 +135,7 @@ class _AccountMenuCard extends StatelessWidget {
     required this.theme,
     required this.maxHeight,
     required this.onOpen,
+    required this.onLinkedDevices,
     required this.onLogout,
   });
 
@@ -137,6 +143,7 @@ class _AccountMenuCard extends StatelessWidget {
   final ArconThemeController theme;
   final double maxHeight;
   final ValueChanged<AccountMenuItem> onOpen;
+  final VoidCallback onLinkedDevices;
   final VoidCallback onLogout;
 
   @override
@@ -256,6 +263,15 @@ class _AccountMenuCard extends StatelessWidget {
                   ),
                 ),
                 ...rows,
+                // Web panele QR ile giriş (ARCONNECT'teki "Bağlı cihazlar" ile aynı akış)
+                _row(
+                  dark: dark,
+                  onTap: onLinkedDevices,
+                  child: Text(
+                    tx('Bağlı cihazlar'),
+                    style: _mont(13.76, FontWeight.w400, ink),
+                  ),
+                ),
                 _row(
                   dark: dark,
                   onTap: () => theme.toggle(context),

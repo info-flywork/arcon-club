@@ -27,6 +27,14 @@ import '../i18n/i18n.dart';
 
 /// ARCONNECT'te ARCON AI — WhatsApp'taki Meta AI sohbeti gibi: karşılama + öneri kartları,
 /// balonlu sohbet, geçmiş ve gizli sohbet. Webdeki ARCON AI ile aynı hesap ve aynı sohbetler.
+
+/// "ARCON AI" yanındaki onay rozeti: marka renk geçişi (ARCONNECT ile aynı).
+Shader _aiBadgeShader(Rect bounds) => const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [ArconAiLogo.magenta, ArconAiLogo.violet],
+    ).createShader(bounds);
+
 class TalkAiScreen extends StatefulWidget {
   const TalkAiScreen({
     super.key,
@@ -444,7 +452,11 @@ class _TalkAiScreenState extends State<TalkAiScreen> {
               Row(children: [
                 Flexible(child: Text(tx('ARCON AI'), maxLines: 1, style: talkText(17, FontWeight.w600, c.ink, height: 1.25))),
                 const SizedBox(width: 4),
-                const Icon(CupertinoIcons.checkmark_seal_fill, size: 16, color: ArconAiLogo.purple),
+                const ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: _aiBadgeShader,
+                  child: Icon(CupertinoIcons.checkmark_seal_fill, size: 16, color: Colors.white),
+                ),
               ]),
               if (p != null)
                 Row(mainAxisSize: MainAxisSize.min, children: [

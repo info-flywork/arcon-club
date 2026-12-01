@@ -7,18 +7,25 @@ import '../../api/api_client.dart';
 import '../../api/models.dart';
 import '../../auth/session_controller.dart';
 import '../../config.dart';
+import '../../i18n/i18n.dart';
 import '../home_screen.dart' show WebModuleIcon;
 import '../mono.dart';
 import '../skeleton.dart';
 import 'club_common.dart';
+import 'club_home_v2.dart';
 import 'club_notifications.dart';
-import '../../i18n/i18n.dart';
 
 /// Yerli ana sayfa — webdeki Dashboard'un (dashboard.php) karşılığı:
 /// selamlama, durum kartları, ürün kartları, yönetici özeti ve AI modülleri.
 /// `/api/v1/dashboard` yoksa (eski sunucu) ürün kartları modül listesinden kurulur.
 class ClubDashboard extends StatefulWidget {
-  const ClubDashboard({super.key, required this.session, required this.config, required this.onOpenModules, required this.onOpenProfile});
+  const ClubDashboard({
+    super.key,
+    required this.session,
+    required this.config,
+    required this.onOpenModules,
+    required this.onOpenProfile,
+  });
 
   final SessionController session;
   final ArconAppConfig config;
@@ -50,9 +57,14 @@ class ClubDashboardState extends State<ClubDashboard> {
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ClubNotificationsScreen(session: widget.session, config: widget.config),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ClubNotificationsScreen(
+          session: widget.session,
+          config: widget.config,
+        ),
+      ),
+    );
     if (mounted) _loadUnread();
   }
 
@@ -109,7 +121,11 @@ class ClubDashboardState extends State<ClubDashboard> {
   }
 
   Future<void> _refresh() async {
-    await Future.wait([load(force: true), _loadUnread(), widget.session.refreshModules(force: true).catchError((_) {})]);
+    await Future.wait([
+      load(force: true),
+      _loadUnread(),
+      widget.session.refreshModules(force: true).catchError((_) {}),
+    ]);
   }
 
   void _open({String? key, String? path, String? title}) {
@@ -117,7 +133,14 @@ class ClubDashboardState extends State<ClubDashboard> {
       widget.onOpenModules();
       return;
     }
-    clubOpen(context, session: widget.session, config: widget.config, key: key, path: path, title: title);
+    clubOpen(
+      context,
+      session: widget.session,
+      config: widget.config,
+      key: key,
+      path: path,
+      title: title,
+    );
   }
 
   List<DashboardFeature> get _features {
@@ -127,7 +150,11 @@ class ClubDashboardState extends State<ClubDashboard> {
     return [
       for (final m in widget.session.modules)
         if (m.group == 'main' && m.key != 'dashboard')
-          DashboardFeature(key: m.key, name: clubShortName(m.title), description: clubFeatureFallbackText[m.key] ?? m.description),
+          DashboardFeature(
+            key: m.key,
+            name: clubShortName(m.title),
+            description: clubFeatureFallbackText[m.key] ?? m.description,
+          ),
     ];
   }
 
@@ -135,21 +162,28 @@ class ClubDashboardState extends State<ClubDashboard> {
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
     final user = widget.session.user;
-    final ai = widget.session.modules.where((m) => m.group == 'ai_modules').toList();
+    final ai = widget.session.modules
+        .where((m) => m.group == 'ai_modules')
+        .toList();
     final notices = _data?.notices ?? const <DashboardNotice>[];
     final admin = _data?.admin;
     final pad = MediaQuery.paddingOf(context);
+    // Yeni ana sayfa (önizleme kullanıcıları): duyuru kartları ve ürün ızgarası yerine slider + "Tüm modüller"
+    final home = _data?.home;
+    final v2 = home != null && home.products.isNotEmpty;
 
     return RefreshIndicator(
       color: c.ink,
       backgroundColor: c.bg,
       onRefresh: _refresh,
       child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: ClampingScrollPhysics(),
+        ),
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, pad.top + 14, 20, 0),
+              padding: EdgeInsets.fromLTRB(20, pad.top + 10, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -158,14 +192,24 @@ class ClubDashboardState extends State<ClubDashboard> {
                       ArconClubMark(c: c, color: c.ink),
                       const Spacer(),
                       // ARCON SEARCH yetkisi varsa üstte arama
-                      if (widget.session.modules.any((m) => m.key == 'search')) ...[
+                      if (widget.session.modules.any(
+                        (m) => m.key == 'search',
+                      )) ...[
                         Material(
                           color: c.field,
                           shape: CircleBorder(side: BorderSide(color: c.line)),
                           child: InkWell(
                             customBorder: const CircleBorder(),
                             onTap: () => _open(key: 'search'),
-                            child: SizedBox(width: 38, height: 38, child: Icon(Icons.search_rounded, size: 20, color: c.ink)),
+                            child: SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: Icon(
+                                Icons.search_rounded,
+                                size: 20,
+                                color: c.ink,
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -173,17 +217,29 @@ class ClubDashboardState extends State<ClubDashboard> {
                       // Bildirimler (okunmamış sayısıyla) — arama ile profil arasında
                       Semantics(
                         button: true,
-                        label: _unreadNotifs > 0 ? tx('Bildirimler, {0} okunmamış', [_unreadNotifs]) : tx('Bildirimler'),
+                        label: _unreadNotifs > 0
+                            ? tx('Bildirimler, {0} okunmamış', [_unreadNotifs])
+                            : tx('Bildirimler'),
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
                             Material(
                               color: c.field,
-                              shape: CircleBorder(side: BorderSide(color: c.line)),
+                              shape: CircleBorder(
+                                side: BorderSide(color: c.line),
+                              ),
                               child: InkWell(
                                 customBorder: const CircleBorder(),
                                 onTap: _openNotifications,
-                                child: SizedBox(width: 38, height: 38, child: Icon(Iconsax.notification_copy, size: 20, color: c.ink)),
+                                child: SizedBox(
+                                  width: 38,
+                                  height: 38,
+                                  child: Icon(
+                                    Iconsax.notification_copy,
+                                    size: 20,
+                                    color: c.ink,
+                                  ),
+                                ),
                               ),
                             ),
                             if (_unreadNotifs > 0)
@@ -192,12 +248,30 @@ class ClubDashboardState extends State<ClubDashboard> {
                                 top: -3,
                                 child: IgnorePointer(
                                   child: Container(
-                                    constraints: const BoxConstraints(minWidth: 18),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 18,
+                                    ),
                                     height: 18,
-                                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                    ),
                                     alignment: Alignment.center,
-                                    decoration: BoxDecoration(color: const Color(0xFFE5332A), borderRadius: BorderRadius.circular(9), border: Border.all(color: c.bg, width: 2)),
-                                    child: Text(_unreadNotifs > 9 ? '9+' : '$_unreadNotifs', style: c.text(10, weight: FontWeight.w800, color: Colors.white, height: 1)),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE5332A),
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: c.bg, width: 2),
+                                    ),
+                                    child: Text(
+                                      _unreadNotifs > 9
+                                          ? '9+'
+                                          : '$_unreadNotifs',
+                                      style: c.text(
+                                        10,
+                                        weight: FontWeight.w800,
+                                        color: Colors.white,
+                                        height: 1,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -211,50 +285,83 @@ class ClubDashboardState extends State<ClubDashboard> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 6),
                   Text(
-                    _greeting(),
-                    style: c.text(14, weight: FontWeight.w500, color: c.muted),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    user?.username ?? '',
+                    '${_greeting()} ${user?.username ?? ''}'.trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: c.text(24, weight: FontWeight.w800, height: 1.15, spacing: -0.6),
+                    style: c.text(16, weight: FontWeight.w600, color: c.ink),
                   ),
-                  const SizedBox(height: 4),
-                  Text(_today(), style: c.text(12.5, color: c.faint)),
                 ],
               ),
             ),
           ),
-          if (notices.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 22)),
+          if (v2) ...[
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            SliverToBoxAdapter(
+              child: ClubHomeSlider(
+                products: home.products,
+                onOpen: (k) => _open(key: k),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: ClubHomeBento(
+                  products: home.products,
+                  order: home.order,
+                  onOpen: (k) => _open(key: k),
+                ),
+              ),
+            ),
+          ] else if (notices.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: SizedBox(height: 12)),
             SliverToBoxAdapter(child: _noticeCarousel(c, notices)),
           ] else if (_loading)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-                child: const Shimmer(child: SkeletonBox(width: double.infinity, height: 152, radius: 22)),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: const Shimmer(
+                  child: SkeletonBox(
+                    width: double.infinity,
+                    height: 152,
+                    radius: 22,
+                  ),
+                ),
               ),
             ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
-            sliver: SliverToBoxAdapter(child: ClubSectionTitle(tx('Ürünler'))),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 140),
-              delegate: SliverChildBuilderDelegate((context, i) => _featureCard(c, _features[i]), childCount: _features.length),
+          if (!v2) ...[
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+              sliver: SliverToBoxAdapter(
+                child: ClubSectionTitle(tx('Ürünler')),
+              ),
             ),
-          ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 140,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => _featureCard(c, _features[i]),
+                  childCount: _features.length,
+                ),
+              ),
+            ),
+          ],
           if (ai.isNotEmpty) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
               sliver: SliverToBoxAdapter(
-                child: ClubSectionTitle(tx('AI Modüllerim'), action: tx('Tümü'), onAction: widget.onOpenModules),
+                child: ClubSectionTitle(
+                  tx('AI Modüllerim'),
+                  action: tx('Tümü'),
+                  onAction: widget.onOpenModules,
+                ),
               ),
             ),
             SliverToBoxAdapter(
@@ -273,7 +380,9 @@ class ClubDashboardState extends State<ClubDashboard> {
           if (admin != null) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
-              sliver: SliverToBoxAdapter(child: ClubSectionTitle(tx('Yönetim'))),
+              sliver: SliverToBoxAdapter(
+                child: ClubSectionTitle(tx('Yönetim')),
+              ),
             ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -292,13 +401,6 @@ class ClubDashboardState extends State<ClubDashboard> {
     if (h < 12) return tx('Günaydın,');
     if (h < 18) return tx('İyi günler,');
     return tx('İyi akşamlar,');
-  }
-
-  String _today() {
-    final days = [tx('Pazartesi'), tx('Salı'), tx('Çarşamba'), tx('Perşembe'), tx('Cuma'), tx('Cumartesi'), tx('Pazar')];
-    final months = [tx('Ocak'), tx('Şubat'), tx('Mart'), tx('Nisan'), tx('Mayıs'), tx('Haziran'), tx('Temmuz'), tx('Ağustos'), tx('Eylül'), tx('Ekim'), tx('Kasım'), tx('Aralık')];
-    final d = DateTime.now();
-    return '${d.day} ${months[d.month - 1]} ${d.year}, ${days[d.weekday - 1]}';
   }
 
   Widget _noticeCarousel(ArconMono c, List<DashboardNotice> notices) {
@@ -320,7 +422,10 @@ class ClubDashboardState extends State<ClubDashboard> {
               itemCount: notices.length,
               onPageChanged: (i) => setState(() => _noticePage = i),
               itemBuilder: (context, i) => Padding(
-                padding: EdgeInsets.only(left: i == 0 ? 20 : 5, right: i == notices.length - 1 ? 20 : 5),
+                padding: EdgeInsets.only(
+                  left: i == 0 ? 20 : 5,
+                  right: i == notices.length - 1 ? 20 : 5,
+                ),
                 child: _noticeCard(c, notices[i], inverted: i == 0),
               ),
             ),
@@ -337,7 +442,10 @@ class ClubDashboardState extends State<ClubDashboard> {
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   width: i == _noticePage ? 18 : 6,
                   height: 6,
-                  decoration: BoxDecoration(color: i == _noticePage ? c.ink : c.line, borderRadius: BorderRadius.circular(3)),
+                  decoration: BoxDecoration(
+                    color: i == _noticePage ? c.ink : c.line,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
             ],
           ),
@@ -373,13 +481,24 @@ class ClubDashboardState extends State<ClubDashboard> {
                       trUpper(n.kicker),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: c.text(10, weight: FontWeight.w700, color: soft, spacing: 1),
+                      style: c.text(
+                        10,
+                        weight: FontWeight.w700,
+                        color: soft,
+                        spacing: 1,
+                      ),
                     ),
                   ),
                   if (n.count > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(color: fg, borderRadius: BorderRadius.circular(999)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: fg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       child: Text(
                         '${n.count}',
                         style: c.text(10.5, weight: FontWeight.w700, color: bg),
@@ -392,7 +511,13 @@ class ClubDashboardState extends State<ClubDashboard> {
                 n.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: c.text(17, weight: FontWeight.w700, color: fg, height: 1.25, spacing: -0.3),
+                style: c.text(
+                  17,
+                  weight: FontWeight.w700,
+                  color: fg,
+                  height: 1.25,
+                  spacing: -0.3,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -433,8 +558,14 @@ class ClubDashboardState extends State<ClubDashboard> {
               const Spacer(),
               if (f.badge > 0)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.ink,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
                   child: Text(
                     '${f.badge}',
                     style: c.text(10.5, weight: FontWeight.w700, color: c.bg),
@@ -446,7 +577,9 @@ class ClubDashboardState extends State<ClubDashboard> {
           ),
           const SizedBox(height: 12),
           Text(
-            f.key == 'arconnect' ? 'ARCON${trUpper(f.name)}' : 'ARCON ${trUpper(f.name)}',
+            f.key == 'arconnect'
+                ? 'ARCON${trUpper(f.name)}'
+                : 'ARCON ${trUpper(f.name)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: c.text(13, weight: FontWeight.w800, spacing: 0.4),
@@ -489,39 +622,65 @@ class ClubDashboardState extends State<ClubDashboard> {
   }
 
   Widget _adminPanel(ArconMono c, DashboardAdmin a) {
-    final activePct = a.users > 0 ? (a.activeUsers7d / a.users).clamp(0.0, 1.0) : 0.0;
-    Widget stat(String label, String value, String hint, String path) => Expanded(
-      child: ClubCard(
-        padding: const EdgeInsets.all(14),
-        onTap: () => _open(path: path, title: label),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              trUpper(label),
-              style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1),
+    final activePct = a.users > 0
+        ? (a.activeUsers7d / a.users).clamp(0.0, 1.0)
+        : 0.0;
+    Widget stat(String label, String value, String hint, String path) =>
+        Expanded(
+          child: ClubCard(
+            padding: const EdgeInsets.all(14),
+            onTap: () => _open(path: path, title: label),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  trUpper(label),
+                  style: c.text(
+                    10,
+                    weight: FontWeight.w700,
+                    color: c.muted,
+                    spacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  value,
+                  style: c.text(
+                    24,
+                    weight: FontWeight.w800,
+                    height: 1.1,
+                    spacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  hint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: c.text(11, color: c.faint),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            Text(value, style: c.text(24, weight: FontWeight.w800, height: 1.1, spacing: -0.5)),
-            const SizedBox(height: 2),
-            Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: c.text(11, color: c.faint),
-            ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            stat(tx('Kullanıcılar'), _n(a.users), tx('7 günde aktif: {0}', [_n(a.activeUsers7d)]), 'users.php'),
+            stat(
+              tx('Kullanıcılar'),
+              _n(a.users),
+              tx('7 günde aktif: {0}', [_n(a.activeUsers7d)]),
+              'users.php',
+            ),
             const SizedBox(width: 10),
-            stat(tx('Modüller'), _n(a.modules), tx('Roller: {0}', [_n(a.roles)]), 'admin-modules'),
+            stat(
+              tx('Modüller'),
+              _n(a.modules),
+              tx('Roller: {0}', [_n(a.roles)]),
+              'admin-modules',
+            ),
           ],
         ),
         const SizedBox(height: 10),
@@ -530,9 +689,19 @@ class ClubDashboardState extends State<ClubDashboard> {
             stat(tx('Destek'), _n(a.openTickets), tx('Açık talep'), 'helpdesk'),
             const SizedBox(width: 10),
             if (a.logs != null)
-              stat(tx('Loglar'), _n(a.logs!), tx('Bugün: {0}', [_n(a.logsToday ?? 0)]), 'logs.php')
+              stat(
+                tx('Loglar'),
+                _n(a.logs!),
+                tx('Bugün: {0}', [_n(a.logsToday ?? 0)]),
+                'logs.php',
+              )
             else
-              stat(tx('Roller'), _n(a.roles), tx('Yetki tanımları'), 'roles.php'),
+              stat(
+                tx('Roller'),
+                _n(a.roles),
+                tx('Yetki tanımları'),
+                'roles.php',
+              ),
           ],
         ),
         const SizedBox(height: 10),
@@ -544,9 +713,15 @@ class ClubDashboardState extends State<ClubDashboard> {
               Icon(Icons.tune_rounded, size: 20, color: c.ink),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(tx('Modül panelleri'), style: c.text(14, weight: FontWeight.w700)),
+                child: Text(
+                  tx('Modül panelleri'),
+                  style: c.text(14, weight: FontWeight.w700),
+                ),
               ),
-              Text(tx('MAG · Akademi · SCORE · Store · ARCONNECT'), style: c.text(10.5, color: c.faint)),
+              Text(
+                tx('MAG · Akademi · SCORE · Store · ARCONNECT'),
+                style: c.text(10.5, color: c.faint),
+              ),
               Icon(Icons.chevron_right_rounded, color: c.faint),
             ],
           ),
@@ -558,21 +733,37 @@ class ClubDashboardState extends State<ClubDashboard> {
             children: [
               Row(
                 children: [
-                  Text(tx('Aktif kullanıcılar (7 gün)'), style: c.text(12.5, weight: FontWeight.w600)),
+                  Text(
+                    tx('Aktif kullanıcılar (7 gün)'),
+                    style: c.text(12.5, weight: FontWeight.w600),
+                  ),
                   const Spacer(),
-                  Text('${_n(a.activeUsers7d)} / ${_n(a.users)}', style: c.text(12.5, weight: FontWeight.w700)),
+                  Text(
+                    '${_n(a.activeUsers7d)} / ${_n(a.users)}',
+                    style: c.text(12.5, weight: FontWeight.w700),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(value: activePct, minHeight: 8, color: c.ink, backgroundColor: c.line),
+                child: LinearProgressIndicator(
+                  value: activePct,
+                  minHeight: 8,
+                  color: c.ink,
+                  backgroundColor: c.line,
+                ),
               ),
               if (a.activities.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
                   tx('SON AKTİVİTELER'),
-                  style: c.text(10, weight: FontWeight.w700, color: c.muted, spacing: 1),
+                  style: c.text(
+                    10,
+                    weight: FontWeight.w700,
+                    color: c.muted,
+                    spacing: 1,
+                  ),
                 ),
                 for (final act in a.activities) ...[
                   const SizedBox(height: 10),
@@ -583,7 +774,10 @@ class ClubDashboardState extends State<ClubDashboard> {
                         margin: const EdgeInsets.only(top: 5),
                         width: 7,
                         height: 7,
-                        decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: c.ink,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -594,10 +788,19 @@ class ClubDashboardState extends State<ClubDashboard> {
                               act.action,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: c.text(12.5, weight: FontWeight.w600, height: 1.3),
+                              style: c.text(
+                                12.5,
+                                weight: FontWeight.w600,
+                                height: 1.3,
+                              ),
                             ),
                             Text(
-                              [if (act.module.isNotEmpty && act.module != '—') act.module, if (act.user.isNotEmpty && act.user != '-') act.user].join(' · '),
+                              [
+                                if (act.module.isNotEmpty && act.module != '—')
+                                  act.module,
+                                if (act.user.isNotEmpty && act.user != '-')
+                                  act.user,
+                              ].join(' · '),
                               style: c.text(11, color: c.muted),
                             ),
                           ],

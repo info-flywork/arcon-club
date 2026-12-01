@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 /// Giriş yapan kullanıcı (`/api/v1/me`).
 class ArconUser {
   const ArconUser({
@@ -11,6 +13,7 @@ class ArconUser {
     this.accountMenu = const [],
     this.avatarUrl,
     this.lang = '',
+    this.extLinked = false,
   });
 
   factory ArconUser.fromJson(Map<String, dynamic> j) => ArconUser(
@@ -23,6 +26,7 @@ class ArconUser {
         isBeta: j['is_beta'] == true,
         avatarUrl: j['avatar_url'] as String?,
         lang: j['lang'] as String? ?? '',
+        extLinked: j['ext_linked'] == true,
         accountMenu: ((j['account_menu'] as List?) ?? const [])
             .cast<Map>()
             .map((m) => AccountMenuSection.fromJson(m.cast<String, dynamic>()))
@@ -39,6 +43,9 @@ class ArconUser {
 
   /// Webdeki kullanıcı menüsü (header.php #userMenu), sunucudan yetkiye göre.
   final List<AccountMenuSection> accountMenu;
+
+  /// ARCON AI Chrome uzantısını bağlamış mı; bağlamamışlara profilde uzantı satırı gösterilir.
+  final bool extLinked;
 
   /// Profil fotoğrafı (ARCONNECT ile ortak); yoksa null.
   final String? avatarUrl;
@@ -188,7 +195,7 @@ int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
 /// Ana sayfa verisi (`/api/v1/dashboard`), webdeki Dashboard ile aynı kaynak.
 class DashboardData {
-  const DashboardData({this.notices = const [], this.features = const [], this.admin});
+  const DashboardData({this.notices = const [], this.features = const [], this.admin, this.home});
 
   factory DashboardData.fromJson(Map<String, dynamic> j) => DashboardData(
         notices: ((j['notices'] as List?) ?? const [])
@@ -200,6 +207,7 @@ class DashboardData {
             .map((m) => DashboardFeature.fromJson(m.cast<String, dynamic>()))
             .toList(),
         admin: j['admin'] is Map ? DashboardAdmin.fromJson((j['admin'] as Map).cast<String, dynamic>()) : null,
+        home: j['home'] is Map ? DashboardHome.fromJson((j['home'] as Map).cast<String, dynamic>()) : null,
       );
 
   /// Üstteki durum kartları (Mag, Score, Academy, Idea, Feedback).
@@ -210,6 +218,90 @@ class DashboardData {
 
   /// Yalnızca yöneticide dolu.
   final DashboardAdmin? admin;
+
+  /// Yeni ana sayfa (ürün slider'ı + "Tüm modüller"); yalnızca önizleme kullanıcılarında dolu.
+  final DashboardHome? home;
+}
+
+/// Yeni ana sayfa verisi — webdeki dashboard ile aynı kaynak (dashboard_products_lib.php).
+class DashboardHome {
+  const DashboardHome({required this.products, this.order = const []});
+
+  factory DashboardHome.fromJson(Map<String, dynamic> j) => DashboardHome(
+        products: ((j['products'] as List?) ?? const [])
+            .cast<Map>()
+            .map((m) => HomeProduct.fromJson(m.cast<String, dynamic>()))
+            .toList(),
+        order: ((j['order'] as List?) ?? const []).map((e) => '$e').toList(),
+      );
+
+  /// Slider sırasıyla, kişinin görebildiği ürünler.
+  final List<HomeProduct> products;
+
+  /// "Benim sıram": ızgaradaki ürün anahtarları sırası.
+  final List<String> order;
+}
+
+class HomeProduct {
+  const HomeProduct({
+    required this.key,
+    required this.moduleKey,
+    required this.name,
+    required this.short,
+    this.kicker = '',
+    this.cta = '',
+    this.description = '',
+    this.points = const [],
+    this.summary = '',
+    this.badge = 0,
+    this.bg = const Color(0xFFEEEEF2),
+    this.accent = const Color(0xFF3F3F46),
+    this.photoUrl,
+  });
+
+  factory HomeProduct.fromJson(Map<String, dynamic> j) => HomeProduct(
+        key: j['key'] as String? ?? '',
+        moduleKey: j['module_key'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        short: j['short'] as String? ?? '',
+        kicker: j['kicker'] as String? ?? '',
+        cta: j['cta'] as String? ?? '',
+        description: j['description'] as String? ?? '',
+        points: ((j['points'] as List?) ?? const []).map((e) => '$e').toList(),
+        summary: j['summary'] as String? ?? '',
+        badge: (j['badge'] as num?)?.toInt() ?? 0,
+        bg: _hexColor(j['bg'], const Color(0xFFEEEEF2)),
+        accent: _hexColor(j['accent'], const Color(0xFF3F3F46)),
+        photoUrl: (j['photo_url'] as String?)?.isNotEmpty == true ? j['photo_url'] as String : null,
+      );
+
+  /// Webdeki ürün anahtarı: ai, talk, people, todo, mag, akademi, idea, feedback, skor, search.
+  final String key;
+
+  /// Uygulamada açılacak modül anahtarı (ai_hub, arconnect, people…).
+  final String moduleKey;
+  final String name;
+
+  /// "ARCON" sonrası kısım (ARCONNECT için "NECT").
+  final String short;
+  final String kicker;
+  final String cta;
+  final String description;
+  final List<String> points;
+
+  /// `<b>…</b>` vurgulu kısa metin ("Tüm modüller" kartı).
+  final String summary;
+  final int badge;
+  final Color bg;
+  final Color accent;
+  final String? photoUrl;
+}
+
+Color _hexColor(Object? v, Color fallback) {
+  final s = '$v'.replaceFirst('#', '');
+  if (s.length != 6) return fallback;
+  final n = int.tryParse(s, radix: 16);
+  return n == null ? fallback : Color(0xFF000000 | n);
 }
 
 class DashboardNotice {

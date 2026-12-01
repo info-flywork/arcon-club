@@ -2,17 +2,29 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// ARCON AI işareti: #A156FF → #CABBFF degrade küre, parıltı yıldızlar ve eğik yörünge.
+/// ARCON AI işareti: #E558FF → #684BFF degrade küre, parıltı yıldızlar ve eğik yörünge.
 ///
 /// [animated] true ise yörünge yavaş döner, parıltılar hafif nabız yapar
 /// (karşılama ekranındaki büyük ikon için).
 class ArconAiLogo extends StatelessWidget {
   const ArconAiLogo({super.key, this.size = 40, this.dark, this.animated = false});
 
-  /// Marka — küre / yörünge (#A156FF → #CABBFF).
-  static const purple = Color(0xFFA156FF);
-  static const purpleDeep = Color(0xFFA156FF);
-  static const purpleGlow = Color(0xFFCABBFF);
+  /// Marka — küre / yörünge (#E558FF → #684BFF).
+  static const magenta = Color(0xFFE558FF);
+  static const violet = Color(0xFF684BFF);
+  static const glow = Color(0xFFF0B8FF);
+
+  /// UI vurgusu (onay rozeti vb.).
+  static const accent = violet;
+
+  /// Geriye dönük takma adlar.
+  static const blue = violet;
+  static const cyan = magenta;
+  static const blueDeep = violet;
+  static const blueGlow = glow;
+  static const purple = magenta;
+  static const purpleDeep = violet;
+  static const purpleGlow = glow;
 
   final double size;
 
@@ -112,11 +124,11 @@ class _OrbPainter extends CustomPainter {
 
     final orbitShader = SweepGradient(
       colors: const [
-        ArconAiLogo.purpleGlow,
-        ArconAiLogo.purple,
-        ArconAiLogo.purpleGlow,
-        ArconAiLogo.purple,
-        ArconAiLogo.purpleGlow,
+        ArconAiLogo.glow,
+        ArconAiLogo.magenta,
+        ArconAiLogo.violet,
+        ArconAiLogo.magenta,
+        ArconAiLogo.glow,
       ],
     ).createShader(Rect.fromCircle(center: c, radius: s * 0.5));
 
@@ -125,7 +137,7 @@ class _OrbPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = s * 0.045
       ..strokeCap = StrokeCap.round
-      ..color = ArconAiLogo.purpleGlow.withValues(alpha: 0.4);
+      ..color = ArconAiLogo.glow.withValues(alpha: 0.4);
     final frontPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = s * 0.045
@@ -139,7 +151,7 @@ class _OrbPainter extends CustomPainter {
     canvas.drawArc(orbit, math.pi, math.pi, false, backPaint);
     canvas.restore();
 
-    // Küre: #CABBFF → #A156FF
+    // Küre: #E558FF → #684BFF
     canvas.drawCircle(
       c,
       orbR,
@@ -148,8 +160,8 @@ class _OrbPainter extends CustomPainter {
           begin: const Alignment(-0.85, -0.9),
           end: const Alignment(0.95, 0.85),
           colors: const [
-            ArconAiLogo.purpleGlow,
-            ArconAiLogo.purple,
+            ArconAiLogo.magenta,
+            ArconAiLogo.violet,
           ],
         ).createShader(orb),
     );

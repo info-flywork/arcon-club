@@ -58,7 +58,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Mesajlara fotoğraf eklemek ve görüntülü arama için kamera kullanılır.</string>
+	<string>Mesajlara fotoğraf eklemek, görüntülü arama ve web girişi QR kodunu okumak için kamera kullanılır.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kilitli sohbetleri açmak için Face ID kullanılır.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
