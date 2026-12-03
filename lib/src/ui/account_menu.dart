@@ -164,7 +164,7 @@ class _AccountMenuCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tx(it.title).toUpperCase(),
+                        txDateLabel(it.title).toUpperCase(),
                         style: _mont(13.12, FontWeight.w700, ink, ls: 0.52),
                       ),
                       const SizedBox(height: 2),

@@ -210,21 +210,7 @@ class WebModuleIcon extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Webdeki Modüllerim kartı (modules.css .mod-icon): 46×46, köşe 12, siyah zemin / beyaz ikon
     if (module.iconStyle == 'lucide' && module.iconSvg != null) {
-      return Container(
-        width: 46,
-        height: 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: dark ? const Color(0xFFF4F4F5) : const Color(0xFF111111),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: SvgPicture.string(
-          module.iconSvg!,
-          width: 22,
-          height: 22,
-          colorFilter: ColorFilter.mode(dark ? const Color(0xFF111111) : Colors.white, BlendMode.srcIn),
-        ),
-      );
+      return LucideModuleIcon(svg: module.iconSvg!);
     }
     final radius = BorderRadius.circular(14);
     final hasImg = module.iconUrl != null || module.iconSvg != null;
@@ -261,6 +247,34 @@ class WebModuleIcon extends StatelessWidget {
               errorWidget: (_, _, _) => const SizedBox.shrink())
           : SvgPicture.string(module.iconSvg!, width: 18, height: 18,
               colorFilter: ColorFilter.mode(fg, BlendMode.srcIn)),
+    );
+  }
+}
+
+/// Modüller sayfasındaki modül ikonu (webdeki .mod-icon): siyah kutu, beyaz Lucide çizgi ikon (koyu temada ters).
+/// Loglar gibi modül gösteren diğer ekranlar da aynı ikonu bununla çizer.
+class LucideModuleIcon extends StatelessWidget {
+  const LucideModuleIcon({super.key, required this.svg, this.size = 46});
+  final String svg;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFFF4F4F5) : const Color(0xFF111111),
+        borderRadius: BorderRadius.circular(size * 12 / 46),
+      ),
+      child: SvgPicture.string(
+        svg,
+        width: size * 22 / 46,
+        height: size * 22 / 46,
+        colorFilter: ColorFilter.mode(dark ? const Color(0xFF111111) : Colors.white, BlendMode.srcIn),
+      ),
     );
   }
 }

@@ -45,6 +45,40 @@ class UtsBrand {
 
   static UtsBrand? byFolder(String? f) => f == null ? null : all.where((b) => b.folder == f || b.id == f).firstOrNull;
 
+  /// Log / People / filtrelerdeki görünen ad → marka (ör. "Puig Grubu", "Dolce&Gabbana", "La Prairie").
+  static UtsBrand? byName(String? raw) {
+    if (raw == null) return null;
+    final n = _norm(raw);
+    if (n.isEmpty) return null;
+    for (final b in all) {
+      if (_norm(b.id) == n || _norm(b.label) == n) return b;
+    }
+    if (n.contains('prairie')) return byFolder('lp');
+    if (n.contains('dolce') || n.contains('gabbana')) return byFolder('dg');
+    UtsBrand? best;
+    var bestLen = 0;
+    for (final b in all) {
+      final id = _norm(b.id);
+      final lab = _norm(b.label);
+      if ((id.length >= 2 && n.contains(id) && id.length > bestLen) ||
+          (lab.length >= 3 && (n.contains(lab) || lab.contains(n)) && lab.length > bestLen)) {
+        best = b;
+        bestLen = id.length >= 2 && n.contains(id) ? id.length : lab.length;
+      }
+    }
+    return best;
+  }
+
+  static String _norm(String s) {
+    var t = s.toLowerCase();
+    const from = 'âäáàêëéèîïíìıôöóòûüúùçşğ';
+    const to = 'aaaaeeeeiiiiioooouuuucsg';
+    for (var i = 0; i < from.length; i++) {
+      t = t.replaceAll(from[i], to[i]);
+    }
+    return t.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
   String iconPath(bool dark) => tx('uts-brands/images/{0}_{1}.png', [icon, dark ? 'dark' : 'light']);
 }
 

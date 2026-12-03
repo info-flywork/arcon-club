@@ -23,15 +23,16 @@ class ArconLocaleController extends ValueNotifier<Locale> {
     } catch (_) {}
   }
 
-  /// Kullanıcı seçti: uygula, telefonda sakla, hesaba yaz.
+  /// Kullanıcı seçti: önce hesaba yaz ve yeni dildeki veriyi hazırla ([onSave]), sonra uygula
+  /// ve telefonda sakla. Böylece ekranlar yeni dilde verisi hazır kurulur, kartlar yeniden yüklenmez.
   Future<void> setLocale(Locale locale) async {
     final code = AppLang.normalize(locale.languageCode);
     if (code == AppLang.code) return;
-    _apply(code);
-    await _store(code);
     try {
       await onSave?.call(code);
     } catch (_) {}
+    _apply(code);
+    await _store(code);
   }
 
   /// Hesaptaki dil (girişte /me'den): farklıysa uygula; hesaba geri yazmaz.

@@ -34,15 +34,21 @@ class ClubDashboard extends StatefulWidget {
 
   @override
   State<ClubDashboard> createState() => ClubDashboardState();
+
+  /// Son yüklenen ana sayfa (bellekte). Dil değişince ekran baştan kurulur; diskteki önbellek gelene kadar
+  /// boş veriyle eski düzen (ürün ızgarası) bir an görünüyordu. Bununla ilk karede doğru düzen gelir,
+  /// yeni dildeki veri arkasından yüklenir. Çıkışta silinir (başka hesap görmesin).
+  static DashboardData? _last;
+
+  static void forget() => _last = null;
+
+  /// Dil değişiminde yeni dilde önceden çekilen veri (ekran iskeletsiz açılsın).
+  static void prime(DashboardData d) => _last = d;
 }
 
 class ClubDashboardState extends State<ClubDashboard> {
-  DashboardData? _data;
-  bool _loading = true;
-  final _notices = PageController(viewportFraction: 0.92);
-  int _noticePage = 0;
-  Timer? _autoSlide;
-  bool _holding = false;
+  DashboardData? _data = ClubDashboard._last;
+  late bool _loading = ClubDashboard._last == null;
 
   /// Zildeki okunmamış bildirim sayısı (webdeki bildirim merkeziyle aynı)
   int _unreadNotifs = 0;
@@ -68,25 +74,9 @@ class ClubDashboardState extends State<ClubDashboard> {
     if (mounted) _loadUnread();
   }
 
-  /// Duyuru kartları 5 saniyede bir sıradakine geçer; sondan sonra başa döner.
-  void _restartAutoSlide() {
-    _autoSlide?.cancel();
-    _autoSlide = Timer.periodic(const Duration(seconds: 5), (_) {
-      final n = _data?.notices.length ?? 0;
-      if (n < 2 || _holding || !_notices.hasClients || !mounted) return;
-      final next = (_noticePage + 1) % n;
-      _notices.animateToPage(
-        next,
-        duration: Duration(milliseconds: next == 0 ? 600 : 450),
-        curve: Curves.easeInOutCubic,
-      );
-    });
-  }
-
   @override
   void initState() {
     super.initState();
-    _restartAutoSlide();
     _start();
   }
 
@@ -95,7 +85,7 @@ class ClubDashboardState extends State<ClubDashboard> {
     final cached = await widget.session.api.cachedDashboard();
     if (cached != null && mounted) {
       setState(() {
-        _data = cached;
+        _data = ClubDashboard._last = cached;
         _loading = false;
       });
     }
@@ -104,14 +94,13 @@ class ClubDashboardState extends State<ClubDashboard> {
 
   @override
   void dispose() {
-    _autoSlide?.cancel();
-    _notices.dispose();
     super.dispose();
   }
 
   Future<void> load({bool force = false}) async {
     try {
       final d = await widget.session.api.dashboard(force: force);
+      ClubDashboard._last = d;
       if (mounted) setState(() => _data = d);
     } on ArconApiException catch (e) {
       await widget.session.handleError(e);
@@ -143,21 +132,6 @@ class ClubDashboardState extends State<ClubDashboard> {
     );
   }
 
-  List<DashboardFeature> get _features {
-    final fromApi = _data?.features;
-    if (fromApi != null && fromApi.isNotEmpty) return fromApi;
-    // Sunucuda dashboard ucu yoksa: modül listesindeki ürünler
-    return [
-      for (final m in widget.session.modules)
-        if (m.group == 'main' && m.key != 'dashboard')
-          DashboardFeature(
-            key: m.key,
-            name: clubShortName(m.title),
-            description: clubFeatureFallbackText[m.key] ?? m.description,
-          ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = ArconMono.of(context);
@@ -165,7 +139,6 @@ class ClubDashboardState extends State<ClubDashboard> {
     final ai = widget.session.modules
         .where((m) => m.group == 'ai_modules')
         .toList();
-    final notices = _data?.notices ?? const <DashboardNotice>[];
     final admin = _data?.admin;
     final pad = MediaQuery.paddingOf(context);
     // Yeni ana sayfa (önizleme kullanıcıları): duyuru kartları ve ürün ızgarası yerine slider + "Tüm modüller"
@@ -314,45 +287,63 @@ class ClubDashboardState extends State<ClubDashboard> {
                 ),
               ),
             ),
-          ] else if (notices.isNotEmpty) ...[
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            SliverToBoxAdapter(child: _noticeCarousel(c, notices)),
-          ] else if (_loading)
+          ] else if (_loading || _data == null || home == null) ...[
+            // Yeni ana sayfa verisi gelene kadar onun iskeleti (eski düzen — duyuru kutusu + ürün ızgarası —
+            // mobilde hiç gösterilmez; sunucu yeni ana sayfayı herkese gönderir)
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: const Shimmer(
-                  child: SkeletonBox(
-                    width: double.infinity,
-                    height: 152,
-                    radius: 22,
+              child: Shimmer(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SkeletonBox(
+                        width: double.infinity,
+                        height: 360,
+                        radius: 22,
+                      ),
+                      const SizedBox(height: 30),
+                      const SkeletonBox(width: 220, height: 22, radius: 6),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: const [
+                          Expanded(
+                            child: SkeletonBox(
+                              width: double.infinity,
+                              height: 150,
+                              radius: 18,
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: SkeletonBox(
+                              width: double.infinity,
+                              height: 150,
+                              radius: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
-          if (!v2) ...[
+          ] else
+            // Yeni ana sayfa geldi ama kişiye açık ürün yok
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 40, 20, 0),
               sliver: SliverToBoxAdapter(
-                child: ClubSectionTitle(tx('Ürünler')),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  mainAxisExtent: 140,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, i) => _featureCard(c, _features[i]),
-                  childCount: _features.length,
+                child: Text(
+                  tx(
+                    'Sana açık bir ürün henüz yok. Modüllerine “Modüller” sekmesinden ulaşabilirsin.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: c.text(14, color: c.muted),
                 ),
               ),
             ),
-          ],
           if (ai.isNotEmpty) ...[
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
@@ -401,201 +392,6 @@ class ClubDashboardState extends State<ClubDashboard> {
     if (h < 12) return tx('Günaydın,');
     if (h < 18) return tx('İyi günler,');
     return tx('İyi akşamlar,');
-  }
-
-  Widget _noticeCarousel(ArconMono c, List<DashboardNotice> notices) {
-    return Column(
-      children: [
-        SizedBox(
-          height: 152,
-          child: Listener(
-            // basılı tutarken / kaydırırken otomatik geçiş beklesin
-            onPointerDown: (_) => _holding = true,
-            onPointerUp: (_) {
-              _holding = false;
-              _restartAutoSlide();
-            },
-            onPointerCancel: (_) => _holding = false,
-            child: PageView.builder(
-              controller: _notices,
-              padEnds: false,
-              itemCount: notices.length,
-              onPageChanged: (i) => setState(() => _noticePage = i),
-              itemBuilder: (context, i) => Padding(
-                padding: EdgeInsets.only(
-                  left: i == 0 ? 20 : 5,
-                  right: i == notices.length - 1 ? 20 : 5,
-                ),
-                child: _noticeCard(c, notices[i], inverted: i == 0),
-              ),
-            ),
-          ),
-        ),
-        if (notices.length > 1) ...[
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < notices.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: i == _noticePage ? 18 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i == _noticePage ? c.ink : c.line,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _noticeCard(ArconMono c, DashboardNotice n, {required bool inverted}) {
-    final bg = inverted ? c.ink : c.field;
-    final fg = inverted ? c.bg : c.ink;
-    final soft = fg.withValues(alpha: 0.6);
-    return Material(
-      color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: inverted ? BorderSide.none : BorderSide(color: c.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(key: n.moduleKey, path: n.path, title: n.kicker),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(clubFeatureIcon(n.moduleKey), size: 16, color: soft),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      trUpper(n.kicker),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: c.text(
-                        10,
-                        weight: FontWeight.w700,
-                        color: soft,
-                        spacing: 1,
-                      ),
-                    ),
-                  ),
-                  if (n.count > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: fg,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${n.count}',
-                        style: c.text(10.5, weight: FontWeight.w700, color: bg),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                n.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: c.text(
-                  17,
-                  weight: FontWeight.w700,
-                  color: fg,
-                  height: 1.25,
-                  spacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                n.body,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: c.text(12.5, color: soft, height: 1.4),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Text(
-                    n.cta,
-                    style: c.text(12.5, weight: FontWeight.w700, color: fg),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.arrow_forward_rounded, size: 16, color: fg),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _featureCard(ArconMono c, DashboardFeature f) {
-    return ClubCard(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      onTap: () => _open(key: f.key),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClubIconBox(clubFeatureIcon(f.key), size: 36),
-              const Spacer(),
-              if (f.badge > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.ink,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${f.badge}',
-                    style: c.text(10.5, weight: FontWeight.w700, color: c.bg),
-                  ),
-                )
-              else
-                Icon(Icons.arrow_outward_rounded, size: 16, color: c.faint),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            f.key == 'arconnect'
-                ? 'ARCON${trUpper(f.name)}'
-                : 'ARCON ${trUpper(f.name)}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: c.text(13, weight: FontWeight.w800, spacing: 0.4),
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: Text(
-              f.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: c.text(11.5, color: c.muted, height: 1.35),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _aiTile(ArconMono c, ArconModule m) {

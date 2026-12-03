@@ -19,10 +19,16 @@ class ClubShell extends StatefulWidget {
 
   @override
   State<ClubShell> createState() => _ClubShellState();
+
+  /// Son seçili sekme. Dil değişince ekranlar baştan kurulur (ArconApp); kişi bulunduğu sekmede
+  /// (ör. Profil) kalsın diye kabuk dışında tutulur. Çıkışta sıfırlanır.
+  static int _lastTab = 0;
+
+  static void resetTab() => _lastTab = 0;
 }
 
 class _ClubShellState extends State<ClubShell> {
-  int _tab = 0;
+  int _tab = ClubShell._lastTab;
   final _dashboard = GlobalKey<ClubDashboardState>();
   // Her sekme oturumu (kullanıcı, modüller) kendisi dinler; kabuk ve menü çubuğu yeniden kurulmaz
   late final List<Widget> _tabs = [
@@ -45,6 +51,7 @@ class _ClubShellState extends State<ClubShell> {
       if (i == 0) _dashboard.currentState?.load();
       return;
     }
+    ClubShell._lastTab = i;
     setState(() => _tab = i);
   }
 
@@ -109,7 +116,7 @@ class _ClubTabBar extends StatelessWidget {
       ),
       padding: EdgeInsets.only(bottom: bottomPad),
       child: SizedBox(
-        height: 60,
+        height: 64,
         child: Row(
           children: [
             for (var i = 0; i < items.length; i++)
@@ -121,9 +128,9 @@ class _ClubTabBar extends StatelessWidget {
                     children: [
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
                         decoration: BoxDecoration(color: i == index ? c.ink : Colors.transparent, borderRadius: BorderRadius.circular(999)),
-                        child: Icon(i == index ? items[i].$2 : items[i].$1, size: 21, color: i == index ? c.bg : c.muted),
+                        child: Icon(i == index ? items[i].$2 : items[i].$1, size: 24, color: i == index ? c.bg : c.muted),
                       ),
                       const SizedBox(height: 4),
                       Text(

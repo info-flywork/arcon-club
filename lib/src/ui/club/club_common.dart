@@ -8,6 +8,7 @@ import '../../config.dart';
 import '../mono.dart';
 import '../module_webview.dart';
 import '../../admin/admin_screens.dart';
+import '../../admin/log_alerts_screen.dart';
 import '../../admin/panel_akademi.dart';
 import '../../admin/panels_hub.dart';
 import '../../admin/panels_mag_store.dart';
@@ -437,7 +438,8 @@ bool _openNativePath(BuildContext context, SessionController session, ArconAppCo
     // Yönetim (ana sayfadaki admin kartları)
     'users' || 'user_add' || 'user_edit' => AdminUsersScreen(session: session),
     'roles' => AdminRolesScreen(session: session),
-    'logs' || 'log-uyarilari' => AdminLogsScreen(session: session),
+    'logs' => AdminLogsScreen(session: session),
+    'log-uyarilari' => LogAlertsScreen(session: session),
     'admin-modules' || 'module_add' || 'module_edit' => AdminModulesScreen(session: session),
     'panels' => PanelsHubScreen(session: session),
     'guvenlik' => SecurityScreen(session: session),

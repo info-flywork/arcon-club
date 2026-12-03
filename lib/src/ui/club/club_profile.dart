@@ -16,6 +16,7 @@ import '../../push/push_service.dart';
 import '../mono.dart';
 import '../skeleton.dart';
 import '../external_app.dart';
+import '../future_progress.dart';
 import '../linked_devices_screen.dart';
 import '../locale_scope.dart';
 import '../theme_scope.dart';
@@ -31,19 +32,31 @@ class ClubProfile extends StatefulWidget {
 
   @override
   State<ClubProfile> createState() => ClubProfileState();
+
+  /// Son profil verisi: dil değişince ekran baştan kurulur, kartlar yeniden yüklenmeden çizilsin.
+  static ProfileData? _last;
+  static bool? _lastPushOn;
+
+  static void forget() {
+    _last = null;
+    _lastPushOn = null;
+  }
+
+  /// Dil değişiminde yeni dilde önceden çekilen profil.
+  static void prime(ProfileData p) => _last = p;
 }
 
 class ClubProfileState extends State<ClubProfile> {
-  AcademySummary? _academy;
+  AcademySummary? _academy = ClubProfile._last?.academy;
   bool _photoBusy = false;
 
   /// Profil verisi ilk kez gelene kadar Academy kartı yerine iskelet.
-  bool _loaded = false;
+  bool _loaded = ClubProfile._last != null;
 
   SessionController get _s => widget.session;
 
   /// Bildirimler anahtarı (bu cihaz); null = okunuyor
-  bool? _pushOn;
+  bool? _pushOn = ClubProfile._lastPushOn;
   bool _pushBusy = false;
 
   @override
@@ -51,6 +64,7 @@ class ClubProfileState extends State<ClubProfile> {
     super.initState();
     _start();
     PushPrefs.enabled().then((v) {
+      ClubProfile._lastPushOn = v;
       if (mounted) setState(() => _pushOn = v);
     });
   }
@@ -63,6 +77,7 @@ class ClubProfileState extends State<ClubProfile> {
       _pushOn = on;
     });
     await PushPrefs.set(on);
+    ClubProfile._lastPushOn = on;
     if (on) {
       await PushService.start(_s, enabled: true, apiBase: widget.config.apiBase);
       // Telefonun izni kapalıysa uygulama açamaz: telefon ayarlarına yönlendir
@@ -87,8 +102,13 @@ class ClubProfileState extends State<ClubProfile> {
   }
 
   Future<void> _start() async {
+    if (ClubProfile._last != null) {
+      await load(); // önbellek tazeyse ağa gitmez
+      return;
+    }
     final cached = await _s.api.cachedProfile();
     if (cached != null && mounted) {
+      ClubProfile._last = cached;
       setState(() {
         _academy = cached.academy;
         _loaded = true;
@@ -100,6 +120,7 @@ class ClubProfileState extends State<ClubProfile> {
   Future<void> load({bool force = false}) async {
     try {
       final p = await _s.api.profile(force: force);
+      ClubProfile._last = p;
       _s.setUser(p.user);
       if (mounted) setState(() => _academy = p.academy);
     } on ArconApiException catch (e) {
@@ -254,7 +275,7 @@ class ClubProfileState extends State<ClubProfile> {
           ClubSectionTitle(tx('Ayarlar')),
           const SizedBox(height: 12),
           _group(c, [
-            _row(c, Icons.badge_outlined, tx('Bilgilerini düzenle'), sub: tx('Kullanıcı adı ve e-posta'), onTap: _editInfo),
+            _row(c, Icons.badge_outlined, tx('Bilgilerini düzenle'), sub: tx('Kullanıcı adı'), onTap: _editInfo),
             _row(c, Icons.lock_outline_rounded, tx('Şifre değiştir'), sub: tx('En az 8 karakter'), onTap: _changePassword),
             _row(
               c,
@@ -305,7 +326,13 @@ class ClubProfileState extends State<ClubProfile> {
             _group(c, [
               for (final it in sec.items)
                 // Menü sunucudan Türkçe gelir (ikon seçimi Türkçe başlığa bakar); ekranda çevrilir
-                _row(c, _menuIcon(it), tx(it.title), sub: it.subtitle.isEmpty ? null : tx(it.subtitle), onTap: () => _openPath(it)),
+                _row(
+                  c,
+                  _menuIcon(it),
+                  it.kind == 'issue' ? txDateLabel(it.title) : tx(it.title),
+                  sub: it.subtitle.isEmpty ? null : tx(it.subtitle),
+                  onTap: () => _openPath(it),
+                ),
             ]),
           ],
           const SizedBox(height: 24),
@@ -630,7 +657,7 @@ class ClubProfileState extends State<ClubProfile> {
               ? null
               : () {
                   HapticFeedback.selectionClick();
-                  locale?.setLocale(Locale(code));
+                  locale?.setLocale(Locale(code)).withProgress(context);
                 },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
@@ -709,7 +736,8 @@ class _InfoFormState extends State<_InfoForm> {
       _error = null;
     });
     try {
-      final u = await widget.session.api.updateProfile(username: _username.text.trim(), email: _email.text.trim());
+      // E-posta değiştirilemez; mevcut adres aynen gönderilir
+      final u = await widget.session.api.updateProfile(username: _username.text.trim(), email: widget.user.email);
       widget.session.setUser(u);
       if (mounted) Navigator.pop(context, true);
     } on ArconApiException catch (e) {
@@ -745,12 +773,17 @@ class _InfoFormState extends State<_InfoForm> {
           c.label(tx('E-posta')),
           TextFormField(
             controller: _email,
-            autocorrect: false,
-            keyboardType: TextInputType.emailAddress,
-            style: c.text(15, weight: FontWeight.w500),
-            cursorColor: c.ink,
-            decoration: c.input(tx('E-posta'), Icons.mail_outline_rounded),
-            validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '') ? null : tx('Geçerli bir e-posta girin'),
+            readOnly: true,
+            enableInteractiveSelection: true,
+            style: c.text(15, weight: FontWeight.w500, color: c.muted),
+            decoration: c.input(tx('E-posta'), Icons.mail_outline_rounded).copyWith(
+              filled: true,
+              fillColor: c.field,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: c.line),
+              ),
+            ),
           ),
           const SizedBox(height: 20),
           c.primaryButton(tx('Kaydet'), busy: _busy, onPressed: _save),

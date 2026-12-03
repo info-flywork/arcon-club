@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../api/models.dart';
@@ -23,12 +25,30 @@ class ClubModules extends StatefulWidget {
 
 class _ClubModulesState extends State<ClubModules> {
   final _search = TextEditingController();
+  Timer? _debounce;
   String _q = '';
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _onSearch(String v) {
+    final t = v.trim();
+    // Temizlemede liste anında güncellensin; yazarken 350 ms bekle
+    if (t.isEmpty) {
+      _debounce?.cancel();
+      setState(() => _q = '');
+      return;
+    }
+    setState(() {}); // clear ikonu için
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() => _q = t);
+    });
   }
 
   bool _match(ArconModule m) {
@@ -65,7 +85,7 @@ class _ClubModulesState extends State<ClubModules> {
           const SizedBox(height: 18),
           TextField(
             controller: _search,
-            onChanged: (v) => setState(() => _q = v.trim()),
+            onChanged: _onSearch,
             style: c.text(15, weight: FontWeight.w500),
             cursorColor: c.ink,
             keyboardAppearance: c.dark ? Brightness.dark : Brightness.light,
@@ -79,15 +99,16 @@ class _ClubModulesState extends State<ClubModules> {
                   opacity: a,
                   child: ScaleTransition(scale: a, child: w),
                 ),
-                child: _q.isEmpty
+                child: _search.text.isEmpty
                     ? const SizedBox.shrink(key: ValueKey('empty'))
                     : IconButton(
                         key: const ValueKey('clear'),
                         icon: Icon(Icons.close_rounded, size: 18, color: c.muted),
-                        onPressed: () => setState(() {
+                        onPressed: () {
+                          _debounce?.cancel();
                           _search.clear();
-                          _q = '';
-                        }),
+                          setState(() => _q = '');
+                        },
                       ),
               ),
             ),

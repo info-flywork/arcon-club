@@ -74,11 +74,15 @@ class ArconApi {
   Uri _uri(String endpoint, [Map<String, String>? query]) =>
       _base.resolve('api/v1/$endpoint').replace(queryParameters: query);
 
+  /// Dil değişirken yeni dildeki veriyi dil uygulanmadan önce çekmek için (bkz. ArconApp).
+  String? langOverride;
+  String get _lang => langOverride ?? AppLang.code;
+
   Map<String, String> get _headers => {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
         // Sunucudan gelen içerik (marka haberleri vb.) uygulama diline göre döner
-        'X-Arcon-Lang': AppLang.code,
+        'X-Arcon-Lang': _lang,
         if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
       };
 
@@ -577,7 +581,7 @@ class ArconApi {
       final req = http.MultipartRequest('POST', _base.resolve('$folder/api.php'))
         ..headers.addAll({
           'Accept': 'application/json',
-          'X-Arcon-Lang': AppLang.code,
+          'X-Arcon-Lang': _lang,
           if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
         })
         ..fields.addAll(fields);

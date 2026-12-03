@@ -550,7 +550,7 @@ class _ImageCreatorScreenState extends State<ImageCreatorScreen> {
 
   /// El ile düzenlenen görseli sohbete yeni sürüm olarak kaydeder (webdeki save_edit).
   Future<void> _saveEdit(Uint8List png, String summary, String sourceUrl, String basePrompt) async {
-    if (_busy) throw Exception('Görsel üretimi bitince tekrar dene.');
+    if (_busy) throw Exception(tx('Görsel üretimi bitince tekrar dene'));
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}/arcon-edit-${DateTime.now().millisecondsSinceEpoch}.png');
     await f.writeAsBytes(png);

@@ -117,6 +117,12 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dil değişiminde önceden çekilen modül listesini yerleştir (bkz. `_prepareLang`).
+  void setModules(List<ArconModule> modules) {
+    _modules = modules;
+    notifyListeners();
+  }
+
   /// [force] yoksa modül listesi tazelik süresi içindeyse sunucuya gidilmez.
   Future<void> refreshModules({bool force = false}) async {
     try {

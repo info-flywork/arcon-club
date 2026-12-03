@@ -11,15 +11,18 @@ import '../api/models.dart';
 import '../auth/session_controller.dart';
 import '../auth/token_store.dart';
 import '../config.dart';
+import '../i18n/i18n.dart';
 import '../push/incoming_callkit.dart';
 import '../push/local_notifier.dart';
 import '../push/push_prefs.dart';
 import '../push/push_service.dart';
 import 'club/club_common.dart';
+import 'club/club_dashboard.dart';
+import 'club/club_profile.dart';
+import 'club/club_shell.dart';
 import 'club_deep_link.dart';
 import 'external_app.dart';
 import 'force_update_screen.dart';
-import '../i18n/i18n.dart';
 import 'home_screen.dart';
 import 'locale_scope.dart';
 import 'login_screen.dart';
@@ -71,9 +74,7 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
     ArconCallkit.enabled = widget.config.calls;
     // Dil: telefonda kayıtlı seçim splash sırasında yüklenir; seçim hesaba yazılır
     _locale.load();
-    _locale.onSave = (code) async {
-      if (_session.status == SessionStatus.signedIn) await _session.api.saveLang(code);
-    };
+    _locale.onSave = _prepareLang;
     AppLang.notifier.addListener(_onLang);
     Future.delayed(_minSplash, () {
       if (mounted) {
@@ -170,8 +171,41 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
   /// (ekranlarda önceden hesaplanmış metinler eski dilde kalmasın), dile bağlı önbellek silinir.
   void _onLang() {
     _nav.currentState?.popUntil((r) => r.isFirst);
-    _session.api.cache.clear();
+    if (!_langPrepared) {
+      _session.api.cache.clear();
+      ClubDashboard.forget();
+      ClubProfile.forget();
+    }
+    _langPrepared = false;
     if (mounted) setState(() {});
+  }
+
+  /// Yeni dil hesaba yazılıp ana veriler o dilde önceden çekildi mi (bkz. [_prepareLang]).
+  bool _langPrepared = false;
+
+  Future<void> _prepareLang(String code) async {
+    if (_session.status != SessionStatus.signedIn) return;
+    final api = _session.api;
+    await api.saveLang(code);
+    api.langOverride = code;
+    try {
+      final r = await Future.wait([
+        api.me(force: true),
+        api.modules(force: true),
+        api.dashboard(force: true),
+        api.profile(force: true),
+      ]);
+      ClubDashboard.prime(r[2] as DashboardData);
+      ClubProfile.prime(r[3] as ProfileData);
+      _session.setUser(r[0] as ArconUser);
+      // Modüller sayfası session.modules kullanır; çekilip atılmasın — yoksa dil değişince TR kalıyordu
+      _session.setModules(r[1] as List<ArconModule>);
+      _langPrepared = true;
+    } on ArconApiException {
+      // Ağ yoksa ekranlar her zamanki gibi kendileri yükler
+    } finally {
+      api.langOverride = null;
+    }
   }
 
   /// Çıkış (uygulamadan, webdeki "Çıkış Yap"tan veya oturum süresi dolunca):
@@ -179,6 +213,10 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
   void _onSession() {
     final s = _session.status;
     if (s == SessionStatus.signedOut && _lastStatus == SessionStatus.signedIn) {
+      // Dil değişiminde korunan sekme ve ana sayfa verisi bir sonraki hesaba geçmesin
+      ClubShell.resetTab();
+      ClubDashboard.forget();
+      ClubProfile.forget();
       _nav.currentState?.popUntil((r) => r.isFirst);
       PushService.stop();
       LocalNotifier.stop();
@@ -189,14 +227,21 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
       // Bildirimler: profildeki anahtar (varsayılan açık); kapatıldıysa bu cihaz bildirim almaz
       PushPrefs.enabled().then((on) {
         if (on && _session.status == SessionStatus.signedIn) {
-          PushService.start(_session, enabled: true, apiBase: widget.config.apiBase);
+          PushService.start(
+            _session,
+            enabled: true,
+            apiBase: widget.config.apiBase,
+          );
         }
       });
       LocalNotifier.start(_session, baseUrl: widget.config.apiBase);
       // Debug: bildirim dokunmasını taklit et (--dart-define=ARCON_TEST_OPEN_TALK=<kanal id>)
       const testCh = int.fromEnvironment('ARCON_TEST_OPEN_TALK');
       if (kDebugMode && testCh > 0) {
-        Future.delayed(const Duration(seconds: 2), () => PushService.requestOpenTalk(testCh));
+        Future.delayed(
+          const Duration(seconds: 2),
+          () => PushService.requestOpenTalk(testCh),
+        );
       }
       _flushDeepLink();
     }
@@ -208,7 +253,6 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
     // Club: sohbet ve arama ayrı ARCONNECT uygulamasında
     openExternalApp(ExternalApp.arconnect);
   }
-
 
   @override
   void dispose() {
@@ -248,11 +292,16 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
               child: ListenableBuilder(
                 listenable: _session,
                 builder: (context, _) {
-                  if (!_splashMinDone || _session.status == SessionStatus.loading || !_versionChecked) {
+                  if (!_splashMinDone ||
+                      _session.status == SessionStatus.loading ||
+                      !_versionChecked) {
                     return const _Splash();
                   }
                   if (_forceUpdate != null) {
-                    return ForceUpdateScreen(config: widget.config, policy: _forceUpdate!);
+                    return ForceUpdateScreen(
+                      config: widget.config,
+                      policy: _forceUpdate!,
+                    );
                   }
                   return switch (_session.status) {
                     SessionStatus.signedOut => LoginScreen(
@@ -291,7 +340,10 @@ class _Splash extends StatefulWidget {
 }
 
 class _SplashState extends State<_Splash> with SingleTickerProviderStateMixin {
-  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+  late final AnimationController _a = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -323,7 +375,9 @@ class _SplashState extends State<_Splash> with SingleTickerProviderStateMixin {
               child: AnimatedBuilder(
                 animation: _a,
                 builder: (_, child) => Opacity(
-                  opacity: reduce ? 1 : 0.82 + 0.18 * Curves.easeInOut.transform(_a.value),
+                  opacity: reduce
+                      ? 1
+                      : 0.82 + 0.18 * Curves.easeInOut.transform(_a.value),
                   child: child,
                 ),
                 child: Semantics(
@@ -355,6 +409,20 @@ class _SplashState extends State<_Splash> with SingleTickerProviderStateMixin {
                           color: Colors.white,
                           letterSpacing: 2.4,
                           height: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      // Şirket bildirimi (web sitesinin altbilgisindeki “… iştirakidir” notunun karşılığı)
+                      Text(
+                        tx('Arcon Kozmetik iştirakidir'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: arconFontFamily,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.6),
+                          letterSpacing: 0.4,
+                          height: 1.2,
                         ),
                       ),
                     ],

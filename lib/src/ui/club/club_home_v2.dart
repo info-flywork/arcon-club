@@ -310,40 +310,37 @@ class _ClubHomeSliderState extends State<ClubHomeSlider>
             ),
           ),
         const SizedBox(height: 12),
-        Row(
+        // EN gibi uzun CTA'larda kesilmesin; sığmazsa eğitim linki alta düşer
+        Wrap(
+          spacing: 6,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Flexible(
-              child: FilledButton(
-                onPressed: () => widget.onOpen(p.moduleKey),
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.ink,
-                  foregroundColor: c.bg,
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: const StadiumBorder(),
-                  textStyle: c.text(14.5, weight: FontWeight.w700),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        p.cta.isNotEmpty ? p.cta : tx('Aç'),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_rounded, size: 18),
-                  ],
-                ),
+            FilledButton(
+              onPressed: () => widget.onOpen(p.moduleKey),
+              style: FilledButton.styleFrom(
+                backgroundColor: c.ink,
+                foregroundColor: c.bg,
+                minimumSize: const Size(0, 46),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                shape: const StadiumBorder(),
+                textStyle: c.text(14.5, weight: FontWeight.w700),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(p.cta.isNotEmpty ? p.cta : tx('Aç')),
+                  const SizedBox(width: 8),
+                  const Icon(Icons.arrow_forward_rounded, size: 18),
+                ],
               ),
             ),
-            if (_hasAcademy && p.key != 'akademi') ...[
-              const SizedBox(width: 6),
+            if (_hasAcademy && p.key != 'akademi')
               TextButton.icon(
                 onPressed: () => widget.onOpen('akademi'),
                 style: TextButton.styleFrom(
                   foregroundColor: c.ink,
+                  visualDensity: VisualDensity.compact,
                   textStyle: c.text(13.5, weight: FontWeight.w600),
                 ),
                 icon: Icon(
@@ -353,7 +350,6 @@ class _ClubHomeSliderState extends State<ClubHomeSlider>
                 ),
                 label: Text(tx('Eğitimini izle')),
               ),
-            ],
           ],
         ),
       ],

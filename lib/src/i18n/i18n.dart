@@ -26,3 +26,40 @@ String tx(String tr, [List<Object?> args = const []]) {
   }
   return s;
 }
+
+const _trMonths = [
+  'Ocak',
+  'Şubat',
+  'Mart',
+  'Nisan',
+  'Mayıs',
+  'Haziran',
+  'Temmuz',
+  'Ağustos',
+  'Eylül',
+  'Ekim',
+  'Kasım',
+  'Aralık',
+];
+
+final _trDateLabel = RegExp(
+  r'^(\d{1,2})\s+(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)(?:\s+(\d{4}))?$',
+  caseSensitive: false,
+);
+
+/// API'den gelen "3 Aralık 2026" gibi tarih etiketini uygulama diline çevirir.
+/// İngilizcede "December 3, 2026"; Türkçede olduğu gibi kalır. Eşleşmezse [tx].
+String txDateLabel(String s) {
+  final m = _trDateLabel.firstMatch(s.trim());
+  if (m == null) return tx(s);
+  final day = int.tryParse(m.group(1)!);
+  final monthTr = m.group(2)!;
+  final year = m.group(3);
+  final monthIdx = _trMonths.indexWhere((x) => x.toLowerCase() == monthTr.toLowerCase());
+  if (day == null || monthIdx < 0) return tx(s);
+  final month = tx(_trMonths[monthIdx]);
+  if (AppLang.isEn) {
+    return year != null ? '$month $day, $year' : '$month $day';
+  }
+  return year != null ? '$day $month $year' : '$day $month';
+}
