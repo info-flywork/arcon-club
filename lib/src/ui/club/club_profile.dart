@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:iconsax_flutter/iconsax_flutter.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:share_plus/share_plus.dart';
 
@@ -58,6 +59,7 @@ class ClubProfileState extends State<ClubProfile> {
   /// Bildirimler anahtarı (bu cihaz); null = okunuyor
   bool? _pushOn = ClubProfile._lastPushOn;
   bool _pushBusy = false;
+  String _versionLabel = '';
 
   @override
   void initState() {
@@ -66,6 +68,10 @@ class ClubProfileState extends State<ClubProfile> {
     PushPrefs.enabled().then((v) {
       ClubProfile._lastPushOn = v;
       if (mounted) setState(() => _pushOn = v);
+    });
+    PackageInfo.fromPlatform().then((info) {
+      if (!mounted) return;
+      setState(() => _versionLabel = '${info.version} (${info.buildNumber})');
     });
   }
 
@@ -342,10 +348,8 @@ class ClubProfileState extends State<ClubProfile> {
             _row(c, Icons.logout_rounded, tx('Çıkış yap'), danger: true, onTap: _logout),
             _row(c, Icons.delete_outline_rounded, tx('Hesabı sil'), danger: true, onTap: _deleteAccount),
           ]),
-          const SizedBox(height: 18),
-          Center(
-            child: Text(widget.config.title, style: c.text(11.5, color: c.faint)),
-          ),
+          const SizedBox(height: 28),
+          _appFooter(c),
         ],
       ),
     );
@@ -673,6 +677,62 @@ class ClubProfileState extends State<ClubProfile> {
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: c.field, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [opt('tr', 'TR'), opt('en', 'EN')]),
+    );
+  }
+
+  Widget _appFooter(ArconMono c) {
+    final mark = c.ink.withValues(alpha: c.dark ? 0.88 : 0.82);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 4, 28, 6),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: Container(height: 1, color: c.line)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Transform.rotate(
+                  angle: 0.785398, // 45°
+                  child: Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: c.faint.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: Container(height: 1, color: c.line)),
+            ],
+          ),
+          const SizedBox(height: 26),
+          ArconClubMark(c: c, color: mark, size: 17),
+          const SizedBox(height: 12),
+          Text.rich(
+            TextSpan(
+              style: c.text(12.5, weight: FontWeight.w500, color: c.muted, height: 1.35),
+              children: [
+                TextSpan(text: AppLang.isEn ? 'An ' : 'Bir '),
+                TextSpan(
+                  text: 'ARCON',
+                  style: c.text(12.5, weight: FontWeight.w800, spacing: 1.4, color: c.ink.withValues(alpha: 0.72)),
+                ),
+                TextSpan(text: AppLang.isEn ? ' subsidiary' : ' iştirakidir'),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+          if (_versionLabel.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'v$_versionLabel',
+              textAlign: TextAlign.center,
+              style: c.text(11.5, weight: FontWeight.w500, color: c.faint, spacing: 0.6),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

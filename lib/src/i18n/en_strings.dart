@@ -1365,6 +1365,7 @@ const Map<String, String> kEnStrings = {
   'Süre (dk)': 'Duration (min)',
   'Süresi dolan mesajları temizle': 'Purge expired messages',
   'Süresi dolanlar temizlendi': 'Expired messages purged',
+  'Sürüm {0}': 'Version {0}',
   'Sürüm {0}{1}': 'Version {0}{1}',
   'SİSTEM FAZLA': 'SYSTEM HIGHER',
   'Sıcak': 'Warm',
