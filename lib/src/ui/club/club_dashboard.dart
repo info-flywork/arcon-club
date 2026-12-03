@@ -482,7 +482,7 @@ class ClubDashboardState extends State<ClubDashboard> {
         const SizedBox(height: 10),
         Row(
           children: [
-            stat(tx('Destek'), _n(a.openTickets), tx('Açık talep'), 'helpdesk'),
+            stat(tx('Helpdesk'), _n(a.openTickets), tx('Açık talep'), 'helpdesk'),
             const SizedBox(width: 10),
             if (a.logs != null)
               stat(

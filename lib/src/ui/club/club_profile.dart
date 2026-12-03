@@ -335,7 +335,7 @@ class ClubProfileState extends State<ClubProfile> {
                 _row(
                   c,
                   _menuIcon(it),
-                  it.kind == 'issue' ? txDateLabel(it.title) : tx(it.title),
+                  it.kind == 'issue' ? txDateLabel(it.title) : tx(it.title == 'Destek' ? 'Helpdesk' : it.title),
                   sub: it.subtitle.isEmpty ? null : tx(it.subtitle),
                   onTap: () => _openPath(it),
                 ),
