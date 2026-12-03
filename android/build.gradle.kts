@@ -15,7 +15,7 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
-// Eski compileSdk ile gelen eklentiler (agora_rtc_engine: 31) yeni androidx ile derlenemiyor
+// Bazı eklentiler düşük compileSdk getiriyor; androidx uyumu için 36
 subprojects {
     afterEvaluate {
         extensions.findByType<com.android.build.gradle.LibraryExtension>()?.compileSdk = 36

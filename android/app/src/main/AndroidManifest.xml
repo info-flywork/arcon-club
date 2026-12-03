@@ -9,10 +9,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- Agora full-screen-sharing bağımlılığından geliyor; uygulamada ekran paylaşımı yok -->
+    <!-- Club'da arama yok (ARCONNECT ayrı uygulama): flutter_callkit_incoming'in arama izinleri ve servisleri çıkarılır -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"/>
 
-    <!-- Club'da arama yok (ARCONNECT ayrı uygulama): flutter_callkit_incoming'in arama izinleri ve servisleri çıkarılır -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" tools:node="remove"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" tools:node="remove"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove"/>

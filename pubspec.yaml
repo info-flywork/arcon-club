@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.5+8
+version: 1.0.5+9
 
 environment:
   sdk: ^3.10.4
@@ -36,7 +36,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_localizations:
     sdk: flutter
-  agora_rtc_engine: ^6.6.4
   # Dart 3.10.4 / Flutter 3.38.5 ile uyumlu üst sınırlar
   audioplayers: ">=6.7.1 <6.8.0"
   cached_network_image: ^3.4.1
@@ -115,7 +114,6 @@ flutter:
   assets:
     - assets/arcon_logo.png
     - assets/arcon_logo_dark.png
-    - assets/ringback.wav
     - assets/splash_mark.png
     - assets/arcon_club_wordmark.png
 

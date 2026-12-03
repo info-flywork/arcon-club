@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../auth/session_controller.dart';
 import '../push/local_notifier.dart';
-import 'agora_service.dart';
 import 'talk_api.dart';
 import 'talk_live.dart';
 import 'talk_models.dart';
@@ -88,7 +87,6 @@ class TalkController extends ChangeNotifier {
     online = ids;
     typingByChannel = typing;
     calls = nextCalls;
-    AgoraService.instance.serverCalls.value = {for (final c in nextCalls) c.id};
     live = true;
     notifyListeners();
   }
