@@ -64,5 +64,15 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    startMessagingPlugin(engineBridge.pluginRegistry)
+  }
+
+  // UIScene düzeninde eklentiler, uygulama açıldıktan SONRA kaydolur. firebase_messaging 15 ise kurulumunu "uygulama
+  // açıldı" haberine bağlar; haberi kaçırdığı için iPhone bildirime hiç kaydolmuyor, gelen bildirim ve dokunma da Dart'a
+  // ulaşmıyordu. Kaçırdığı kurulum burada çalıştırılır. firebase_messaging 16 bunu kendisi yapar: yükseltilince silinmeli.
+  private func startMessagingPlugin(_ registry: FlutterPluginRegistry) {
+    let setup = NSSelectorFromString("application_onDidFinishLaunchingNotification:")
+    guard let plugin = registry.valuePublished(byPlugin: "FLTFirebaseMessagingPlugin") as? NSObject, plugin.responds(to: setup) else { return }
+    plugin.perform(setup, with: Notification(name: UIApplication.didFinishLaunchingNotification, object: UIApplication.shared))
   }
 }

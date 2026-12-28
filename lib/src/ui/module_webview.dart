@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -544,7 +545,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: Theme.of(context).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Scaffold(
-          resizeToAvoidBottomInset: false,
+          // Android WebView klavyenin kapladığı yeri sayfaya bildirmiyor: Arcon Asistan'ın alttaki yazı kutusu klavyenin
+          // altında kalıyordu. iPhone'da sayfa bunu kendisi ayarlar.
+          resizeToAvoidBottomInset: widget.module.key == 'asistan' && defaultTargetPlatform == TargetPlatform.android,
           // Web üst çubuğuyla aynı zemin (koyu tema: html.dark .arcon-header)
           backgroundColor: Theme.of(context).brightness == Brightness.dark ? const Color(0xFF121820) : Colors.white,
           body: SafeArea(

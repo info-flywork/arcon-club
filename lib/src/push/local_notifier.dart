@@ -42,6 +42,32 @@ class LocalNotifier with WidgetsBindingObserver {
   static Future<void> start(SessionController session, {required String baseUrl}) => _i._start(session, baseUrl);
   static Future<void> stop() => _i._stop();
 
+  /// Uygulama açıkken gelen modül bildirimi (ör. Arcon Asistan). Dokununca [PushService.onOpenModule].
+  static Future<void> showModule({required String moduleKey, required String title, required String body}) async {
+    if (!_i._initialized) return;
+    await _i._plugin.show(
+      // Sohbet bildirimleri kanal id'sini (pozitif) kullanır; karışmasın
+      id: -1 - (moduleKey.hashCode & 0xFFFFFF),
+      title: title.isEmpty ? tx('ARCON CLUB') : title,
+      body: body,
+      payload: 'module:$moduleKey',
+      notificationDetails: _details(),
+    );
+  }
+
+  static NotificationDetails _details() => NotificationDetails(
+    android: AndroidNotificationDetails(
+      'arconnect_messages_v2',
+      tx('Mesajlar'),
+      channelDescription: tx('ARCONNECT mesaj bildirimleri'),
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+    ),
+    iOS: const DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true, presentList: true),
+  );
+
   Future<void> _start(SessionController session, String baseUrl) async {
     _stopTimer();
     _api = TalkApi(arcon: session.api, baseUrl: baseUrl);
@@ -169,18 +195,7 @@ class LocalNotifier with WidgetsBindingObserver {
       title: title.isEmpty ? tx('ARCONNECT') : title,
       body: body,
       payload: '${ch.id}',
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'arconnect_messages_v2',
-          tx('Mesajlar'),
-          channelDescription: tx('ARCONNECT mesaj bildirimleri'),
-          importance: Importance.high,
-          priority: Priority.high,
-          playSound: true,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true, presentList: true),
-      ),
+      notificationDetails: _details(),
     );
   }
 }

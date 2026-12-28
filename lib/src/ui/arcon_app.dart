@@ -87,6 +87,7 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
     }
     _session.addListener(_onSession);
     PushService.onOpenTalk = _openTalkFromPush;
+    PushService.onOpenModule = _openModuleFromPush;
     _listenDeepLinks();
     unawaited(_checkForceUpdate());
   }
@@ -160,9 +161,10 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
           'skor' => 'arcon-skor',
           'search' => 'arcon-search-demo',
           'ai_hub' => 'arcon-ai',
+          'asistan' => 'new_chatbot/desk_remote.php',
           _ => key,
         },
-        title: key.toUpperCase(),
+        title: key == 'asistan' ? 'Arcon Asistan' : key.toUpperCase(),
       );
     });
   }
@@ -252,6 +254,13 @@ class _ArconAppState extends State<ArconApp> with WidgetsBindingObserver {
   void _openTalkFromPush(int channelId) {
     // Club: sohbet ve arama ayrı ARCONNECT uygulamasında
     openExternalApp(ExternalApp.arconnect);
+  }
+
+  /// Modül bildirimine dokunuldu (ör. Arcon Asistan onay bekliyor): derin bağlantıyla aynı yoldan açılır.
+  /// Oturum ya da açılış ekranı hazır değilse bekler.
+  void _openModuleFromPush(String key) {
+    _pendingDeepLink.setModule(key);
+    _flushDeepLink();
   }
 
   @override

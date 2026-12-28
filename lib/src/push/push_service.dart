@@ -14,6 +14,7 @@ import '../auth/token_store.dart';
 import '../config.dart';
 import '../talk/talk_api.dart';
 import 'incoming_callkit.dart';
+import 'local_notifier.dart';
 import '../i18n/i18n.dart';
 
 /// Ekran kapalıyken WhatsApp benzeri tam ekran gelen arama.
@@ -79,7 +80,8 @@ Future<void> arconPushBackgroundHandler(RemoteMessage message) async {
 /// Uygulama açıkken bildirimi [LocalNotifier] gösterir (açık sohbeti atlar); push yalnızca
 /// uygulama arka plandayken / kapalıyken görünür, böylece çift bildirim çıkmaz.
 ///
-/// Bildirime dokununca: `type=talk` → ilgili ARCONNECT sohbeti açılır ([openTalkChannel]).
+/// Bildirime dokununca: `type=talk` → ilgili ARCONNECT sohbeti açılır ([openTalkChannel]);
+/// `type=module` → `module` anahtarlı modül açılır ([onOpenModule], ör. Arcon Asistan onay bekliyor).
 class PushService {
   PushService._();
 
@@ -95,6 +97,9 @@ class PushService {
 
   /// Kanal açılması istendiğinde ARCONNECT ekranı açık değilse onu açar (Club'da).
   static void Function(int channelId)? onOpenTalk;
+
+  /// Bir modülü ilgilendiren bildirime dokunuldu → o modülü aç (Club).
+  static void Function(String moduleKey)? onOpenModule;
 
   static bool _started = false;
   static SessionController? _session;
@@ -202,6 +207,15 @@ class PushService {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
       final fm = FirebaseMessaging.instance;
+      // İzin ve belirteçten önce: uygulama kapalıyken bildirime dokunulduysa haber hemen gelir, dinleyen yoksa kaybolur
+      if (!_started) {
+        _started = true;
+        FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);
+        FirebaseMessaging.onMessage.listen(_onForeground);
+        unawaited(fm.getInitialMessage().then((m) {
+          if (m != null) _handleTap(m);
+        }).catchError((_) {}));
+      }
       final perm = await fm.requestPermission(alert: true, badge: true, sound: true);
       if (perm.authorizationStatus == AuthorizationStatus.denied) {
         lastError = tx('bildirim izni reddedildi');
@@ -216,13 +230,6 @@ class PushService {
 
       ArconCallkit.listen();
       unawaited(ArconCallkit.requestAndroidLockScreen());
-
-      if (!_started) {
-        _started = true;
-        FirebaseMessaging.onMessageOpenedApp.listen(_handleTap);
-        final initial = await fm.getInitialMessage();
-        if (initial != null) _handleTap(initial);
-      }
     } catch (e) {
       lastError = tx('başlatılamadı: {0}', [e]);
       debugPrint('[push] başlatılamadı: $e');
@@ -231,8 +238,8 @@ class PushService {
 
   /// Çıkışta: bu cihaz artık bildirim almasın (sunucudaki token zaten iptal edilir).
   static Future<void> _takeFcmToken(FirebaseMessaging fm, String appVersion) async {
+    String? apns;
     if (Platform.isIOS) {
-      String? apns;
       for (var i = 0; i < 15; i++) {
         apns = await fm.getAPNSToken();
         if (apns != null && apns.isNotEmpty) break;
@@ -247,6 +254,7 @@ class PushService {
             t.cancel();
             final token = await fm.getToken();
             if (token != null) await _register(token, appVersion);
+            await _registerApns(later);
           } catch (e) {
             debugPrint('[push] FCM token: $e');
           }
@@ -258,6 +266,7 @@ class PushService {
       final token = await fm.getToken();
       if (token != null) {
         await _register(token, appVersion);
+        if (apns != null) await _registerApns(apns);
       } else {
         lastError = tx('FCM token boş');
       }
@@ -304,6 +313,18 @@ class PushService {
     }
   }
 
+  /// Club, iPhone: Apple'ın kendi belirteci de kaydedilir. Sunucu bildirimi Firebase üzerinden ulaştıramazsa
+  /// doğrudan Apple'a gönderir (arcon_push_lib.php: arcon_push_club).
+  static Future<void> _registerApns(String apns) async {
+    final s = _session;
+    if (s == null || s.user == null || s.api.appKey != 'club') return;
+    try {
+      await s.api.registerDevice(platform: 'ios_apns', pushToken: apns, appVersion: _appVersion);
+    } catch (e) {
+      debugPrint('[push] APNs kaydı başarısız: $e');
+    }
+  }
+
   /// Token'ı yeniden alıp sunucuya kaydeder (Bildirim testi öncesi).
   static Future<void> reRegister() async {
     if (!_enabled) return;
@@ -320,7 +341,28 @@ class PushService {
     }
   }
 
+  /// Bildirimin açacağı modül; modül bildirimi değilse null.
+  @visibleForTesting
+  static String? moduleOf(Map<String, dynamic> data) {
+    final key = '${data['module'] ?? ''}';
+    return data['type'] == 'module' && RegExp(r'^[a-z0-9_]{1,60}$').hasMatch(key) ? key : null;
+  }
+
+  /// Uygulama açıkken gelen modül bildirimi: sistem göstermez, yerel bildirim gösterilir.
+  /// (Sohbet bildirimlerini [LocalNotifier] kendi sorgusuyla gösterir.)
+  static void _onForeground(RemoteMessage m) {
+    final key = moduleOf(m.data);
+    final n = m.notification;
+    if (key == null || n == null) return;
+    unawaited(LocalNotifier.showModule(moduleKey: key, title: n.title ?? '', body: n.body ?? ''));
+  }
+
   static void _handleTap(RemoteMessage m) {
+    final module = moduleOf(m.data);
+    if (module != null) {
+      onOpenModule?.call(module);
+      return;
+    }
     if (m.data['type'] == 'call') {
       final id = int.tryParse('${m.data['call_id'] ?? ''}');
       if (id != null && id > 0) requestOpenCall(id);
@@ -336,6 +378,11 @@ class PushService {
 
   static void handleNotificationPayload(String? payload) {
     if (payload == null || payload.isEmpty) return;
+    if (payload.startsWith('module:')) {
+      final key = moduleOf({'type': 'module', 'module': payload.substring(7)});
+      if (key != null) onOpenModule?.call(key);
+      return;
+    }
     if (payload.startsWith('call:')) {
       final parts = payload.split(':');
       final callId = parts.length > 1 ? int.tryParse(parts[1]) : null;
